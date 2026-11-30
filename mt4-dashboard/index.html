@@ -1998,7 +1998,12 @@ function orderCols(cols, tabId) {
   const saved = COLORD[tabId]; if (!saved || !saved.length) return cols;
   const by = new Map(cols.map((c) => [c.key, c])), out = [];
   for (const k of saved) if (by.has(k)) { out.push(by.get(k)); by.delete(k); }
-  for (const c of cols) if (by.has(c.key)) out.push(c);   // columns the saved order does not know yet go last
+  // columns the saved order does not know yet (new in an update) go right after the column that precedes them in the default order, not at the far end
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i]; if (!by.has(c.key)) continue;
+    let at = 0; for (let j = i - 1; j >= 0; j--) { const q = out.findIndex((x) => x.key === cols[j].key); if (q >= 0) { at = q + 1; break; } }
+    out.splice(at, 0, c); by.delete(c.key);
+  }
   return out;
 }
 function setColW(tbl, idx, px) {
