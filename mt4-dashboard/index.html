@@ -967,6 +967,7 @@ async function loadFiles(fileList) {
   })));
 }
 let SOURCE = { kind: 'none' };
+let PARTIAL_LOAD = false, DRIVE_SIG = '';
 async function loadSources(files) {
   showProgress('Reading ' + files.length + ' files…');
   // fresh load each time
@@ -1038,7 +1039,7 @@ async function loadSources(files) {
   else DB.loadWarning = '';
   if (!KEEP_FILTERS) resetFilters(false);
   KEEP_FILTERS = false;
-  guardCheck(files.map((f) => f.name));
+  if (!PARTIAL_LOAD) guardCheck(files.map((f) => f.name));   // a partial first pass must not look like files going missing
   buildFilterOptions();
   render();
 }
@@ -4944,7 +4945,7 @@ async function driveText(f) {
   return text;
 }
 let DRIVE_BUSY = false;
-async function loadFromDrive(keepFilters) {
+async function loadFromDrive(keepFilters, auto) {
   if (!MCP || DRIVE_BUSY) return;
   DRIVE_BUSY = true; $('#driveBtn').disabled = true;
   try {
@@ -4964,31 +4965,55 @@ async function loadFromDrive(keepFilters) {
       files = files.concat(page.files || []); token = page.nextPageToken || '';
     } while (token && files.length < 5000);
     files = files.filter((f) => /^((?:archive_)?trades_.*\.csv\.gz|(?:archive_)?equity_.*\.csv\.gz|open_now\.csv\.gz|health_events\.csv\.gz|status_all\.txt|sync_all\.txt|mt4dash_manifest\.json)$/i.test(f.title || ''));
-    let manifest = null;
-    const items = []; let done = 0; const queue = files.slice();
-    const worker = async () => {
-      while (queue.length) {
-        const f = queue.shift();
-        const item = { name: f.title, path: 'Google Drive/_DASHBOARD/' + f.title, size: +f.fileSize || 0, text: null };
-        // a busy Drive connector sometimes fails one file (tool_error): try it up to 3 times, with a short wait, before giving up on it
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try { item.text = await driveText(f); item.note = ''; break; }
-          catch (e) {
-            if (e && ['needs_reauth', 'server_not_connected', 'selection_required', 'not_in_manifest', 'consent_required', 'blocked_by_policy', 'approval_required'].includes(e.code)) throw e;
-            item.note = 'download failed' + (attempt > 1 ? ' after ' + attempt + ' tries' : '') + ': ' + ((e && (e.code || e.message)) || 'error');
-            if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2500));
+    // nothing changed since the last read (the 15-minute timer): do not read and rebuild everything again
+    const sig = files.map((f) => f.id + '@' + f.modifiedTime).sort().join('|');
+    if (auto && sig === DRIVE_SIG && DB.trades.length) { hideProgress(); return; }
+    // newest two months first, so the dashboard opens quickly; older months are read afterwards in the background
+    const monthOf = (t) => (/(\d{4}-\d{2})/.exec(t || '') || [])[1] || '';
+    const months = files.map((f) => monthOf(f.title)).filter(Boolean).sort(), newest = months[months.length - 1] || '';
+    let cutoff = ''; if (newest) { let y = +newest.slice(0, 4), m = +newest.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } cutoff = y + '-' + String(m).padStart(2, '0'); }
+    const isRecent = (f) => { const m = monthOf(f.title); return !m || m >= cutoff || /^(archive_)?equity_/i.test(f.title); };
+    const recentF = files.filter(isRecent), olderF = files.filter((f) => !isRecent(f));
+    let manifest = null; let done = 0; const total = files.length;
+    const download = async (list, quiet) => {
+      const items = []; const queue = list.slice();
+      const worker = async () => {
+        while (queue.length) {
+          const f = queue.shift();
+          const item = { name: f.title, path: 'Google Drive/_DASHBOARD/' + f.title, size: +f.fileSize || 0, text: null };
+          // a busy Drive connector sometimes fails one file (tool_error): try it up to 3 times, with a short wait, before giving up on it
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            try { item.text = await driveText(f); item.note = ''; break; }
+            catch (e) {
+              if (e && ['needs_reauth', 'server_not_connected', 'selection_required', 'not_in_manifest', 'consent_required', 'blocked_by_policy', 'approval_required'].includes(e.code)) throw e;
+              item.note = 'download failed' + (attempt > 1 ? ' after ' + attempt + ' tries' : '') + ': ' + ((e && (e.code || e.message)) || 'error');
+              if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2500));
+            }
           }
+          if (/^mt4dash_manifest\.json$/i.test(f.title) && item.text) { try { manifest = JSON.parse(item.text); } catch (e) { /* ignore */ } }
+          items.push(item); done++;
+          if (quiet) { const n = $('#driveNote'); if (n) n.textContent = 'Reading older months in the background… ' + done + ' / ' + total + ' files'; }
+          else showProgress('Downloading from Google Drive… ' + done + ' / ' + total + ' files (unchanged files come from this browser\'s cache)');
         }
-        if (/^mt4dash_manifest\.json$/i.test(f.title) && item.text) { try { manifest = JSON.parse(item.text); } catch (e) { /* ignore */ } }
-        items.push(item); done++;
-        showProgress('Downloading from Google Drive… ' + done + ' / ' + files.length + ' files (unchanged files come from this browser\'s cache)');
-      }
+      };
+      await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+      return items;
     };
-    await Promise.all([worker(), worker(), worker()]);
+    const sortItems = (a) => a.sort((x, y) => x.name.localeCompare(y.name));
+    const itemsRecent = await download(recentF, false);
     SOURCE = { kind: 'drive', manifest, manifestTime: Date.parse(mans[0].modifiedTime || '') };
     KEEP_FILTERS = !!keepFilters;
-    items.sort((a, b) => a.name.localeCompare(b.name));
-    await loadSources(items);
+    if (!olderF.length) { await loadSources(sortItems(itemsRecent)); DRIVE_SIG = sig; }
+    else {
+      PARTIAL_LOAD = true; try { await loadSources(sortItems(itemsRecent.slice())); } finally { PARTIAL_LOAD = false; }
+      if (SUMMARY) { SUMMARY.base += ' · older months still loading…'; renderSummary(); }
+      const note = $('#driveNote'), noteText = note ? note.textContent : '';
+      const itemsOlder = await download(olderF, true);
+      if (note) note.textContent = noteText;
+      SOURCE = { kind: 'drive', manifest, manifestTime: Date.parse(mans[0].modifiedTime || '') };
+      KEEP_FILTERS = true;
+      await loadSources(sortItems(itemsRecent.concat(itemsOlder))); DRIVE_SIG = sig;
+    }
     if (!BUILD.busy) showLastBuild();
   } catch (e) {
     showProgress(driveError(e));
@@ -5007,7 +5032,7 @@ async function loadFromDrive(keepFilters) {
   $('#driveBtn').addEventListener('click', () => loadFromDrive(true));
   loadFromDrive(false);
   // refresh every 15 minutes while the page is visible; unchanged files come from cache
-  setInterval(() => { if (document.visibilityState === 'visible') loadFromDrive(true); }, 15 * 60 * 1000);
+  setInterval(() => { if (document.visibilityState === 'visible') loadFromDrive(true, true); }, 15 * 60 * 1000);
 })();
 
 /* ---------------- offline: a remembered data folder (Chrome / Edge, no Claude needed) ----------------
