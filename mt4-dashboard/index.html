@@ -2354,18 +2354,19 @@ function renderFaders(host, T) {
   for (const [k, arr] of groups) {
     const f0 = faderOf(arr[0]); const a = DB.accounts.get(arr[0].account) || {};
     // first (normal) copies drive Trades, Fader $, Master $ and Fader + master; extra copies (+#) are counted apart
-    let net = 0, n = 0, xn = 0, xnet = 0; const masters = new Set(); let found = 0, master = 0;
+    let net = 0, n = 0, xn = 0, xnet = 0; const masters = new Set(); let found = 0, master = 0, mfn = 0;   // mfn = fader net of the first copies whose closed master trade was found
     let fsp = 0, fcm = 0, fsw = 0, msp = 0, mcm = 0, msw = 0;   // costs of the first copies and of their masters: spread estimate, commission, swap
     for (const t of arr) {
       const f = faderOf(t);
       if (f.extra) { xn++; xnet += t.net; continue; }
       n++; net += t.net; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0;
-      const m0 = f.master ? srcOf(t, true) : null; const sk0 = m0 ? srcKey(m0) : 'x' + f.master + '|' + t.account; if (f.master && !masters.has(sk0)) { masters.add(sk0); const m = m0; if (m) { found++; master += m.net; msp -= m.spreadCost || 0; mcm += m.commission || 0; msw += m.swap || 0; } }
+      const m0 = f.master ? srcOf(t, true) : null; if (m0) mfn += t.net; const sk0 = m0 ? srcKey(m0) : 'x' + f.master + '|' + t.account; if (f.master && !masters.has(sk0)) { masters.add(sk0); const m = m0; if (m) { found++; master += m.net; msp -= m.spreadCost || 0; mcm += m.commission || 0; msw += m.swap || 0; } }
     }
     rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, n, net, master: found ? master : NaN, both: found ? net + master : NaN,
       fsp, fcm, fsw, fcost: fsp + fcm + fsw, msp: found ? msp : NaN, mcm: found ? mcm : NaN, msw: found ? msw : NaN, mcost: found ? msp + mcm + msw : NaN,
       xn: xn || '', xnet: xn ? xnet : NaN, all: n || xn ? net + xnet : NaN,
-      masters: masters.size, coverage: masters.size ? found / masters.size : NaN, last: arr[arr.length - 1].closeTime });
+      masters: masters.size, coverage: masters.size ? found / masters.size : NaN, last: arr[arr.length - 1].closeTime,
+      reclaim: found && master < 0 ? mfn / -master : NaN, rr: (() => { const S = stats(arr.slice().sort((p, q) => p.closeTime - q.closeTime)); return S.maxDD > 0 ? (net + xnet) / S.maxDD : NaN; })() });
   }
   const sum = (key) => rows.reduce((x, r) => x + (Number.isFinite(r[key]) ? r[key] : 0), 0);
   const tot = { key: 'tot', terminal: 'Total', account: '', magic: '', type: '', src: '', n: sum('n'), net: sum('net'), master: sum('master'), both: sum('both'), fsp: sum('fsp'), fcm: sum('fcm'), fsw: sum('fsw'), fcost: sum('fcost'), msp: sum('msp'), mcm: sum('mcm'), msw: sum('msw'), mcost: sum('mcost'), xn: sum('xn'), xnet: sum('xnet'), all: sum('all'), masters: '', coverage: NaN, last: NaN };
@@ -2373,6 +2374,8 @@ function renderFaders(host, T) {
     { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' },
     { key: 'n', label: 'Trades', num: true }, { key: 'net', label: 'Fader $', num: true, f: money, cls: signCls }, { key: 'master', label: 'Master $', num: true, f: money, cls: signCls },
     { key: 'both', label: 'Fader + master', num: true, f: money, cls: signCls },
+    { key: 'reclaim', label: 'Reclaim %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched fader $ ÷ the master\'s loss on the same trades. 100% = it won back exactly what the master lost. Blank when the master did not lose. Sort it to rank faders by capture.' },
+    { key: 'rr', label: 'Net ÷ max DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), cls: (v) => (Number.isFinite(v) ? (v >= 1 ? 'pos' : 'neg') : ''), title: 'Live net (first + extra copies) ÷ the biggest closed-trade drawdown of the same trades. Below 1 = it earned less than its worst fall. Sort it to rank faders by risk.' },
     { key: 'fsp', label: 'Fader spread', num: true, f: money, cls: signCls }, { key: 'fcm', label: 'Fader comm', num: true, f: money, cls: signCls }, { key: 'fsw', label: 'Fader swap', num: true, f: money, cls: signCls }, { key: 'fcost', label: 'Fader costs', num: true, f: money, cls: signCls },
     { key: 'msp', label: 'Master spread', num: true, f: money, cls: signCls }, { key: 'mcm', label: 'Master comm', num: true, f: money, cls: signCls }, { key: 'msw', label: 'Master swap', num: true, f: money, cls: signCls }, { key: 'mcost', label: 'Master costs', num: true, f: money, cls: signCls },
     { key: 'xn', label: 'Extra copies', num: true }, { key: 'xnet', label: 'Extra copies $', num: true, f: money, cls: signCls }, { key: 'all', label: 'First + extra $', num: true, f: money, cls: signCls },
@@ -2764,12 +2767,16 @@ function faMasterGroups(host, mr) {
   host.appendChild(el('p', { class: 'muted' }, 'One row per master magic. Click a row with several comments to see them one by one.'));
 }
 function faPerFader(host, A, faders) {
+  const ownBy = groupBy(CUR.filter((t) => faderOf(t).is), (t) => t.account + '|' + t.magic);
+  const ddOf = (x) => { const L = ownBy.get(x.account + '|' + x.magic); if (!L) return NaN; const S = stats(L.slice().sort((p, q) => p.closeTime - q.closeTime)); return S.maxDD > 0 ? (x.net + x.xnet) / S.maxDD : NaN; };
   const rows = faders.map((x) => { const costs = x.sp + x.cm + x.sw; return { key: x.key, terminal: x.terminal, account: x.account, magic: x.magic, type: x.type, src: x.src,
-    n: x.n, net: x.net, xn: x.xn || '', xnet: x.xn ? x.xnet : NaN, total: x.net + x.xnet, master: x.found ? x.mnet : NaN, drag: x.found ? x.mf + x.mnet : NaN,
+    n: x.n, net: x.net, xn: x.xn || '', xnet: x.xn ? x.xnet : NaN, total: x.net + x.xnet, master: x.found ? x.mnet : NaN, drag: x.found ? x.mf + x.mnet : NaN, reclaim: x.found && x.mnet < 0 ? x.mf / -x.mnet : NaN, rr: ddOf(x),
     cpt: x.n ? costs / x.n : NaN, hold: x.durN ? x.dur / x.durN : NaN, mhold: x.mdurN ? x.mdur / x.mdurN : NaN, cov: x.cov, masters: x.mkeys.size }; });
   const cols = [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' },
     { key: 'n', label: 'First trade count', num: true }, { key: 'net', label: 'Firsts $', num: true, f: money, cls: signCls }, { key: 'xn', label: 'Extra trade count', num: true }, { key: 'xnet', label: 'Extras $', num: true, f: money, cls: signCls },
     { key: 'total', label: 'Total $', num: true, f: money, cls: signCls }, { key: 'master', label: 'Master $', num: true, f: money, cls: signCls }, { key: 'drag', label: 'Firsts + master (cost drag)', num: true, f: money, cls: signCls },
+    { key: 'reclaim', label: 'Reclaim %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched fader $ ÷ the master\'s loss on the same trades. Blank when the master did not lose.' },
+    { key: 'rr', label: 'Net ÷ max DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), cls: (v) => (Number.isFinite(v) ? (v >= 1 ? 'pos' : 'neg') : ''), title: 'Live net ÷ biggest closed-trade drawdown of the same trades. Below 1 = it earned less than its worst fall.' },
     { key: 'cpt', label: 'Cost / trade', num: true, f: money, cls: signCls }, { key: 'hold', label: 'Avg hold (fader)', num: true, f: fmtDur }, { key: 'mhold', label: 'Avg hold (master)', num: true, f: fmtDur },
     { key: 'cov', label: 'Coverage', num: true, f: pct }, { key: 'masters', label: 'Masters', num: true }];
   table(host, cols, rows, { tabId: 'fa2', defKey: 'total', rowHint: 'click a row for its pairs and masters', onRow: (r) => { FA.sel = FA.sel === r.key ? '' : r.key; renderTab(); } });
