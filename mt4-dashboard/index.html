@@ -2623,8 +2623,8 @@ function faDetail(host, A, x, big) {
   const simple = big && !FA.full;
   if (big) {
     const costs = x.sp + x.cm + x.sw;
-    const grid = el('div', { class: 'fa-tiles' });
-    const tl = (label, value, note, cls, kind) => { const d = el('div', { class: 'tile' + (kind ? ' ' + kind : '') }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value' + (cls ? ' ' + cls : '') }, value)); if (note) d.appendChild(el('div', { class: 'note', title: note }, note)); grid.appendChild(d); };
+    const grid = el('div', { class: 'fa-tiles' }); let tgt = grid;
+    const tl = (label, value, note, cls, kind) => { const d = el('div', { class: 'tile' + (kind ? ' ' + kind : '') }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value' + (cls ? ' ' + cls : '') }, value)); if (note) d.appendChild(el('div', { class: 'note', title: note }, note)); tgt.appendChild(d); };
     // live-only block: the fader's own closed trades, nothing from the master side
     const own = CUR.filter((t) => t.account === x.account && String(t.magic) === String(x.magic)).sort((a, b) => a.closeTime - b.closeTime), OS = own.length ? stats(own) : null;
     tl('Fader net (live only)', OS ? money(OS.net) : '–', OS ? OS.n + ' closed trades · its own results, no master data' : 'no closed trades in the selected dates', OS ? signCls(OS.net) : '', 'live');
@@ -2636,6 +2636,15 @@ function faDetail(host, A, x, big) {
     tl('The masters it copies made', money(x.mnet), 'on the same ' + x.found + ' trades, run alone. Master data (often demo): context only, not the fader\'s own result', signCls(x.mnet), 'ctx');
     tl('Difference (matched only)', money(x.mf + x.mnet), 'matched fader $ + masters, same ' + x.found + ' trades. Needs master data, so context only', signCls(x.mf + x.mnet), 'ctx');
     host.appendChild(grid);
+    // second row: efficiency KPIs
+    { const grid2 = el('div', { class: 'fa-tiles' }); tgt = grid2;
+      const rec = x.mnet < 0 ? x.mf / -x.mnet : NaN;
+      tl('Reclaim %', Number.isFinite(rec) ? pct(rec) : '–', x.mnet < 0 ? 'Matched fader $ ÷ the master\'s loss on the same ' + x.found + ' trades (' + money(x.mf) + ' ÷ ' + money(-x.mnet) + '). 100% = the fader won back exactly what the master lost; the fader\'s costs are what keeps it below.' : 'The master did not lose on these trades, so there is nothing to reclaim.', Number.isFinite(rec) ? (rec >= 0.75 ? 'pos' : rec >= 0.5 ? '' : 'neg') : 'muted');
+      const rr = OS && OS.maxDD > 0 ? OS.net / OS.maxDD : NaN;
+      tl('Net ÷ max drawdown', Number.isFinite(rr) ? fmtNum(rr, 2) : '–', OS && OS.maxDD > 0 ? 'Live net ÷ live max drawdown (' + money(OS.net) + ' ÷ ' + money(OS.maxDD) + '). Below 1 = it earned less than its worst fall.' : 'No drawdown yet in the selected dates.', Number.isFinite(rr) ? (rr >= 1 ? 'pos' : 'neg') : 'muted');
+      const gross = x.net + x.xnet - costs, nAll = x.n + x.xn;
+      tl('Cost drag %', gross > 0 ? pct(-costs / gross) : '–', gross > 0 ? 'Costs ' + money(costs) + ' ÷ gross ' + money(gross) + ' (net before costs). ' + (nAll ? money(costs / nAll) + ' per trade.' : '') : 'No gross profit, so the share is not meaningful.', gross > 0 ? (-costs / gross > 0.5 ? 'neg' : '') : 'muted');
+      host.appendChild(grid2); tgt = grid; }
     host.appendChild(el('p', { class: 'sub' }, 'Copies ' + x.mkeys.size + ' master strateg' + (x.mkeys.size === 1 ? 'y' : 'ies') + '. ' + (x.net > 0 && x.mnet < 0 ? 'The fader gains while the masters lose.' : x.net < 0 && x.mnet > 0 ? 'The fader loses while the masters gain.' : x.net > 0 ? 'The fader and the masters both gain.' : 'The fader and the masters both lose.')));
   }
   const sr = [...x.sym.values()].map((v) => {
