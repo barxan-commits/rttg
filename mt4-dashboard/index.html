@@ -256,6 +256,7 @@ table.fa-groups td.gl { white-space: nowrap; } table.fa-groups tr.gr { backgroun
 table.fa-groups tr.kid td { font-size: 12.5px; color: var(--text-secondary); } table.fa-groups td.kl { padding-left: 34px; } .gar { display: inline-block; width: 14px; color: var(--accent); }
 /* fader detail page: four plain summary tiles */
 .fa-tiles .tile.live { box-shadow: inset 0 0 0 1.5px var(--series-1); }
+.fa-tiles .tile.mst { box-shadow: inset 0 0 0 1.5px var(--series-2); }
 .fa-tiles .tile.ctx { opacity: .5; filter: grayscale(1); }
 .fa-tiles .tile.ctx .label::after { content: ' · master context'; font-size: 11px; }
 .fa-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0; }
@@ -2648,6 +2649,20 @@ function faDetail(host, A, x, big) {
       const gross = x.net + x.xnet - costs, nAll = x.n + x.xn;
       tl('Cost drag %', gross > 0 ? pct(-costs / gross) : '–', gross > 0 ? 'Costs ' + money(costs) + ' ÷ gross ' + money(gross) + ' (net before costs). ' + (nAll ? money(costs / nAll) + ' per trade.' : '') : 'No gross profit, so the share is not meaningful.', gross > 0 ? (-costs / gross > 0.5 ? 'neg' : '') : 'muted');
       host.appendChild(grid2); tgt = grid; }
+    // third row: the master side, on the same trades the fader copied (context: master data is often demo)
+    { const mts = [], names = []; for (const pr of A.pairs.values()) if (pr.fk === x.key) { for (const q of pr.mt || []) mts.push(q); const m = A.ma.get(pr.mk); if (m) names.push(m.magic + (m.label && String(m.label) !== String(m.magic) ? ' ' + m.label : '')); }
+      if (mts.length) {
+        const a = mts.slice().sort((p, q) => p[0] - q[0]); let gp = 0, gl = 0, nw = 0, nl = 0, net = 0; for (const [, v] of a) { net += v; if (v > 0) { gp += v; nw++; } else if (v < 0) { gl += v; nl++; } }
+        const dd = ddOfPairs(mts), pf = gl < 0 ? gp / -gl : Infinity, grid3 = el('div', { class: 'fa-tiles' }); tgt = grid3;
+        host.appendChild(el('div', { class: 'sub', style: 'margin-top:4px' }, 'Master side · ' + [...new Set(names)].slice(0, 4).join(', ') + (new Set(names).size > 4 ? ' +' + (new Set(names).size - 4) : '') + ' · the ' + a.length + ' master trades this fader copied (context, master data is often demo)'));
+        tl('Master net', money(net), a.length + ' matched master trades', signCls(net), 'mst');
+        tl('Master max drawdown', dd > 0 ? money(-dd) : money(0), 'biggest closed-trade fall from a peak of those master trades', 'neg', 'mst');
+        tl('Master win %', pct(a.length ? nw / a.length : NaN), nw + ' winners, ' + nl + ' losers', '', 'mst');
+        tl('Master PF', ratio(pf), 'gross profit ' + money(gp) + ' ÷ gross loss ' + money(-gl) + '. Below 1 = the master loses money', pf < 1 ? 'neg' : 'pos', 'mst');
+        tl('Master avg win / loss', (nw ? money(gp / nw) : '–') + ' / ' + (nl ? money(gl / nl) : '–'), 'average winning and losing master trade', '', 'mst');
+        tl('Master expectancy', money(a.length ? net / a.length : NaN), 'average result per master trade', signCls(net), 'mst');
+        host.appendChild(grid3); tgt = grid;
+      } }
     host.appendChild(el('p', { class: 'sub' }, 'Copies ' + x.mkeys.size + ' master strateg' + (x.mkeys.size === 1 ? 'y' : 'ies') + '. ' + (x.net > 0 && x.mnet < 0 ? 'The fader gains while the masters lose.' : x.net < 0 && x.mnet > 0 ? 'The fader loses while the masters gain.' : x.net > 0 ? 'The fader and the masters both gain.' : 'The fader and the masters both lose.')));
   }
   const sr = [...x.sym.values()].map((v) => {
