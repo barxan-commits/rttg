@@ -2433,7 +2433,7 @@ function faderAnalysis() {
     if (Number.isFinite(m.duration)) { x.mdur += m.duration; x.mdurN++; }
     const pk = fk + '>' + mk; let p = pairs.get(pk); if (!p) { p = { fk, mk, n: 0, net: 0, mnet: 0, wins: 0, ft: [], mt: [], mseen: new Set() }; pairs.set(pk, p); }
     p.n++; p.net += t.net; p.mnet += m.net; if (t.net > 0) p.wins++;
-    p.ft.push([t.closeTime, t.net]); if (!p.mseen.has(srcKey(m))) { p.mseen.add(srcKey(m)); p.mt.push([m.closeTime, m.net]); }
+    p.ft.push([t.closeTime, t.net]); if (!p.mseen.has(srcKey(m))) { p.mseen.add(srcKey(m)); p.mt.push([m.closeTime, m.net, -(m.spreadCost || 0) + (m.commission || 0) + (m.swap || 0)]); }
     mm.faders.add(fk); mm.copies++; mm.fnet += t.net; mm.pairSum += t.net + m.net;
     if (!mm.copied.has(srcKey(m))) { mm.copied.add(srcKey(m)); mm.cnet += m.net; }
   }
@@ -2633,6 +2633,7 @@ function faDetail(host, A, x, big) {
     const own = CUR.filter((t) => t.account === x.account && String(t.magic) === String(x.magic)).sort((a, b) => a.closeTime - b.closeTime), OS = own.length ? stats(own) : null;
     tl('Fader net (live only)', OS ? money(OS.net) : '–', OS ? OS.n + ' closed trades · its own results, no master data' : 'no closed trades in the selected dates', OS ? signCls(OS.net) : '', 'live');
     tl('Fader max drawdown (live only)', OS ? (OS.maxDD > 0 ? money(-OS.maxDD) : money(0)) : '–', 'biggest fall from a peak of the running net of its own closed trades (floating loss not included)', 'neg', 'live');
+    tl('Fader avg win / loss (live only)', OS ? (OS.wins ? money(OS.gp / OS.wins) : '–') + ' / ' + (OS.losses ? money(OS.gl / OS.losses) : '–') : '–', OS ? 'average winning and losing trade of the fader itself: ' + OS.wins + ' winners, ' + OS.losses + ' losers' + (OS.wins && OS.losses ? ' (win ÷ loss size ' + fmtNum(-(OS.gp / OS.wins) / (OS.gl / OS.losses), 2) + ')' : '') : '', '', 'live');
     tl('Costs', money(costs), 'spread, commission, swap', signCls(costs));
     tl('The fader made (all orders)', money(x.net + x.xnet), (x.n + x.xn) + ' trades' + (x.xn ? ' (incl. ' + x.xn + ' extra copies)' : ''), signCls(x.net + x.xnet));
     tl('Matched fader $', money(x.mf), x.found + ' matched first copies', signCls(x.mf));
@@ -2661,6 +2662,8 @@ function faDetail(host, A, x, big) {
         tl('Master PF', ratio(pf), 'gross profit ' + money(gp) + ' ÷ gross loss ' + money(-gl) + '. Below 1 = the master loses money', pf < 1 ? 'neg' : 'pos', 'mst');
         tl('Master avg win / loss', (nw ? money(gp / nw) : '–') + ' / ' + (nl ? money(gl / nl) : '–'), 'average winning and losing master trade', '', 'mst');
         tl('Master expectancy', money(a.length ? net / a.length : NaN), 'average result per master trade', signCls(net), 'mst');
+        const mcost = mts.reduce((t, q) => t + (q[2] || 0), 0);
+        tl('Master costs', money(mcost), 'spread, commission, swap of those master trades' + (a.length ? ' (' + money(mcost / a.length) + ' per trade)' : ''), signCls(mcost), 'mst');
         host.appendChild(grid3); tgt = grid;
       } }
     host.appendChild(el('p', { class: 'sub' }, 'Copies ' + x.mkeys.size + ' master strateg' + (x.mkeys.size === 1 ? 'y' : 'ies') + '. ' + (x.net > 0 && x.mnet < 0 ? 'The fader gains while the masters lose.' : x.net < 0 && x.mnet > 0 ? 'The fader loses while the masters gain.' : x.net > 0 ? 'The fader and the masters both gain.' : 'The fader and the masters both lose.')));
