@@ -255,6 +255,7 @@ tfoot td { font-weight: 600; background: var(--surface-2); position: sticky; bot
 table.fa-groups td.gl { white-space: nowrap; } table.fa-groups tr.gr { background: var(--surface-1); } table.fa-groups tr.gr td { border-top: 1px solid var(--border); padding-top: 7px; padding-bottom: 7px; }
 table.fa-groups tr.kid td { font-size: 12.5px; color: var(--text-secondary); } table.fa-groups td.kl { padding-left: 34px; } .gar { display: inline-block; width: 14px; color: var(--accent); }
 /* fader detail page: four plain summary tiles */
+tr.cur td { box-shadow: inset 0 0 0 9999px rgba(80, 140, 255, .13); font-weight: 600; }
 .fa-tiles .tile.live { box-shadow: inset 0 0 0 1.5px var(--series-1); }
 .fa-tiles .tile.mst { box-shadow: inset 0 0 0 1.5px var(--series-2); }
 .fa-tiles .tile.ctx { opacity: .5; filter: grayscale(1); }
@@ -2346,9 +2347,9 @@ function renderVariants(host, T) {
   table(host, cols,
     rows, { tabId: 'variants', defKey: 'mnet', defDir: 'asc', onRow: (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
-function renderFaders(host, T) {
-  const F = T.filter((t) => faderOf(t).is);
-  host.appendChild(el('p', { class: 'sub' }, 'Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>" or "+#<ticket>"), whatever the EA version or magic number. Types the dashboard does not know are listed as COPY. Trades, Fader $, Master $ and Fader + master cover the first (normal) copies, so they compare with the plain faders. Extra copies are the second copies that ADDL5 / ADDP5 / ADDP20 test faders add (comment "+#<master ticket>"): how many closed and their result. Master $ is the result of the distinct master trades the fader copied (found by ticket in any account). Spread, comm and swap are the costs of those same trades, fader and master side by side; costs are negative, and Costs = spread + comm + swap (the spread is an estimate from the collector and is already inside the profit, so it is not subtracted from Net again). Use Category and Fader type above to filter the whole dashboard to them.'));
+function renderFaders(host, T, opt) {
+  opt = opt || {}; const F = T.filter((t) => faderOf(t).is);
+  if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, 'Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>" or "+#<ticket>"), whatever the EA version or magic number. Types the dashboard does not know are listed as COPY. Trades, Fader $, Master $ and Fader + master cover the first (normal) copies, so they compare with the plain faders. Extra copies are the second copies that ADDL5 / ADDP5 / ADDP20 test faders add (comment "+#<master ticket>"): how many closed and their result. Master $ is the result of the distinct master trades the fader copied (found by ticket in any account). Spread, comm and swap are the costs of those same trades, fader and master side by side; costs are negative, and Costs = spread + comm + swap (the spread is an estimate from the collector and is already inside the profit, so it is not subtracted from Net again). Use Category and Fader type above to filter the whole dashboard to them.'));
   if (!F.length) { host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
   const groups = groupBy(F, (t) => t.account + '|' + t.magic + '|' + faderOf(t).type + '|' + faderOf(t).src);
   const rows = [];
@@ -2382,7 +2383,9 @@ function renderFaders(host, T) {
     { key: 'xn', label: 'Extra copies', num: true }, { key: 'xnet', label: 'Extra copies $', num: true, f: money, cls: signCls }, { key: 'all', label: 'First + extra $', num: true, f: money, cls: signCls },
     { key: 'masters', label: 'Master trade count', num: true }, { key: 'coverage', label: 'Masters found', num: true, f: pct },
     { key: 'last', label: 'Last close', f: fmtTime },
-  ], rows, { tabId: 'faders', defKey: 'terminal', defDir: 'asc', footer: tot, onRow: (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  ], rows, { tabId: 'faders', defKey: opt.compact ? 'reclaim' : 'terminal', defDir: opt.compact ? 'desc' : 'asc', footer: tot, rowHint: opt.compact ? 'click a row to open that fader' : undefined,
+    rowClass: opt.cur ? (r) => (String(r.magic) === String(opt.cur.magic) && r.account === opt.cur.account ? 'cur' : '') : null,
+    onRow: opt.compact ? (r) => openFaderDetail(r.account, r.magic) : (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
 /* ---------------- fader analysis ----------------
    Every first-copy fader trade is tied 1:1 to its master trade (the ticket at the end of the fader comment).
@@ -2586,7 +2589,7 @@ function faGroupPage(host, A, d) {
   if (!list.length) { host.appendChild(el('p', { class: 'muted' }, 'No fader copies for this master in the current selection.')); return; }
   const selKey = d.sel || (g.focus ? g.focus.account + '|' + g.focus.magic : ''), isAll = !!d.showAll;
   host.appendChild(el('p', { class: 'sub' }, 'All faders that copy this master, side by side. Click a fader magic to see its details (per pair and masters copied) below the table.'));
-  const rows = list.map((x) => ({ fader: faLabel(x), magic: x.magic, account: x.account, trades: x.n + x.xn, net: x.net + x.xnet, mnet: x.mnet, mf: x.mf, diff: x.mf + x.mnet, unm: x.unm, unmN: x.unmN, found: x.found, x }));
+  const rows = list.map((x) => ({ fader: faLabel(x), magic: x.magic, account: x.account, trades: x.n + x.xn, net: x.net + x.xnet, mnet: x.mnet, mf: x.mf, reclaim: x.mnet < 0 ? x.mf / -x.mnet : NaN, diff: x.mf + x.mnet, unm: x.unm, unmN: x.unmN, found: x.found, x }));
   const det = el('div', { id: 'fa-grp-detail' });
   const fill = () => {
     det.textContent = ''; const key = FA.detail.sel || selKey, all = !!FA.detail.showAll;
@@ -2604,6 +2607,7 @@ function faGroupPage(host, A, d) {
     { key: 'mf', label: 'Matched fader $', num: true, f: money, cls: signCls, title: 'Fader net on the matched first copies only: the same trades the Master $ column is measured on' },
     { key: 'mnet', label: 'Master $ (matched)', num: true, f: money, cls: signCls, title: C.master.title },
     { key: 'diff', label: 'Difference $ (matched only)', num: true, f: money, cls: signCls, title: 'Matched fader $ + Master $ (matched): same trades on both sides. Unmatched orders and extra copies are NOT in it.' },
+    { key: 'reclaim', label: 'Reclaim %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched fader $ ÷ the master\'s loss on the same trades' },
     { key: 'unm', label: 'Unmatched $ (no closed master)', num: true, f: money, cls: signCls, title: 'First copies with no matched closed master trade (master still open, not in the loaded data, or no ticket in the comment). Their net is kept out of Difference.' },
     { key: 'unmN', label: 'Unmatched orders', num: true }], rows, { tabId: 'faGrp', defKey: 'net' });
   host.appendChild(bar2); fill(); host.appendChild(det);
@@ -2666,6 +2670,13 @@ function faDetail(host, A, x, big) {
         tl('Master costs', money(mcost), 'spread, commission, swap of those master trades' + (a.length ? ' (' + money(mcost / a.length) + ' per trade)' : ''), signCls(mcost), 'mst');
         host.appendChild(grid3); tgt = grid;
       } }
+    // the faders that copy the same master(s), same columns as the Faders tab, this fader highlighted
+    { const myM = new Set(); for (const pr of A.pairs.values()) if (pr.fk === x.key) myM.add(pr.mk);
+      const sib = new Set(); for (const pr of A.pairs.values()) if (myM.has(pr.mk)) { const fx = A.fa.get(pr.fk); if (fx) sib.add(fx.account + '|' + fx.magic); }
+      sib.add(x.account + '|' + x.magic);
+      const sub = CUR.filter((t) => sib.has(t.account + '|' + t.magic) && faderOf(t).is);
+      if (sib.size > 1 && sub.length) { host.appendChild(el('div', { class: 'sub', style: 'margin-top:6px' }, 'All ' + sib.size + ' faders that copy the same master(s) · this fader highlighted · click a row to open it'));
+        const lh = el('div'); host.appendChild(lh); renderFaders(lh, sub, { compact: true, cur: { account: x.account, magic: x.magic } }); } }
     host.appendChild(el('p', { class: 'sub' }, 'Copies ' + x.mkeys.size + ' master strateg' + (x.mkeys.size === 1 ? 'y' : 'ies') + '. ' + (x.net > 0 && x.mnet < 0 ? 'The fader gains while the masters lose.' : x.net < 0 && x.mnet > 0 ? 'The fader loses while the masters gain.' : x.net > 0 ? 'The fader and the masters both gain.' : 'The fader and the masters both lose.')));
   }
   const sr = [...x.sym.values()].map((v) => {
