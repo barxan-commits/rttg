@@ -255,6 +255,9 @@ tfoot td { font-weight: 600; background: var(--surface-2); position: sticky; bot
 table.fa-groups td.gl { white-space: nowrap; } table.fa-groups tr.gr { background: var(--surface-1); } table.fa-groups tr.gr td { border-top: 1px solid var(--border); padding-top: 7px; padding-bottom: 7px; }
 table.fa-groups tr.kid td { font-size: 12.5px; color: var(--text-secondary); } table.fa-groups td.kl { padding-left: 34px; } .gar { display: inline-block; width: 14px; color: var(--accent); }
 /* fader detail page: four plain summary tiles */
+.fa-tiles .tile.live { box-shadow: inset 0 0 0 1.5px var(--series-1); }
+.fa-tiles .tile.ctx { opacity: .5; filter: grayscale(1); }
+.fa-tiles .tile.ctx .label::after { content: ' · master context'; font-size: 11px; }
 .fa-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0; }
 a.lnk { color: var(--accent); text-decoration: none; border-bottom: 1px dotted var(--accent); cursor: pointer; }
 a.lnk:hover { filter: brightness(1.2); }
@@ -2621,13 +2624,17 @@ function faDetail(host, A, x, big) {
   if (big) {
     const costs = x.sp + x.cm + x.sw;
     const grid = el('div', { class: 'fa-tiles' });
-    const tl = (label, value, note, cls) => { const d = el('div', { class: 'tile' }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value' + (cls ? ' ' + cls : '') }, value)); if (note) d.appendChild(el('div', { class: 'note', title: note }, note)); grid.appendChild(d); };
-    tl('The fader made (all orders)', money(x.net + x.xnet), (x.n + x.xn) + ' trades' + (x.xn ? ' (incl. ' + x.xn + ' extra copies)' : ''), signCls(x.net + x.xnet));
-    tl('The masters it copies made', money(x.mnet), 'on the same ' + x.found + ' trades, run alone', signCls(x.mnet));
-    tl('Matched fader $', money(x.mf), x.found + ' matched first copies', signCls(x.mf));
-    tl('Difference (matched only)', money(x.mf + x.mnet), 'matched fader $ + masters, same ' + x.found + ' trades', signCls(x.mf + x.mnet));
-    tl('Unmatched orders', x.unmN + ' · ' + money(x.unm), 'first copies with no closed master: not in the difference', signCls(x.unm));
+    const tl = (label, value, note, cls, kind) => { const d = el('div', { class: 'tile' + (kind ? ' ' + kind : '') }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value' + (cls ? ' ' + cls : '') }, value)); if (note) d.appendChild(el('div', { class: 'note', title: note }, note)); grid.appendChild(d); };
+    // live-only block: the fader's own closed trades, nothing from the master side
+    const own = CUR.filter((t) => t.account === x.account && String(t.magic) === String(x.magic)).sort((a, b) => a.closeTime - b.closeTime), OS = own.length ? stats(own) : null;
+    tl('Fader net (live only)', OS ? money(OS.net) : '–', OS ? OS.n + ' closed trades · its own results, no master data' : 'no closed trades in the selected dates', OS ? signCls(OS.net) : '', 'live');
+    tl('Fader max drawdown (live only)', OS ? (OS.maxDD > 0 ? money(-OS.maxDD) : money(0)) : '–', 'biggest fall from a peak of the running net of its own closed trades (floating loss not included)', 'neg', 'live');
     tl('Costs', money(costs), 'spread, commission, swap', signCls(costs));
+    tl('The fader made (all orders)', money(x.net + x.xnet), (x.n + x.xn) + ' trades' + (x.xn ? ' (incl. ' + x.xn + ' extra copies)' : ''), signCls(x.net + x.xnet));
+    tl('Matched fader $', money(x.mf), x.found + ' matched first copies', signCls(x.mf));
+    tl('Unmatched orders', x.unmN + ' · ' + money(x.unm), 'first copies with no closed master: not in the difference', signCls(x.unm));
+    tl('The masters it copies made', money(x.mnet), 'on the same ' + x.found + ' trades, run alone. Master data (often demo): context only, not the fader\'s own result', signCls(x.mnet), 'ctx');
+    tl('Difference (matched only)', money(x.mf + x.mnet), 'matched fader $ + masters, same ' + x.found + ' trades. Needs master data, so context only', signCls(x.mf + x.mnet), 'ctx');
     host.appendChild(grid);
     host.appendChild(el('p', { class: 'sub' }, 'Copies ' + x.mkeys.size + ' master strateg' + (x.mkeys.size === 1 ? 'y' : 'ies') + '. ' + (x.net > 0 && x.mnet < 0 ? 'The fader gains while the masters lose.' : x.net < 0 && x.mnet > 0 ? 'The fader loses while the masters gain.' : x.net > 0 ? 'The fader and the masters both gain.' : 'The fader and the masters both lose.')));
   }
