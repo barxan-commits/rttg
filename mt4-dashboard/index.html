@@ -2192,7 +2192,7 @@ function renderTabsNav() {
     nav.appendChild(b);
   }
 }
-const SPLIT = { magic: false };
+const SPLIT = { magic: false, fm: true, nt: true };   // fm: faders that copy several masters get one row per master; nt: roster entries without trades are listed too
 let CUR = [];
 const TERM_CHARTS = true;
 // profit / loss of every terminal (account): a bar for each, then one cumulative profit chart for each
@@ -2231,21 +2231,34 @@ function renderTab() {
     // a fader that copies several masters: with one account / terminal selected, one row per master it copies (instead of one row with "+N more")
     const rows = [];
     for (const [k, arr] of g) {
-      if (state.account && !split) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.magic : ''; }); const others = arr.filter((t) => !faderOf(t).is);
+      if (SPLIT.fm) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.magic : ''; }); const others = arr.filter((t) => !faderOf(t).is);
         if (gm.size > 1 && !others.length) { for (const [mm, sub] of gm) rows.push(buildRow(k, sub, arr[0].magic + '  ←  ' + (mm ? 'master ' + mm : 'no master found'))); continue; } }
       rows.push(buildRow(k, arr));
     }
-    const _unused = 0;
+    // every roster master / fader that has no trades in the selection still gets a row, so nothing configured can be missed
+    if (SPLIT.nt && ROSTER && !state.magic && !state.comment && !state.symbol && !state.category && !state.faderType && !state.side) {
+      const have = new Set(); for (const t of T) have.add(t.account + '|' + t.magic);
+      const blank = {}; for (const k of STD_COLS.concat(MASTER_KEYS, ['baskets', 'basketWin', 'worstBasket', 'accounts', 'symbols'])) blank[k] = NaN;
+      for (const list of [ROSTER.faders, ROSTER.masters]) for (const e of list) {
+        if (have.has(e.a + '|' + e.m) || (state.account && e.a !== state.account)) continue;
+        have.add(e.a + '|' + e.m);
+        const ex = rosterExtra(e.m, e.a);
+        rows.push(Object.assign({}, blank, ex, { key: e.m, label: e.m, magic: e.m, account: e.a, terminal: (ROSTER.pretty && ROSTER.pretty[e.t]) || e.t, comments: '', n: 0, noTrades: true, about: 'No trades in the selected dates. ' + (e.d || ''), copying: '', masterStatus: '' }));
+      }
+    }
     const lead = split ? [{ key: 'terminal', label: 'Terminal' }, { key: 'label', label: 'Magic', num: false }, { key: 'account', label: 'Account' }] : [{ key: 'label', label: 'Magic', num: false }];
     const cols = colsOf(['comments', 'role', 'pair', 'strategy', 'about'].concat(STD_COLS.slice(0, 3), ['firstN', 'firsts', 'extraN', 'extras', 'masterN', 'master', 'masterDiff', 'mcov', 'mratio', 'masterStatus', 'copying', 'baskets', 'basketWin', 'worstBasket'], STD_COLS.slice(3), ['noTP', 'wideSL', 'accounts', 'symbols']), lead);
     const extra = (bar) => {
       bar.appendChild(toggleBtn('Split by account / terminal', split, (v) => { SPLIT.magic = v; renderTab(); }, 'One row per account and magic number, so the same magic on different terminals is not added together'));
+      bar.appendChild(toggleBtn('Split faders by master', SPLIT.fm, (v) => { SPLIT.fm = v; renderTab(); }, 'A fader that copies several masters gets one row per master (its magic ← master magic). Off = one row per fader.'));
+      bar.appendChild(toggleBtn('Roster entries without trades', SPLIT.nt, (v) => { SPLIT.nt = v; renderTab(); }, 'Also list every master and fader of the roster that has no trades in the selected dates (shown without numbers)'));
     };
     if (split) rows.sort((a, b) => b.net - a.net);   // inside one magic: best account first (the table sort below is stable)
     let prevMagic = null, shade = 0;
     table(host, cols, rows, { tabId: split ? 'magicSplit' : id, defKey: split ? 'label' : 'net', defDir: split ? 'asc' : 'desc', toolbarExtra: extra, footer: totalsFooter(T, 'label'),
       rowClass: split ? (r) => { if (r.magic !== prevMagic) { shade ^= 1; prevMagic = r.magic; } return 'grp' + shade; } : null,
-      onRow: split ? (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } : setF('magic') });
+      onRow: (r) => { if (r.noTrades) { const e = rosterInfo(r.magic, r.account); ROS.q = String(r.magic); ROS.mode = e && e.r === 'FADER' ? 'faders' : 'masters'; state.tab = 'roster'; renderTabsNav(); renderTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        if (split) { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else setF('magic')(r); } });
   } else if (id === 'comment') {
     const g = groupBy(T, commentOf);
     const rows = [...g].map(([k, arr]) => dimRow(k, k, arr, { ...masterExtra(arr), magics: [...new Set(arr.map((t) => t.magic))].slice(0, 4).join(', ') + (new Set(arr.map((t) => t.magic)).size > 4 ? ' …' : '') }));
@@ -2352,7 +2365,9 @@ function renderFaders(host, T, opt) {
   opt = opt || {}; const F = T.filter((t) => faderOf(t).is);
   if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, 'Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>" or "+#<ticket>"), whatever the EA version or magic number. Types the dashboard does not know are listed as COPY. Trades, Fader $, Master $ and Fader + master cover the first (normal) copies, so they compare with the plain faders. Extra copies are the second copies that ADDL5 / ADDP5 / ADDP20 test faders add (comment "+#<master ticket>"): how many closed and their result. Master $ is the result of the distinct master trades the fader copied (found by ticket in any account). Spread, comm and swap are the costs of those same trades, fader and master side by side; costs are negative, and Costs = spread + comm + swap (the spread is an estimate from the collector and is already inside the profit, so it is not subtracted from Net again). Use Category and Fader type above to filter the whole dashboard to them.'));
   if (!F.length) { host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
-  const groups = groupBy(F, (t) => t.account + '|' + t.magic + '|' + faderOf(t).type + '|' + faderOf(t).src);
+  const split = SPLIT.fm && !opt.compact;   // one row per master a fader copies
+  const mmOf = (t) => { const m = srcOf(t, true); return m ? String(m.magic) : 'no master found'; };
+  const groups = groupBy(F, (t) => t.account + '|' + t.magic + '|' + faderOf(t).type + '|' + faderOf(t).src + (split ? '|' + mmOf(t) : ''));
   const rows = [];
   for (const [k, arr] of groups) {
     const f0 = faderOf(arr[0]); const a = DB.accounts.get(arr[0].account) || {};
@@ -2365,7 +2380,7 @@ function renderFaders(host, T, opt) {
       n++; net += t.net; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0;
       const m0 = f.master ? srcOf(t, true) : null; if (m0) mfn += t.net; const sk0 = m0 ? srcKey(m0) : 'x' + f.master + '|' + t.account; if (f.master && !masters.has(sk0)) { masters.add(sk0); const m = m0; if (m) { found++; master += m.net; msp -= m.spreadCost || 0; mcm += m.commission || 0; msw += m.swap || 0; } }
     }
-    rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, n, net, master: found ? master : NaN, both: found ? net + master : NaN,
+    rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, mmagic: split ? mmOf(arr[0]) : '', n, net, master: found ? master : NaN, both: found ? net + master : NaN,
       fsp, fcm, fsw, fcost: fsp + fcm + fsw, msp: found ? msp : NaN, mcm: found ? mcm : NaN, msw: found ? msw : NaN, mcost: found ? msp + mcm + msw : NaN,
       xn: xn || '', xnet: xn ? xnet : NaN, all: n || xn ? net + xnet : NaN,
       masters: masters.size, coverage: masters.size ? found / masters.size : NaN, last: arr[arr.length - 1].closeTime,
@@ -2374,7 +2389,7 @@ function renderFaders(host, T, opt) {
   const sum = (key) => rows.reduce((x, r) => x + (Number.isFinite(r[key]) ? r[key] : 0), 0);
   const tot = { key: 'tot', terminal: 'Total', account: '', magic: '', type: '', src: '', n: sum('n'), net: sum('net'), master: sum('master'), both: sum('both'), fsp: sum('fsp'), fcm: sum('fcm'), fsw: sum('fsw'), fcost: sum('fcost'), msp: sum('msp'), mcm: sum('mcm'), msw: sum('msw'), mcost: sum('mcost'), xn: sum('xn'), xnet: sum('xnet'), all: sum('all'), masters: '', coverage: NaN, last: NaN };
   table(host, [
-    { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' },
+    { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' }, ...(split ? [{ key: 'mmagic', label: 'Master magic', title: 'The master this row\'s copies came from. A fader that copies several masters has one row per master.' }] : []),
     { key: 'n', label: 'Trades', num: true }, { key: 'net', label: 'Fader $', num: true, f: money, cls: signCls }, { key: 'master', label: 'Master $', num: true, f: money, cls: signCls },
     { key: 'both', label: 'Fader + master', num: true, f: money, cls: signCls },
     { key: 'reclaim', label: 'Reclaim %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched fader $ ÷ the master\'s loss on the same trades. 100% = it won back exactly what the master lost. Blank when the master did not lose. Sort it to rank faders by capture.' },
@@ -2385,6 +2400,7 @@ function renderFaders(host, T, opt) {
     { key: 'masters', label: 'Master trade count', num: true }, { key: 'coverage', label: 'Masters found', num: true, f: pct },
     { key: 'last', label: 'Last close', f: fmtTime },
   ], rows, { tabId: 'faders', defKey: opt.compact ? 'reclaim' : 'terminal', defDir: opt.compact ? 'desc' : 'asc', footer: tot, rowHint: opt.compact ? 'click a row to open that fader' : undefined,
+    toolbarExtra: opt.compact ? null : (bar) => bar.appendChild(toggleBtn('Split by master', SPLIT.fm, (v) => { SPLIT.fm = v; renderTab(); }, 'A fader that copies several masters gets one row per master. Off = one row per fader.')),
     rowClass: opt.cur ? (r) => (String(r.magic) === String(opt.cur.magic) && r.account === opt.cur.account ? 'cur' : '') : null,
     onRow: opt.compact ? (r) => openFaderDetail(r.account, r.magic) : (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
