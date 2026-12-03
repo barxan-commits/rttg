@@ -3581,7 +3581,7 @@ const ROSTER = (() => { try { return JSON.parse(document.getElementById('rosterD
 const ROS_MEAS = [['net', 'Net ($)'], ['dd', 'Max drawdown ($, as a positive amount)'], ['eff', 'Net ÷ max drawdown'], ['n', 'Trades'], ['win', 'Win %'], ['pf', 'Profit factor'], ['payoff', 'Avg win ÷ avg loss'], ['exp', 'Expectancy ($ per trade)'], ['cov', 'Coverage % (faders)'], ['diff', 'Difference $ (faders)'], ['tl', 'Trades to reach the loss threshold (set below)'], ['tp', 'Trades to reach the profit target (set below)'], ['lr', 'Fader net ÷ negative master net (faders, 1 = perfect)']];
 function loadRosFlt() { try { const v = JSON.parse(localStorage.getItem('mt4dash-rosflt') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
 function saveRosFlt() { try { localStorage.setItem('mt4dash-rosflt', JSON.stringify(ROS.flt)); } catch (e) { /* storage unavailable */ } }
-const ROS = { profX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-rosprofx')) || 1000; } catch (e) { return 1000; } })(), lossX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-roslossx')) || 1000; } catch (e) { return 1000; } })(), mode: 'families', q: '', term: '', sort: 'net', only: '', hasTrades: false, limit: 48, mf: '', cmp: [], flt: loadRosFlt(), fltOpen: false };
+const ROS = { fpm: false, profX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-rosprofx')) || 1000; } catch (e) { return 1000; } })(), lossX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-roslossx')) || 1000; } catch (e) { return 1000; } })(), mode: 'families', q: '', term: '', sort: 'net', only: '', hasTrades: false, limit: 48, mf: '', cmp: [], flt: loadRosFlt(), fltOpen: false };
 let ROS_IDX = null;
 function rosterIndex() {
   if (ROS_IDX || !ROSTER) return ROS_IDX;
@@ -4648,6 +4648,7 @@ function renderRoster(host, T) {
   { const px = el('input', { type: 'number', min: '1', step: '50', value: String(rosProfX()), style: 'width:90px', title: 'Profit target in dollars for "Trades to reach the profit": how many closed trades, in time order inside the selected dates, it took for the running net (profit + commission + swap) to rise to this profit' }); px.addEventListener('change', () => { ROS.profX = parseFloat(px.value) || 1000; try { localStorage.setItem('mt4dash-rosprofx', String(ROS.profX)); } catch (e) { /* storage unavailable */ } renderTab(); }); ctl.appendChild(el('label', null, 'Profit target $')).appendChild(px); }
   const fo = el('select'); for (const [v, l] of [['', 'All'], ['trades', 'With trades in the period'], ['win', 'In profit'], ['lose', 'At a loss'], ['idle', 'No trades in the period']]) { const o = el('option', { value: v }, l); if (v === ROS.only) o.selected = true; fo.appendChild(o); }
   fo.addEventListener('change', () => { ROS.only = fo.value; ROS.limit = 48; renderTab(); }); ctl.appendChild(el('label', null, 'Show')).appendChild(fo);
+  if (ROS.mode === 'faders') ctl.appendChild(toggleBtn('One row per fader ↔ master', ROS.fpm, (v) => { ROS.fpm = v; ROS.limit = 48; renderTab(); }, 'Off: one card per fader. On: a fader that copies several masters gets one card per master it copies (its magic ← master magic), each with only that master\'s trades, so none of the pairs is missed.'));
   host.appendChild(ctl);
   // tick the measures to filter by and type a minimum and / or a maximum for each
   const fdet = el('details', { class: 'ros-flt' }); const nOn = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on).length;
@@ -4668,8 +4669,14 @@ function renderRoster(host, T) {
   const CB = ROS.mode === 'masters' ? copiedByMap() : null;
   const qq = ROS.q.toLowerCase(); const FM = rosterFirst();
   const toks = ROS.q.split(/[\s,;]+/).filter(Boolean); const multi = toks.length > 1 && toks.every((t) => /^\d+$/.test(t)); const wanted = multi ? new Set(toks) : null;
-  let rows = ROSTER[ROS.mode].filter(rosMatch)
-    .map((e) => { const arr = byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []; let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX()); return { e, arr, net, n: arr.length, last, tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null }; });
+  // one card per fader x master pair (fader magic <- master magic) for faders that copy several masters
+  const expand = (e) => {
+    if (!(ROS.fpm && ROS.mode === 'faders')) return [e];
+    const ms = String(e.src || '').split(',').map((x) => x.trim()).filter(Boolean); if (ms.length < 2) return [e];
+    return ms.map((m1) => Object.assign({}, e, { src: m1, n: e.n + ' ← master ' + m1, _pm: m1 }));
+  };
+  let rows = ROSTER[ROS.mode].filter(rosMatch).flatMap(expand)
+    .map((e) => { const arr = e._pm ? (byAM.get(e.a + '|' + e.m) || []).filter((t) => { if (!faderOf(t).is) return false; const sm = srcOf(t); return !!sm && String(sm.magic) === e._pm; }) : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX()); return { e, arr, net, n: arr.length, last, tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null }; });
   const active = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== ''));
   if (active.length) rows = rows.filter((r) => {
     if (!r.n) return false; const sx = r.sx;
