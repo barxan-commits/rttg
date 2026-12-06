@@ -3273,7 +3273,7 @@ async function runAudit(onStep) {
       if (!n) continue;
       const bad = n - ok;
       if (noTicket) f.push(F('warn', a, m, noTicket + ' of ' + n + ' copies have no master ticket in the comment', 'MT4 cut the comment or the EA did not write it'));
-      if (gone) f.push(F(gone / n > 0.01 ? 'fail' : 'warn', a, m, gone + ' of ' + n + ' copies point to a master ticket that is not in the loaded data', 'master tickets to look up in MT4: ' + goneT.join(', ') + (gone > goneT.length ? ' …' : '') + ' (master on a terminal that is not collected, or closed before the data starts)'));
+      if (gone) f.push(F(gone >= 5 && gone / n > 0.05 ? 'fail' : 'warn', a, m, gone + ' of ' + n + ' copies point to a master ticket that is not in the loaded data', 'master tickets to look up in MT4: ' + goneT.join(', ') + (gone > goneT.length ? ' …' : '') + ' (master on a terminal that is not collected, or closed before the data starts)'));
       if (cut) f.push(F('warn', a, m, cut + ' of ' + n + ' copies have a cut ticket that fits several master trades (not guessed)', 'PREWIN "PW#BIG…" comments keep only 8 digits'));
       if (openM) f.push(F('info', a, m, openM + ' copies still follow a master trade that is open'));
       if (cross) f.push(F('info', a, m, cross + ' copies follow a master on another account'));
