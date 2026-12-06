@@ -3261,19 +3261,19 @@ async function runAudit(onStep) {
     const sums = [];
     for (const [k, arr] of byAM) {
       const [a, m] = k.split('|'); const e = rF.get(k); const isF = e || arr.filter((t) => faderOf(t).is).length / arr.length > 0.5; if (!isF) continue;
-      let n = 0, ok = 0, openM = 0, noTicket = 0, cut = 0, gone = 0, cross = 0; const seen = new Map();
+      let n = 0, ok = 0, openM = 0, noTicket = 0, cut = 0, gone = 0, cross = 0; const seen = new Map(); const goneT = [];
       for (const t of arr) {
         const fo = faderOf(t); if (!fo.is || fo.extra) continue; n++;
         if (!fo.master) { noTicket++; continue; }
         const s = srcOf(t);
-        if (!s) { if (fo.master.length < 10) cut++; else gone++; continue; }
+        if (!s) { if (fo.master.length < 10) cut++; else { gone++; if (goneT.length < 6) goneT.push(fo.master); } continue; }
         if (!Number.isFinite(s.closeTime)) openM++;
         ok++; seen.set(s.magic, (seen.get(s.magic) || 0) + 1); if (s.account !== a) cross++;
       }
       if (!n) continue;
       const bad = n - ok;
       if (noTicket) f.push(F('warn', a, m, noTicket + ' of ' + n + ' copies have no master ticket in the comment', 'MT4 cut the comment or the EA did not write it'));
-      if (gone) f.push(F('fail', a, m, gone + ' of ' + n + ' copies point to a master ticket that is not in the loaded data', 'master on a terminal that is not collected, or closed before the data starts'));
+      if (gone) f.push(F(gone / n > 0.01 ? 'fail' : 'warn', a, m, gone + ' of ' + n + ' copies point to a master ticket that is not in the loaded data', 'master tickets to look up in MT4: ' + goneT.join(', ') + (gone > goneT.length ? ' …' : '') + ' (master on a terminal that is not collected, or closed before the data starts)'));
       if (cut) f.push(F('warn', a, m, cut + ' of ' + n + ' copies have a cut ticket that fits several master trades (not guessed)', 'PREWIN "PW#BIG…" comments keep only 8 digits'));
       if (openM) f.push(F('info', a, m, openM + ' copies still follow a master trade that is open'));
       if (cross) f.push(F('info', a, m, cross + ' copies follow a master on another account'));
