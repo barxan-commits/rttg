@@ -1835,7 +1835,21 @@ const srcKey = (m) => m.account + '|' + m.ticket;
 // the source trade a fader copy was copied from (closed trade first, else a still open position); closedOnly = closed trades only
 function srcOf(x, closedOnly) {
   const f = faderOf(x); if (!f.master) return null; const ix = ticketIndex();
-  return pickSrc(ix.closed.get(f.master), x.account, x.magic) || (closedOnly ? null : pickSrc(ix.open.get(f.master), x.account, x.magic));
+  return pickSrc(ix.closed.get(f.master), x.account, x.magic) || (closedOnly ? null : pickSrc(ix.open.get(f.master), x.account, x.magic)) || truncSrc(x, f.master, closedOnly);
+}
+// PREWIN "PW#BIG<ticket>" comments are cut by MT4 (31 chars): only the first ~8 digits of the master ticket survive.
+// Resolve it only when exactly ONE trade of a roster source magic, same account + symbol, has a ticket starting with those digits.
+let TKP = null, TKP_KEY = '';
+function truncSrc(x, p, closedOnly) {
+  if (p.length >= 10 || p.length < 6) return null;
+  const key = DB.trades.length + '|' + DB.open.length; if (!TKP || TKP_KEY !== key) { TKP = new Map(); TKP_KEY = key; }
+  const ck = x.account + '|' + x.magic + '|' + x.symbol + '|' + p + '|' + (closedOnly ? 1 : 0); if (TKP.has(ck)) return TKP.get(ck);
+  const sm = rosSrcMagics(x.account, x.magic); let hit = null, n = 0;
+  if (sm) {
+    const scan = (m) => { for (const [tk, v] of m) { if (!tk.startsWith(p)) continue; for (const c of (Array.isArray(v) ? v : [v])) if (c.account === x.account && sm.has(c.magic) && c.symbol === x.symbol) { n++; hit = c; } } };
+    scan(ticketIndex().closed); if (!closedOnly) scan(ticketIndex().open);
+  }
+  const r = n === 1 ? hit : null; TKP.set(ck, r); return r;
 }
 function masterExtra(arr) {
   const seen = new Set(); let master = 0, found = 0, fnet = 0, xnet = 0, xn = 0, isF = false, mf = 0, unm = 0, unmN = 0; const who = new Map(); const mkeys = new Set();
