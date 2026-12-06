@@ -1849,7 +1849,12 @@ function truncSrc(x, p, closedOnly) {
     const scan = (m) => { for (const [tk, v] of m) { if (!tk.startsWith(p)) continue; for (const c of (Array.isArray(v) ? v : [v])) if (c.account === x.account && sm.has(c.magic) && c.symbol === x.symbol) { n++; hit = c; } } };
     scan(ticketIndex().closed); if (!closedOnly) scan(ticketIndex().open);
   }
-  const r = n === 1 ? hit : null; TKP.set(ck, r); return r;
+  let r = n === 1 ? hit : null;
+  if (n > 1 && sm && Number.isFinite(x.closeTime)) {   // several master trades share the digits: the fader closes together with its source, so keep the one that closed at the same moment (only if exactly one)
+    const near = []; const scan2 = (m) => { for (const [tk, v] of m) { if (!tk.startsWith(p)) continue; for (const c of (Array.isArray(v) ? v : [v])) if (c.account === x.account && sm.has(c.magic) && c.symbol === x.symbol && Number.isFinite(c.closeTime) && Math.abs(c.closeTime - x.closeTime) <= 5000) near.push(c); } };
+    scan2(ticketIndex().closed); if (near.length === 1) r = near[0];
+  }
+  TKP.set(ck, r); return r;
 }
 function masterExtra(arr) {
   const seen = new Set(); let master = 0, found = 0, fnet = 0, xnet = 0, xn = 0, isF = false, mf = 0, unm = 0, unmN = 0; const who = new Map(); const mkeys = new Set();
