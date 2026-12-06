@@ -1858,7 +1858,7 @@ function truncSrc(x, p, closedOnly) {
 }
 function masterExtra(arr) {
   const seen = new Set(); let master = 0, found = 0, fnet = 0, xnet = 0, xn = 0, isF = false, mf = 0, unm = 0, unmN = 0; const who = new Map(); const mkeys = new Set();
-  let noRef = 0, stOpen = 0, stGone = 0; const chk = new Set(); const fkeys = new Set();
+  let noRef = 0, stOpen = 0, stGone = 0, stCut = 0; const chk = new Set(); const fkeys = new Set();
   for (const t of arr) {
     const f = faderOf(t); if (!f.is) continue; isF = true;
     if (f.extra) { xn++; xnet += t.net; continue; }
@@ -1866,7 +1866,7 @@ function masterExtra(arr) {
     if (!f.master) noRef++;
     const sc = f.master ? srcOf(t) : null; if (sc && Number.isFinite(sc.closeTime)) mf += t.net; else { unm += t.net; unmN++; }
     const sk = f.master ? (sc ? srcKey(sc) : 'x' + f.master + '|' + t.account) : '';
-    if (f.master && !chk.has(sk)) { chk.add(sk); if (!sc) stGone++; else if (!Number.isFinite(sc.closeTime)) stOpen++; }
+    if (f.master && !chk.has(sk)) { chk.add(sk); if (!sc && f.master.length < 10) stCut++; else if (!sc) stGone++; else if (!Number.isFinite(sc.closeTime)) stOpen++; }
     if (f.master && !seen.has(sk)) {
       seen.add(sk); const m = sc && Number.isFinite(sc.closeTime) ? sc : null;
       if (m) { found++; master += m.net; mkeys.add(masterKeyOf(m)); const k = m.magic + ' ' + tickNorm(baseOf(m.base, m.comment)); who.set(k, (who.get(k) || 0) + 1); }
@@ -1894,7 +1894,7 @@ function masterExtra(arr) {
   let den = 0; if (mkeys.size) { const mt = masterTimes(), mo2 = masterOpenTimes(); for (const k of mkeys) { for (const o of mt.get(k) || []) if (o >= since) den++; for (const o of mo2.get(k) || []) if (o >= since) den++; } }
   const mcov = found && den ? Math.min(1, (found + openCopied) / den) : NaN;
   // why a fader row has no (or only some) master: the comment has no master ticket, the master is still open, or it is not in the loaded data
-  const why = [noRef ? noRef + ' without ticket in comment' : '', stOpen ? stOpen + ' master still open' : '', stGone ? stGone + ' master not in loaded data' : ''].filter(Boolean).join(' · ');
+  const why = [noRef ? noRef + ' without ticket in comment' : '', stOpen ? stOpen + ' master still open' : '', stGone ? stGone + ' master not in loaded data' : '', stCut ? stCut + ' ticket cut by MT4, several masters fit (not guessed)' : ''].filter(Boolean).join(' · ');
   const masterStatus = !isF ? '' : why || 'all masters found';
   return found ? { master, masterDiff: mf + master, matchedNet: mf, unmatchedNet: unm, unmatchedN: unmN, mcov, mratio: master && mf > 0 ? mf / Math.abs(master) : NaN, copying, copyingAll, copyingList, masterStatus, ...fx } : { master: NaN, masterDiff: NaN, matchedNet: NaN, unmatchedNet: isF ? unm : NaN, unmatchedN: isF ? unmN : '', mcov: NaN, mratio: NaN, copying: '', copyingAll: '', copyingList: [], masterStatus, ...fx };
 }
