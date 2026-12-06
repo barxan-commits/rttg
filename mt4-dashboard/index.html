@@ -3149,6 +3149,7 @@ function renderFiles(host) {
 
 /* ---------------- data audit: step by step checks of everything loaded (no filters, no dates) ---------------- */
 let AUDIT = null, AUDIT_RUN = false;
+const AUDIT_RETIRED = new Set(['1420790397', '1420801982', '1420811986']);   // FTMO trial accounts that ran out (2-week trials); only 1420821614 is alive
 const AUDIT_KEY = () => DB.trades.length + '|' + DB.open.length + '|' + DB.files.length + '|' + DB.snaps.size;
 const AUDIT_STEPS = [
   { id: 'files', title: '1. Files and coverage', what: 'Every file was read without error; every row became a trade (or was counted as a duplicate / non-market row); no month is missing between the first and last file of an account; the load is complete.' },
@@ -3227,7 +3228,8 @@ async function runAudit(onStep) {
     for (const a of dataAccounts) {
       const lt = last.get(a), sn = DB.snaps.get(a), ls = sn && sn.length ? sn[sn.length - 1].t : NaN;
       const lag = (newest - Math.max(lt || 0, Number.isFinite(ls) ? ls : 0)) / HRS;
-      if (lag > 24 * 30) f.push(F('info', a, '', 'Inactive since ' + fmtTime(Math.max(lt || 0, ls || 0)) + ' (' + Math.round(lag / 24) + ' days behind): retired or stopped terminal, not counted as a problem'));
+      if (AUDIT_RETIRED.has(a)) f.push(F('info', a, '', 'Expired FTMO trial account (last data ' + fmtTime(Math.max(lt || 0, ls || 0)) + '), not counted as a problem'));
+      else if (lag > 24 * 30) f.push(F('info', a, '', 'Inactive since ' + fmtTime(Math.max(lt || 0, ls || 0)) + ' (' + Math.round(lag / 24) + ' days behind): retired or stopped terminal, not counted as a problem'));
       else if (lag > 72) f.push(F('warn', a, '', 'Nothing newer than ' + fmtTime(Math.max(lt || 0, ls || 0)) + ' (' + Math.round(lag / 24 * 10) / 10 + ' days behind the newest account)', 'terminal stopped, collector stopped or file not built'));
       if (Number.isFinite(ls) && Number.isFinite(lt) && (ls - lt) / HRS > 24 * 5) f.push(F('info', a, '', 'No closed trade for ' + Math.round((ls - lt) / HRS / 24) + ' days while equity is recorded (idle account)'));
     }
@@ -3238,7 +3240,7 @@ async function runAudit(onStep) {
     if (!ROSTER) { f.push(F('fail', '', '', 'No roster in this page')); return; }
     const seenK = new Set(); for (const e of roster) { const k = e.kind + '|' + e.a + '|' + e.m; if (seenK.has(k)) f.push(F('fail', e.a, e.m, 'Roster lists this ' + e.kind + ' twice')); seenK.add(k); }
     for (const [k, e] of rM) if (rF.has(k)) f.push(F('fail', e.a, e.m, 'Listed as master AND fader in the roster'));
-    const rosAcc = new Set(roster.map((e) => e.a));
+    const rosAcc = new Set(roster.map((e) => e.a)); for (const k of rC.keys()) rosAcc.add(k.split('|')[0]);
     for (const a of rosAcc) if (!dataAccounts.has(a)) f.push(F('warn', a, '', 'Roster account has no trades in the loaded data (' + roster.filter((e) => e.a === a).length + ' roster entries)', 'terminal not collected, or not loaded yet'));
     for (const a of dataAccounts) if (!rosAcc.has(a)) f.push(F('warn', a, '', 'Account trades but is not in the roster at all'));
     for (const [k, arr] of byAM) {
@@ -3312,7 +3314,7 @@ async function runAudit(onStep) {
     if (DB.openGhost) f.push(F('info', '', '', DB.openGhost + ' stale open rows were removed on load because the same ticket is already a closed trade'));
     const om = new Map(); for (const o of DB.open) { const k = o.account + '|' + o.magic; om.set(k, (om.get(k) || 0) + 1); }
     for (const [k, n] of om) { const [a, m] = k.split('|'); if (m !== '0' && ROSTER && !rM.has(k) && !rF.has(k) && roster.some((e) => e.a === a)) f.push(F('warn', a, m, n + ' open positions of a magic that is not in the roster')); }
-    for (const [a, meta] of DB.openMeta) { const age = (NOW - meta.lastSeen) / HRS; const snl = (DB.snaps.get(a) || []); const ref = snl.length ? snl[snl.length - 1].t : NOW; if (Number.isFinite(meta.lastSeen) && (ref - meta.lastSeen) / HRS > 6) { const dead = trades.length && (trades[trades.length - 1].closeTime - ref) / HRS > 24 * 30; f.push(F(dead ? 'info' : 'warn', a, '', 'Open-positions file is ' + Math.round((ref - meta.lastSeen) / HRS) + ' h older than the latest equity snapshot' + (dead ? ' (inactive terminal)' : ''))); } }
+    for (const [a, meta] of DB.openMeta) { const age = (NOW - meta.lastSeen) / HRS; const snl = (DB.snaps.get(a) || []); const ref = snl.length ? snl[snl.length - 1].t : NOW; if (Number.isFinite(meta.lastSeen) && (ref - meta.lastSeen) / HRS > 6) { const dead = AUDIT_RETIRED.has(a) || trades.length && (trades[trades.length - 1].closeTime - ref) / HRS > 24 * 30; f.push(F(dead ? 'info' : 'warn', a, '', 'Open-positions file is ' + Math.round((ref - meta.lastSeen) / HRS) + ' h older than the latest equity snapshot' + (dead ? ' (inactive terminal)' : ''))); } }
     f.push(F('info', '', '', DB.open.length + ' open positions on ' + DB.openMeta.size + ' accounts'));
   });
 
