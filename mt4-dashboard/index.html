@@ -865,7 +865,10 @@ function finalizeOpen() {
   const best = new Map();
   for (const o of OPEN_FILES) { const b = best.get(o.account); if (!b || o.lastSeen > b.lastSeen) best.set(o.account, o); }
   DB.open = []; DB.openMeta = new Map();
-  for (const o of best.values()) { DB.openMeta.set(o.account, { lastSeen: o.lastSeen, file: o.file }); DB.open.push(...o.rows); }
+  // a position that is already a closed trade cannot still be open: the open file is older than the closed-trade files (ghost rows)
+  const closedK = new Set(); for (const t of DB.trades) closedK.add(t.account + '|' + t.ticket);
+  DB.openGhost = 0;
+  for (const o of best.values()) { DB.openMeta.set(o.account, { lastSeen: o.lastSeen, file: o.file }); for (const r of o.rows) { if (closedK.has(r.account + '|' + r.ticket)) DB.openGhost++; else DB.open.push(r); } }
   OPEN_FILES = [];
 }
 
@@ -3302,6 +3305,7 @@ async function runAudit(onStep) {
     const closedKeys = new Set(trades.map((t) => t.account + '|' + t.ticket));
     let both = 0; const bothEx = []; for (const o of DB.open) if (closedKeys.has(o.account + '|' + o.ticket)) { both++; if (bothEx.length < 5) bothEx.push(o.account + ' #' + o.ticket); }
     if (both) f.push(F('fail', '', '', both + ' open positions are also in the closed trades (stale open file or duplicate)', bothEx.join(', ')));
+    if (DB.openGhost) f.push(F('info', '', '', DB.openGhost + ' stale open rows were removed on load because the same ticket is already a closed trade'));
     const om = new Map(); for (const o of DB.open) { const k = o.account + '|' + o.magic; om.set(k, (om.get(k) || 0) + 1); }
     for (const [k, n] of om) { const [a, m] = k.split('|'); if (m !== '0' && ROSTER && !rM.has(k) && !rF.has(k) && roster.some((e) => e.a === a)) f.push(F('warn', a, m, n + ' open positions of a magic that is not in the roster')); }
     for (const [a, meta] of DB.openMeta) { const age = (NOW - meta.lastSeen) / HRS; const snl = (DB.snaps.get(a) || []); const ref = snl.length ? snl[snl.length - 1].t : NOW; if (Number.isFinite(meta.lastSeen) && (ref - meta.lastSeen) / HRS > 6) f.push(F('warn', a, '', 'Open-positions file is ' + Math.round((ref - meta.lastSeen) / HRS) + ' h older than the latest equity snapshot')); }
