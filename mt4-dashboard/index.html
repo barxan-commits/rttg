@@ -185,6 +185,13 @@ tfoot td { font-weight: 600; background: var(--surface-2); position: sticky; bot
 .pos { color: var(--pos-text); }
 .neg { color: var(--neg-text); }
 .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); }
+.audit-verdict { padding: 10px 14px; border-radius: 8px; font-weight: 600; margin: 10px 0; border: 1px solid var(--border); }
+.audit-verdict.pass { color: var(--pos-text); border-color: var(--pos-text); } .audit-verdict.warn { background: var(--warn-bg); color: var(--warn-ink); } .audit-verdict.fail { color: var(--neg-text); border-color: var(--neg-text); }
+.audit-step { border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; padding: 6px 12px; background: var(--surface); } .audit-step summary { cursor: pointer; padding: 4px 0; }
+.audit-dot { display: inline-block; width: 20px; text-align: center; font-weight: 700; } .audit-dot.pass { color: var(--pos-text); } .audit-dot.warn { color: var(--warn-ink); } .audit-dot.fail { color: var(--neg-text); }
+.audit-tbl { width: 100%; border-collapse: collapse; font-size: 13px; } .audit-tbl td { padding: 3px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+.audit-tbl tr.lv-fail td:first-child { color: var(--neg-text); font-weight: 700; } .audit-tbl tr.lv-warn td:first-child { color: var(--warn-ink); font-weight: 700; } .audit-tbl tr.lv-info td:first-child { color: var(--text-secondary); }
+.audit-prog { padding: 8px 0; line-height: 1.6; }
 .badge.stale { background: var(--warn-bg); color: var(--warn-ink); }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .toolbar input { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 220px; }
@@ -2239,7 +2246,7 @@ function totalsFooter(T, firstKey) { const r = dimRow('', 'Total', T); const me 
 const TABS = [
   ['magic', 'By magic'], ['compare', 'Compare'], ['periods', 'Periods'], ['faders', 'Faders'], ['fa', 'Fader analysis'], ['variants', 'Master variants'], ['roster', 'Roster'], ['comment', 'By comment'], ['magiccomment', 'Magic × comment'], ['symbol', 'By symbol'],
   ['account', 'By account'], ['firsttrade', 'Added (first trade)'], ['exit', 'Exit reasons'], ['baskets', 'Baskets & depth'],
-  ['time', 'Hour / weekday'], ['trades', 'Trades'], ['open', 'Open positions'], ['accounts', 'Accounts'], ['health', 'Health'], ['files', 'Files'],
+  ['time', 'Hour / weekday'], ['trades', 'Trades'], ['open', 'Open positions'], ['accounts', 'Accounts'], ['health', 'Health'], ['files', 'Files'], ['audit', 'Data audit'],
 ];
 function renderTabsNav() {
   const nav = $('#tabs'); nav.textContent = '';
@@ -2375,6 +2382,7 @@ function renderTab() {
   else if (id === 'variants') renderVariants(host, T);
   else if (id === 'roster') renderRoster(host, T);
   else if (id === 'files') renderFiles(host);
+  else if (id === 'audit') renderAudit(host);
 }
 // One row per fader (account + magic), like the fader tables: its own result, the master trades it copied, and both together.
 
@@ -3134,6 +3142,219 @@ function renderFiles(host) {
   table(host, [{ key: 'path', label: 'File' }, { key: 'kind', label: 'Type' }, { key: 'size', label: 'Size', num: true, f: (v) => (v / 1024).toFixed(0) + ' KB' },
     { key: 'rows', label: 'Rows', num: true }, { key: 'added', label: 'New trades', num: true }, { key: 'dups', label: 'Duplicates', num: true }, { key: 'other', label: 'Non-market rows', num: true }, { key: 'note', label: 'Note' }],
   rows, { tabId: 'files', defKey: 'path', defDir: 'asc' });
+}
+
+/* ---------------- data audit: step by step checks of everything loaded (no filters, no dates) ---------------- */
+let AUDIT = null, AUDIT_RUN = false;
+const AUDIT_KEY = () => DB.trades.length + '|' + DB.open.length + '|' + DB.files.length + '|' + DB.snaps.size;
+const AUDIT_STEPS = [
+  { id: 'files', title: '1. Files and coverage', what: 'Every file was read without error; every row became a trade (or was counted as a duplicate / non-market row); no month is missing between the first and last file of an account; the load is complete.' },
+  { id: 'rows', title: '2. Trade rows are sane', what: 'No trade closes before it opens, has no size or symbol, or has a result that differs from profit + commission + swap. Tickets are unique inside an account.' },
+  { id: 'fresh', title: '3. Data is up to date', what: 'Each account has recent trades / equity snapshots / open positions, and the Drive build is not old.' },
+  { id: 'rosterdata', title: '4. Roster against the data', what: 'Every magic number that traded is in the roster, every roster account is loaded, no magic is both master and fader, and the roster role is what the trades really do.' },
+  { id: 'links', title: '5. Fader to master links', what: 'Every fader copy is tied to exactly one master trade. Lists what cannot be linked and why, and compares the masters the roster lists with the masters the trades show.' },
+  { id: 'masters', title: '6. Master side', what: 'For each master that was copied: the faders found in the data against the faders the roster lists for it.' },
+  { id: 'open', title: '7. Open positions', what: 'No open position is also a closed trade; open magic numbers are in the roster; the open list is recent.' },
+  { id: 'totals', title: '8. Totals per account', what: 'Trades, net result, first / last trade and equity snapshots per account, to compare with MT4 or the broker statement.' },
+];
+const tick = () => new Promise((r) => setTimeout(r, 0));
+function auditAccName(a) { const x = DB.accounts.get(a) || {}; return (x.terminal ? x.terminal + ' · ' : '') + a; }
+async function runAudit(onStep) {
+  const res = { at: Date.now(), key: AUDIT_KEY(), steps: [] };
+  const NOW = Date.now(), HRS = 3600000;
+  const trades = DB.trades;
+  const rosterAll = ROSTER ? [].concat(ROSTER.masters.map((e) => Object.assign({ kind: 'master' }, e)), ROSTER.faders.map((e) => Object.assign({ kind: 'fader' }, e))) : [];
+  const roster = rosterAll.filter((e) => e.r !== 'HISTORICAL_ROUTE');
+  const rM = new Map(), rF = new Map(); for (const e of roster) (e.kind === 'master' ? rM : rF).set(e.a + '|' + e.m, e);
+  const byAM = new Map(); for (const t of trades) { const k = t.account + '|' + t.magic; let a = byAM.get(k); if (!a) byAM.set(k, a = []); a.push(t); }
+  const dataAccounts = new Set(trades.map((t) => t.account));
+  const F = (level, acct, magic, msg, detail) => ({ level, acct: acct || '', magic: magic || '', msg, detail: detail || '' });
+  const step = async (def, fn) => { const f = []; if (onStep) onStep(def, 'run'); await tick(); try { fn(f); } catch (e) { f.push(F('fail', '', '', 'The check itself crashed: ' + e.message)); } const worst = f.some((x) => x.level === 'fail') ? 'fail' : f.some((x) => x.level === 'warn') ? 'warn' : 'pass'; res.steps.push({ id: def.id, title: def.title, what: def.what, status: worst, findings: f }); if (onStep) onStep(def, worst); await tick(); };
+
+  await step(AUDIT_STEPS[0], (f) => {
+    const tf = DB.files.filter((x) => x.kind === 'trades');
+    if (PARTIAL_LOAD || DRIVE_BUSY) f.push(F('fail', '', '', 'The load is still running / partial: older months are not in yet. Wait until it finishes, then run the audit again.'));
+    for (const x of DB.files) {
+      if (x.kind === 'failed' || /^error/.test(x.note || '')) f.push(F('fail', '', '', 'File could not be read: ' + x.path, x.note));
+      else if (x.note === 'empty') f.push(F('warn', '', '', 'Empty file: ' + x.path));
+    }
+    for (const x of tf) { const lost = x.rows - x.added - x.dups - x.other; if (lost > 0) f.push(F('warn', '', '', lost + ' rows of ' + x.path + ' were skipped (no ticket or no close time)', 'rows ' + x.rows + ' · new ' + x.added + ' · duplicates ' + x.dups + ' · non-market ' + x.other)); }
+    const months = new Map();   // account -> Set of yyyy-MM from the file names
+    for (const x of tf) { const m = /trades_(\w+?)_(\d{4}-\d{2})/.exec(x.name); if (m) { let s = months.get(m[1]); if (!s) months.set(m[1], s = new Set()); s.add(m[2]); } }
+    for (const [a, s] of months) {
+      const l = [...s].sort(); const [y0, m0] = l[0].split('-').map(Number), [y1, m1] = l[l.length - 1].split('-').map(Number);
+      for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m++) { if (m > 12) { m = 1; y++; } const key = y + '-' + String(m).padStart(2, '0'); if (!s.has(key) && (y < y1 || m < m1)) f.push(F('warn', a, '', 'No trade file for ' + key + ' between ' + l[0] + ' and ' + l[l.length - 1], 'a month with no trades is possible, a missing file is not: check Drive')); }
+    }
+    const noEq = [...dataAccounts].filter((a) => !(DB.snaps.get(a) || []).length);
+    for (const a of noEq) f.push(F('warn', a, '', 'Account has trades but no equity snapshots (equity file missing)'));
+    if (!tf.length) f.push(F('fail', '', '', 'No trade files loaded'));
+    f.push(F('info', '', '', tf.length + ' trade files · ' + DB.files.filter((x) => x.kind === 'snaps').length + ' equity files · ' + dataAccounts.size + ' accounts · ' + trades.length.toLocaleString('en-US') + ' closed trades'));
+  });
+
+  await step(AUDIT_STEPS[1], (f) => {
+    let neg = 0, nolot = 0, nosym = 0, mism = 0, bad = 0, fut = 0; const ex = { neg: [], nolot: [], nosym: [], mism: [], fut: [] };
+    for (const t of trades) {
+      if (Number.isFinite(t.openTime) && t.closeTime < t.openTime) { neg++; if (ex.neg.length < 5) ex.neg.push(t.account + ' #' + t.ticket); }
+      if (!(t.lots > 0)) { nolot++; if (ex.nolot.length < 5) ex.nolot.push(t.account + ' #' + t.ticket); }
+      if (!t.symbol) { nosym++; if (ex.nosym.length < 5) ex.nosym.push(t.account + ' #' + t.ticket); }
+      if (!Number.isFinite(t.net)) bad++;
+      else if (t.cashValid && Math.abs(t.net - (t.profit + t.commission + t.swap)) > 0.011) { mism++; if (ex.mism.length < 5) ex.mism.push(t.account + ' #' + t.ticket + ' net ' + t.net + ' vs ' + (t.profit + t.commission + t.swap).toFixed(2)); }
+      if (t.closeTime > NOW + 36 * HRS) { fut++; if (ex.fut.length < 5) ex.fut.push(t.account + ' #' + t.ticket); }
+    }
+    if (neg) f.push(F('fail', '', '', neg + ' trades close before they open', ex.neg.join(', ')));
+    if (nolot) f.push(F('fail', '', '', nolot + ' trades with zero or missing lots', ex.nolot.join(', ')));
+    if (nosym) f.push(F('fail', '', '', nosym + ' trades without a symbol', ex.nosym.join(', ')));
+    if (bad) f.push(F('fail', '', '', bad + ' trades without a result'));
+    if (mism) f.push(F('fail', '', '', mism + ' trades where net is not profit + commission + swap', ex.mism.join(' · ')));
+    if (fut) f.push(F('fail', '', '', fut + ' trades close in the future', ex.fut.join(', ')));
+    const seen = new Map(); let multi = 0; for (const t of trades) { const s = seen.get(t.ticket); if (s === undefined) seen.set(t.ticket, t.account); else if (s !== t.account) multi++; }
+    if (multi) f.push(F('info', '', '', multi + ' trades share a ticket number with another account (normal: the same ticket can exist on two terminals; the dashboard keeps account + ticket together)'));
+    const zero = trades.filter((t) => t.magic === '0').length; if (zero) f.push(F('info', '', '', zero + ' trades have magic 0 (manual trades)'));
+    const dupFiles = DB.files.filter((x) => x.kind === 'trades' && x.dups > 0);
+    if (dupFiles.length) f.push(F('info', '', '', dupFiles.length + ' files contain rows already loaded from another file (archive copies / split files). They were counted once.', dupFiles.slice(0, 6).map((x) => x.name + ' ' + x.dups).join(' · ')));
+  });
+
+  await step(AUDIT_STEPS[2], (f) => {
+    if (DB.staleWarning) f.push(F('warn', '', '', DB.staleWarning));
+    let newest = 0;
+    const last = new Map(); for (const t of trades) { const v = last.get(t.account); if (!v || t.closeTime > v) last.set(t.account, t.closeTime); }
+    for (const [a, sn] of DB.snaps) if (sn.length && sn[sn.length - 1].t > newest) newest = sn[sn.length - 1].t;
+    for (const v of last.values()) if (v > newest) newest = v;
+    for (const a of dataAccounts) {
+      const lt = last.get(a), sn = DB.snaps.get(a), ls = sn && sn.length ? sn[sn.length - 1].t : NaN;
+      const lag = (newest - Math.max(lt || 0, Number.isFinite(ls) ? ls : 0)) / HRS;
+      if (lag > 72) f.push(F('warn', a, '', 'Nothing newer than ' + fmtTime(Math.max(lt || 0, ls || 0)) + ' (' + Math.round(lag / 24 * 10) / 10 + ' days behind the newest account)', 'terminal stopped, collector stopped or file not built'));
+      if (Number.isFinite(ls) && Number.isFinite(lt) && (ls - lt) / HRS > 24 * 5) f.push(F('info', a, '', 'No closed trade for ' + Math.round((ls - lt) / HRS / 24) + ' days while equity is recorded (idle account)'));
+    }
+    f.push(F('info', '', '', 'Newest data point: ' + (newest ? fmtTime(newest) : 'none')));
+  });
+
+  await step(AUDIT_STEPS[3], (f) => {
+    if (!ROSTER) { f.push(F('fail', '', '', 'No roster in this page')); return; }
+    const seenK = new Set(); for (const e of roster) { const k = e.kind + '|' + e.a + '|' + e.m; if (seenK.has(k)) f.push(F('fail', e.a, e.m, 'Roster lists this ' + e.kind + ' twice')); seenK.add(k); }
+    for (const [k, e] of rM) if (rF.has(k)) f.push(F('fail', e.a, e.m, 'Listed as master AND fader in the roster'));
+    const rosAcc = new Set(roster.map((e) => e.a));
+    for (const a of rosAcc) if (!dataAccounts.has(a)) f.push(F('warn', a, '', 'Roster account has no trades in the loaded data (' + roster.filter((e) => e.a === a).length + ' roster entries)', 'terminal not collected, or not loaded yet'));
+    for (const a of dataAccounts) if (!rosAcc.has(a)) f.push(F('warn', a, '', 'Account trades but is not in the roster at all'));
+    for (const [k, arr] of byAM) {
+      const [a, m] = k.split('|'); if (m === '0' || !rosAcc.has(a)) continue;
+      const e = rM.get(k) || rF.get(k);
+      const fa = arr.filter((t) => faderOf(t).is).length, share = fa / arr.length;
+      if (!e) { f.push(F('fail', a, m, 'Traded ' + arr.length + ' times but is not in the roster', 'looks like a ' + (share > 0.5 ? 'fader' : 'master') + ' · last trade ' + fmtTime(arr[arr.length - 1].closeTime))); continue; }
+      if (e.kind === 'master' && share > 0.5) f.push(F('fail', a, m, 'Roster says master, but ' + fa + ' of ' + arr.length + ' trades carry a master ticket (it behaves like a fader)'));
+      if (e.kind === 'fader' && share < 0.5 && arr.length >= 5) f.push(F('fail', a, m, 'Roster says fader, but only ' + fa + ' of ' + arr.length + ' trades carry a master ticket'));
+    }
+    let idle = 0; for (const e of roster) { if (!dataAccounts.has(e.a)) continue; if (!byAM.has(e.a + '|' + e.m)) { idle++; f.push(F('info', e.a, e.m, 'Roster ' + e.kind + ' with no trade in the loaded data', e.l || '')); } }
+    f.push(F('info', '', '', roster.length + ' roster entries (' + rM.size + ' masters, ' + rF.size + ' faders) · ' + byAM.size + ' account+magic pairs traded · ' + idle + ' roster entries without trades'));
+  });
+
+  await step(AUDIT_STEPS[4], (f) => {
+    const sums = [];
+    for (const [k, arr] of byAM) {
+      const [a, m] = k.split('|'); const e = rF.get(k); const isF = e || arr.filter((t) => faderOf(t).is).length / arr.length > 0.5; if (!isF) continue;
+      let n = 0, ok = 0, openM = 0, noTicket = 0, cut = 0, gone = 0, cross = 0; const seen = new Map();
+      for (const t of arr) {
+        const fo = faderOf(t); if (!fo.is || fo.extra) continue; n++;
+        if (!fo.master) { noTicket++; continue; }
+        const s = srcOf(t);
+        if (!s) { if (fo.master.length < 10) cut++; else gone++; continue; }
+        if (!Number.isFinite(s.closeTime)) openM++;
+        ok++; seen.set(s.magic, (seen.get(s.magic) || 0) + 1); if (s.account !== a) cross++;
+      }
+      if (!n) continue;
+      const bad = n - ok;
+      if (noTicket) f.push(F('warn', a, m, noTicket + ' of ' + n + ' copies have no master ticket in the comment', 'MT4 cut the comment or the EA did not write it'));
+      if (gone) f.push(F('fail', a, m, gone + ' of ' + n + ' copies point to a master ticket that is not in the loaded data', 'master on a terminal that is not collected, or closed before the data starts'));
+      if (cut) f.push(F('warn', a, m, cut + ' of ' + n + ' copies have a cut ticket that fits several master trades (not guessed)', 'PREWIN "PW#BIG…" comments keep only 8 digits'));
+      if (openM) f.push(F('info', a, m, openM + ' copies still follow a master trade that is open'));
+      if (cross) f.push(F('info', a, m, cross + ' copies follow a master on another account'));
+      const rs = rosSrcMagics(a, m), obs = [...seen.keys()];
+      if (e) {
+        if (!rs && obs.length) f.push(F('fail', a, m, 'Roster has no source master, trades show: ' + obs.join(', ')));
+        else if (rs) { const extra = obs.filter((x) => !rs.has(x)); if (extra.length) f.push(F('fail', a, m, 'Copies masters the roster does not list: ' + extra.map((x) => x + ' (' + seen.get(x) + ')').join(', '), 'roster src: ' + [...rs].join(', ')));
+          const never = [...rs].filter((x) => !seen.has(x)); if (never.length && obs.length) f.push(F('info', a, m, 'Roster lists masters it never copied in the data: ' + never.join(', '))); }
+      } else f.push(F('fail', a, m, 'Fader behaviour but not in the roster as a fader'));
+      sums.push({ n, ok });
+    }
+    const N = sums.reduce((s, x) => s + x.n, 0), OK = sums.reduce((s, x) => s + x.ok, 0);
+    f.push(F('info', '', '', sums.length + ' faders · ' + N.toLocaleString('en-US') + ' first copies · ' + OK.toLocaleString('en-US') + ' linked to a master trade (' + (N ? (OK / N * 100).toFixed(2) : '0') + '%)'));
+  });
+
+  await step(AUDIT_STEPS[5], (f) => {
+    const copiedBy = new Map();   // a|master magic -> Map(fader magic -> n)
+    for (const [k, arr] of byAM) { const [a, m] = k.split('|'); for (const t of arr) { const fo = faderOf(t); if (!fo.is || fo.extra || !fo.master) continue; const s = srcOf(t); if (!s) continue; const kk = s.account + '|' + s.magic; let mm = copiedBy.get(kk); if (!mm) copiedBy.set(kk, mm = new Map()); const fk = a + '|' + m; mm.set(fk, (mm.get(fk) || 0) + 1); } }
+    const roFor = new Map(); for (const e of rF.values()) { const s = rosSrcMagics(e.a, e.m); if (s) for (const x of s) { const kk = e.a + '|' + x; let st = roFor.get(kk); if (!st) roFor.set(kk, st = new Set()); st.add(e.a + '|' + e.m); } }
+    for (const [mk, mm] of copiedBy) {
+      const [a, m] = mk.split('|'); const ro = roFor.get(mk) || new Set();
+      const missing = [...mm.keys()].filter((x) => !ro.has(x) && !ro.has(x.split('|')[0] + '|' + x.split('|')[1]));
+      const obsOnOtherAcc = missing.filter((x) => x.split('|')[0] !== a);
+      if (!rM.has(mk)) { if (rF.has(mk)) f.push(F('info', a, m, 'This is a fader that other faders copy (a chain): copied by ' + [...mm.keys()].map((x) => x.split('|')[1]).join(', '))); else f.push(F('fail', a, m, 'Copied by ' + mm.size + ' faders but the master is not in the roster')); }
+      const same = missing.filter((x) => x.split('|')[0] === a);
+      if (same.length) f.push(F('fail', a, m, 'Copied by faders the roster does not link to it: ' + same.map((x) => x.split('|')[1]).join(', ')));
+      if (obsOnOtherAcc.length) f.push(F('info', a, m, 'Also copied from other accounts by: ' + obsOnOtherAcc.map((x) => x.replace('|', ' / ')).join(', ')));
+    }
+    for (const [mk, ro] of roFor) { const mm = copiedBy.get(mk); const [a, m] = mk.split('|'); if (!rM.has(mk)) continue; if (!dataAccounts.has(a)) continue; const none = [...ro].filter((x) => !mm || !mm.has(x)); if (none.length && byAM.has(mk)) f.push(F('info', a, m, 'Roster says these faders copy it, but no copy was found in the data: ' + none.map((x) => x.split('|')[1]).join(', '))); }
+    f.push(F('info', '', '', copiedBy.size + ' masters were copied by at least one fader in the data'));
+  });
+
+  await step(AUDIT_STEPS[6], (f) => {
+    if (!DB.open.length) { f.push(F('info', '', '', 'No open positions loaded')); return; }
+    const closedKeys = new Set(trades.map((t) => t.account + '|' + t.ticket));
+    let both = 0; const bothEx = []; for (const o of DB.open) if (closedKeys.has(o.account + '|' + o.ticket)) { both++; if (bothEx.length < 5) bothEx.push(o.account + ' #' + o.ticket); }
+    if (both) f.push(F('fail', '', '', both + ' open positions are also in the closed trades (stale open file or duplicate)', bothEx.join(', ')));
+    const om = new Map(); for (const o of DB.open) { const k = o.account + '|' + o.magic; om.set(k, (om.get(k) || 0) + 1); }
+    for (const [k, n] of om) { const [a, m] = k.split('|'); if (m !== '0' && ROSTER && !rM.has(k) && !rF.has(k) && roster.some((e) => e.a === a)) f.push(F('warn', a, m, n + ' open positions of a magic that is not in the roster')); }
+    for (const [a, meta] of DB.openMeta) { const age = (NOW - meta.lastSeen) / HRS; const snl = (DB.snaps.get(a) || []); const ref = snl.length ? snl[snl.length - 1].t : NOW; if (Number.isFinite(meta.lastSeen) && (ref - meta.lastSeen) / HRS > 6) f.push(F('warn', a, '', 'Open-positions file is ' + Math.round((ref - meta.lastSeen) / HRS) + ' h older than the latest equity snapshot')); }
+    f.push(F('info', '', '', DB.open.length + ' open positions on ' + DB.openMeta.size + ' accounts'));
+  });
+
+  await step(AUDIT_STEPS[7], (f) => {
+    const per = new Map(); for (const t of trades) { let o = per.get(t.account); if (!o) per.set(t.account, o = { n: 0, net: 0, first: Infinity, last: 0 }); o.n++; o.net += t.net; if (t.closeTime < o.first) o.first = t.closeTime; if (t.closeTime > o.last) o.last = t.closeTime; }
+    for (const [a, o] of [...per].sort((x, y) => x[0] < y[0] ? -1 : 1)) {
+      const sn = DB.snaps.get(a) || []; const lastSn = sn.length ? sn[sn.length - 1] : null;
+      f.push(F('info', a, '', o.n.toLocaleString('en-US') + ' trades · net ' + money(o.net) + ' · ' + fmtTime(o.first) + ' → ' + fmtTime(o.last), (lastSn ? 'last balance ' + money(lastSn.balance) + ' · equity ' + money(lastSn.equity) + ' · ' + sn.length + ' snapshots' : 'no equity snapshots') + ' · ' + auditAccName(a)));
+    }
+  });
+  return res;
+}
+function renderAudit(host) {
+  host.appendChild(el('p', { class: 'sub' }, 'Checks everything that is loaded, step by step, with no filters and no dates. Red = a real mismatch to fix, yellow = look at it, grey = information. Run it after the data has finished loading.'));
+  const bar = el('div', { class: 'toolbar' }); host.appendChild(bar);
+  const out = el('div', { class: 'audit-out' }); host.appendChild(out);
+  const runBtn = el('button', { class: 'btn', type: 'button' }, AUDIT ? '↻ Run the audit again' : '▶ Run the audit'); bar.appendChild(runBtn);
+  const draw = () => {
+    out.textContent = ''; if (!AUDIT) return;
+    const st = AUDIT.steps; const fails = st.reduce((s, x) => s + x.findings.filter((y) => y.level === 'fail').length, 0), warns = st.reduce((s, x) => s + x.findings.filter((y) => y.level === 'warn').length, 0);
+    const stale = AUDIT.key !== AUDIT_KEY();
+    out.appendChild(el('div', { class: 'audit-verdict ' + (fails ? 'fail' : warns ? 'warn' : 'pass') }, (fails ? '✗ ' + fails + ' mismatches to fix' : warns ? '! No mismatch, ' + warns + ' things to look at' : '✓ Everything matches') + (fails && warns ? ' · ' + warns + ' to look at' : '') + '   ·   run ' + fmtTime(AUDIT.at) + (stale ? '   ·   DATA CHANGED SINCE, run it again' : '')));
+    for (const s of st) {
+      const nf = s.findings.filter((y) => y.level === 'fail').length, nw = s.findings.filter((y) => y.level === 'warn').length, ni = s.findings.length - nf - nw;
+      const d = el('details', { class: 'audit-step ' + s.status }); if (s.status !== 'pass') d.open = true;
+      const sm = el('summary'); sm.appendChild(el('span', { class: 'audit-dot ' + s.status }, s.status === 'pass' ? '✓' : s.status === 'warn' ? '!' : '✗'));
+      sm.appendChild(el('strong', null, ' ' + s.title)); sm.appendChild(el('span', { class: 'muted' }, '   ' + (nf ? nf + ' fail · ' : '') + (nw ? nw + ' look · ' : '') + ni + ' info')); d.appendChild(sm);
+      d.appendChild(el('p', { class: 'hint' }, s.what));
+      const rows = s.findings.slice().sort((a, b) => ({ fail: 0, warn: 1, info: 2 }[a.level] - { fail: 0, warn: 1, info: 2 }[b.level]));
+      if (rows.length) {
+        const t = el('table', { class: 'audit-tbl' }); const tb = el('tbody'); t.appendChild(tb);
+        const lim = 300; for (const r of rows.slice(0, lim)) { const tr = el('tr', { class: 'lv-' + r.level }); tr.appendChild(el('td', null, r.level === 'fail' ? 'FAIL' : r.level === 'warn' ? 'LOOK' : 'info')); tr.appendChild(el('td', null, r.acct ? auditAccName(r.acct) : '')); tr.appendChild(el('td', null, r.magic)); const td = el('td', null, r.msg); if (r.detail) td.appendChild(el('div', { class: 'muted' }, r.detail)); tr.appendChild(td); tb.appendChild(tr); }
+        d.appendChild(t); if (rows.length > lim) d.appendChild(el('p', { class: 'hint' }, 'First ' + lim + ' of ' + rows.length + ' shown, the CSV has all of them.'));
+      } else d.appendChild(el('p', { class: 'pos' }, 'Nothing found.'));
+      out.appendChild(d);
+    }
+  };
+  if (AUDIT) {
+    const ex = el('button', { class: 'btn small', type: 'button' }, 'Export CSV'); bar.appendChild(ex);
+    ex.addEventListener('click', () => { const rows = []; for (const s of AUDIT.steps) for (const x of s.findings) rows.push({ step: s.title, result: x.level, account: x.acct, magic: x.magic, finding: x.msg, detail: x.detail }); exportCSV([{ key: 'step', label: 'Step' }, { key: 'result', label: 'Result' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'finding', label: 'Finding' }, { key: 'detail', label: 'Detail' }], rows, 'data_audit'); });
+  }
+  runBtn.addEventListener('click', async () => {
+    if (AUDIT_RUN) return; AUDIT_RUN = true; runBtn.disabled = true; out.textContent = '';
+    const list = el('div', { class: 'audit-prog' }); out.appendChild(list); const lines = new Map();
+    for (const d of AUDIT_STEPS) { const l = el('div', { class: 'muted' }, '○ ' + d.title); lines.set(d.id, l); list.appendChild(l); }
+    try { AUDIT = await runAudit((d, s) => { const l = lines.get(d.id); if (l) l.textContent = (s === 'run' ? '… ' : s === 'pass' ? '✓ ' : s === 'warn' ? '! ' : '✗ ') + d.title + (s === 'run' ? ' (running)' : ''); }); }
+    catch (e) { out.appendChild(el('p', { class: 'neg' }, 'Audit failed: ' + e.message)); }
+    AUDIT_RUN = false; if (state.tab === 'audit') renderTab();
+  });
+  draw();
 }
 
 /* ---------------- health ---------------- */
