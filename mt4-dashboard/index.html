@@ -348,6 +348,7 @@ th.dragging { opacity: .45; }
 .ros-card { background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--c-blue, #3b82f6); border-radius: 10px; padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .ros-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
 .ros-name { font-weight: 600; font-size: 16px; line-height: 1.3; word-break: break-word; }
+.ros-pairs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .ros-id { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .ros-id strong { font-variant-numeric: tabular-nums; font-size: 15px; }
 .ros-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
@@ -4588,6 +4589,17 @@ function rosterCard(e, arr, CB, mode, first) {
   let evRes = null; if (mode !== 'history') evRes = rosStatusRow(e);
   if (evRes) idl.appendChild(el('span', { class: 'badge ros-lv-' + evRes.st.level, title: 'Evidence from the Experts logs. The roster itself says: ' + (e.st ? e.st[0] : '') }, evRes.st.label)); else idl.appendChild(el('span', { class: 'badge' }, e.st ? e.st[0] : e.r));
   card.appendChild(idl); if (evRes) card.appendChild(evRes.row);
+  // pairs this magic trades, with trades and win % per pair (selected dates)
+  if (e.r === 'FADER' || mode === 'faders') {
+    const pr = el('div', { class: 'ros-pairs' }); pr.appendChild(el('span', { class: 'muted' }, 'Pairs '));
+    if (arr.length) {
+      const bySym = new Map(); for (const t of arr) { let o = bySym.get(t.symbol); if (!o) bySym.set(t.symbol, o = { n: 0, w: 0 }); o.n++; if (t.net > 0) o.w++; }
+      const tot = arr.length, tw = arr.filter((t) => t.net > 0).length;
+      for (const [sym, o] of [...bySym].sort((a, b) => b[1].n - a[1].n)) pr.appendChild(el('span', { class: 'badge', title: sym + ': ' + o.n + ' closed trades, ' + o.w + ' with a profit' }, sym + ' · ' + o.n + ' · ' + Math.round(o.w / o.n * 1000) / 10 + '% win'));
+      pr.appendChild(el('strong', { title: tw + ' of ' + tot + ' closed trades made a profit (net of commission and swap), selected dates' }, '   Win ' + Math.round(tw / tot * 1000) / 10 + '%'));
+    } else pr.appendChild(el('span', { class: 'muted' }, 'no closed trades in the selected dates'));
+    card.appendChild(pr);
+  }
   // main card: only net, floating P/L, avg win / avg loss, PF, closed drawdown, trading days, unique parents and verified copy coverage; everything else is under Details
   const tiles = el('div', { class: 'ros-tiles' }); const more = [];
   const tl = (label, val, cls, tip, main) => { const d = el('div', { class: 'ros-tile', title: tip || '' }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value ' + (cls || '') }, val)); ((main || ROS_BACK.has(label)) ? tiles : { appendChild: (x) => more.push(x) }).appendChild(d); };
@@ -4636,7 +4648,7 @@ function rosterCard(e, arr, CB, mode, first) {
         tl('Winning trades', w.length + ' · ' + fm(sw), 'pos', w.length + ' closed trades with a profit (net of commission and swap), together ' + fm(sw) + '. Average ' + fm(w.length ? sw / w.length : 0), true);
         tl('Losing trades', l.length + ' · ' + fm(sl), 'neg', l.length + ' closed trades with a loss (net of commission and swap), together ' + fm(sl) + '. Average ' + fm(l.length ? sl / l.length : 0), true);
         tl('Loss %', arr.length ? pct(l.length / arr.length) : '–', l.length ? 'neg' : '', l.length + ' of ' + arr.length + ' closed trades lost money (net of commission and swap). Win % is ' + pct(arr.length ? w.length / arr.length : NaN) + (arr.length - w.length - l.length ? '; ' + (arr.length - w.length - l.length) + ' trades closed at exactly zero.' : '.') + ' Share of the gross loss in all money moved: ' + pct(sw - sl ? -sl / (sw - sl) : NaN) + '.', true); } }
-    tl('Trades', s.n.toLocaleString('en-US'), '', '', mode === 'masters'); tl('Win %', pct(s.winRate)); tl('Avg per trade', money(s.exp), signCls(s.exp), 'Average result per trade'); tl('Last trade', s.last ? fmtDate(s.last) : '–');
+    tl('Trades', s.n.toLocaleString('en-US'), '', '', mode === 'masters'); tl('Win %', pct(s.winRate), '', 'Share of closed trades with a profit (net of commission and swap)', true); tl('Avg per trade', money(s.exp), signCls(s.exp), 'Average result per trade'); tl('Last trade', s.last ? fmtDate(s.last) : '–');
     tl('Avg win', money(s.avgWin), signCls(s.avgWin), 'Average result of the winning trades'); tl('Avg loss', money(s.avgLoss), signCls(s.avgLoss), 'Average result of the losing trades');
     tl('Loss : win ratio', Number.isFinite(s.payoff) ? '1 : ' + (s.payoff >= 10 ? Math.round(s.payoff) : Math.round(s.payoff * 100) / 100) : '–', '', 'Average loss compared with the average win (payoff ratio).');
     const bsk = baskets(arr); tl('Worst basket', bsk.length ? money(minOf(bsk.map((b) => b.net))) : '–', bsk.length ? 'neg' : '', bsk.length ? 'Biggest loss of one basket in the selected period: ' + bsk.length + ' baskets' : 'No basket ids for this magic (collector v2.04+ writes them)');
