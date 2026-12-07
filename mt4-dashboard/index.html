@@ -4590,13 +4590,14 @@ function rosterCard(e, arr, CB, mode, first) {
   if (evRes) idl.appendChild(el('span', { class: 'badge ros-lv-' + evRes.st.level, title: 'Evidence from the Experts logs. The roster itself says: ' + (e.st ? e.st[0] : '') }, evRes.st.label)); else idl.appendChild(el('span', { class: 'badge' }, e.st ? e.st[0] : e.r));
   card.appendChild(idl); if (evRes) card.appendChild(evRes.row);
   // pairs this magic trades, with trades and win % per pair (selected dates)
-  if (e.r === 'FADER' || mode === 'faders') {
-    const pr = el('div', { class: 'ros-pairs' }); pr.appendChild(el('span', { class: 'muted' }, 'Pairs '));
+  {
+    const isM = e.r !== 'FADER' && mode !== 'faders'; const pr = el('div', { class: 'ros-pairs' }); pr.appendChild(el('span', { class: 'muted' }, 'Pairs '));
     if (arr.length) {
-      const bySym = new Map(); for (const t of arr) { let o = bySym.get(t.symbol); if (!o) bySym.set(t.symbol, o = { n: 0, w: 0 }); o.n++; if (t.net > 0) o.w++; }
-      const tot = arr.length, tw = arr.filter((t) => t.net > 0).length;
-      for (const [sym, o] of [...bySym].sort((a, b) => b[1].n - a[1].n)) pr.appendChild(el('span', { class: 'badge', title: sym + ': ' + o.n + ' closed trades, ' + o.w + ' with a profit' }, sym + ' · ' + o.n + ' · ' + Math.round(o.w / o.n * 1000) / 10 + '% win'));
-      pr.appendChild(el('strong', { title: tw + ' of ' + tot + ' closed trades made a profit (net of commission and swap), selected dates' }, '   Win ' + Math.round(tw / tot * 1000) / 10 + '%'));
+      const bySym = new Map(); for (const t of arr) { let o = bySym.get(t.symbol); if (!o) bySym.set(t.symbol, o = { n: 0, w: 0, l: 0 }); o.n++; if (t.net > 0) o.w++; else if (t.net < 0) o.l++; }
+      const tot = arr.length, tw = arr.filter((t) => t.net > 0).length, tl2 = arr.filter((t) => t.net < 0).length; const r1 = (v) => Math.round(v * 1000) / 10;
+      for (const [sym, o] of [...bySym].sort((a, b) => b[1].n - a[1].n)) pr.appendChild(el('span', { class: 'badge', title: sym + ': ' + o.n + ' closed trades, ' + o.w + ' with a profit, ' + o.l + ' with a loss' }, sym + ' · ' + o.n + ' · ' + r1(o.w / o.n) + '% win' + (isM ? ' · ' + r1(o.l / o.n) + '% loss' : '')));
+      pr.appendChild(el('strong', { title: tw + ' of ' + tot + ' closed trades made a profit (net of commission and swap), selected dates' }, '   Win ' + r1(tw / tot) + '%'));
+      if (isM) pr.appendChild(el('strong', { class: 'neg', title: tl2 + ' of ' + tot + ' closed trades lost money (net of commission and swap), selected dates' }, 'Loss ' + r1(tl2 / tot) + '%'));
     } else pr.appendChild(el('span', { class: 'muted' }, 'no closed trades in the selected dates'));
     card.appendChild(pr);
   }
