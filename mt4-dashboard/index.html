@@ -2038,7 +2038,9 @@ function sortRows(rows, tabId, defKey, defDir) {
   rows.sort((a, b) => {
     let x = a[st.key], y = b[st.key];
     if (typeof x === 'string' || typeof y === 'string') return dir * String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true });
-    x = Number.isFinite(x) ? x : (x === Infinity ? 1e300 : -1e300); y = Number.isFinite(y) ? y : (y === Infinity ? 1e300 : -1e300);
+    const miss = (v) => v === undefined || v === null || Number.isNaN(v);   // unknown / unavailable: last in either direction (0 is a real value)
+    if (miss(x) || miss(y)) return miss(x) && miss(y) ? 0 : miss(x) ? 1 : -1;
+    x = x === Infinity ? 1e300 : x === -Infinity ? -1e300 : x; y = y === Infinity ? 1e300 : y === -Infinity ? -1e300 : y;
     return dir * (x - y);
   });
   return st;
@@ -2324,8 +2326,8 @@ function renderTab() {
     // a fader that copies several masters: with one account / terminal selected, one row per master it copies (instead of one row with "+N more")
     const rows = [];
     for (const [k, arr] of g) {
-      if (SPLIT.fm) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.magic : ''; }); const others = arr.filter((t) => !faderOf(t).is);
-        if (gm.size > 1 && !others.length) { for (const [mm, sub] of gm) rows.push(buildRow(k, sub, arr[0].magic + '  ←  ' + (mm ? 'master ' + mm : 'no master found'))); continue; } }
+      if (SPLIT.fm) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.account + '|' + m.magic : ''; });   // route = source account + master magic const others = arr.filter((t) => !faderOf(t).is);
+        if (gm.size > 1 && !others.length) { for (const [mm, sub] of gm) rows.push(buildRow(k, sub, arr[0].magic + '  ←  ' + (mm ? 'master ' + mm.split('|')[1] + (mm.split('|')[0] !== arr[0].account ? ' (account ' + mm.split('|')[0] + ')' : '') : 'no master found'))); continue; } }
       rows.push(buildRow(k, arr));
     }
     // every roster master / fader that has no trades in the selection still gets a row, so nothing configured can be missed
@@ -2423,7 +2425,7 @@ function renderVariants(host, T) {
   for (const t of T) {
     const f = faderOf(t); if (!f.is) { nonF.push(t); continue; }
     if (f.extra || !f.master) continue;
-    const m = srcOf(t, true); if (!m) continue;
+    let m = srcOf(t, true); if (!m || (state.to !== null && !(m.closeTime < state.to))) continue;   // the master must be closed at the cutoff
     const k = mkey(m); let g = fad.get(k); if (!g) { g = new Map(); fad.set(k, g); }
     const fk = t.account + '|' + t.magic; let a = g.get(fk); if (!a) { a = { magic: t.magic, account: t.account, arr: [] }; g.set(fk, a); } a.arr.push(t);
     let c = copied.get(k); if (!c) { c = new Set(); copied.set(k, c); } c.add(srcKey(m));
@@ -2431,24 +2433,26 @@ function renderVariants(host, T) {
   const marr = new Map(); for (const t of nonF) { const k = mkey(t); if (!fad.has(k)) continue; let a = marr.get(k); if (!a) { a = []; marr.set(k, a); } a.push(t); }
   const rows = [];
   for (const [k, arr] of marr) {
-    const [account, magic, comment] = k.split('|'); const M = stats(arr); const fl = [...fad.get(k).values()].map((x) => Object.assign(x, { S: stats(x.arr) }));
-    const ratio = (x) => (x.S.maxDD > 0 ? x.S.net / x.S.maxDD : x.S.net);
-    const pool = fl.filter((x) => x.S.n >= 30); const best = (pool.length ? pool : fl).slice().sort((p, q) => ratio(q) - ratio(p))[0];
+    const i1 = k.indexOf('|'), i2 = k.indexOf('|', i1 + 1); const account = k.slice(0, i1), magic = k.slice(i1 + 1, i2), comment = k.slice(i2 + 1); const M = stats(arr); /* the comment may contain '|': kept whole */ const fl = [...fad.get(k).values()].map((x) => Object.assign(x, { S: stats(x.arr) }));
+    // a net ÷ drawdown ratio exists only where a drawdown was measured: it is ranked only against other ratios, never against raw dollars
+    const ratio = (x) => (x.S.maxDD > 0 ? x.S.net / x.S.maxDD : NaN);
+    const pool = fl.filter((x) => x.S.n >= 30), measured = pool.filter((x) => x.S.maxDD > 0);
+    const best = measured.length ? measured.slice().sort((p, q) => ratio(q) - ratio(p))[0] : (pool.length ? pool : fl).slice().sort((p, q) => q.S.net - p.S.net)[0];
     const B = best.S, gross = B.profit, cost = B.comm + B.swap, ftr = fl.reduce((a, x) => a + x.S.n, 0);
     rows.push({ key: magic, account, magic, label: magic + ' ' + comment, mn: M.n, mwin: M.winRate, maw: M.wins ? M.gp / M.wins : NaN, mal: M.losses ? M.gl / M.losses : NaN, mnet: M.net, mpf: M.pf, mdd: M.maxDD,
       nf: fl.length, cpt: copied.get(k).size ? ftr / copied.get(k).size : NaN, allf: fl.reduce((a, x) => a + x.S.net, 0),
-      bf: best.magic + (best.account !== account ? ' (' + best.account + ')' : ''), bn: B.n, bnet: B.net, bdd: B.maxDD, bpf: B.pf, bgross: gross, bcost: cost, bcp: gross > 0 ? -cost / gross : NaN,
-      verdict: B.n < 30 ? 'too few trades' : gross <= 0 ? 'no gross edge' : B.net > 0 ? 'edge covers costs' : 'costs eat the edge' });
+      bf: best.magic + (best.account !== account ? ' (' + best.account + ')' : ''), bn: B.n, bnet: B.net, bdd: B.maxDD, bpf: B.pf, bnd: ratio(best), bgross: gross, bcost: cost, bcp: gross > 0 ? -cost / gross : NaN,
+      verdict: B.n < 30 ? 'insufficient evidence (fewer than 30 trades)' : B.maxDD <= 0 ? 'no measured drawdown: net ÷ DD unavailable' : gross <= 0 ? 'no gross edge' : B.net > 0 ? 'edge covers costs' : 'costs eat the edge' });
   }
-  host.appendChild(el('p', { class: 'sub' }, 'One row per master variant that has fader copies in the selected dates: the master\'s own results, how many faders copy it, and its best fader (best net ÷ drawdown, at least 30 trades). Gross = profit before commission and swap; Costs = commission + swap; "Costs % of gross" shows how much of the fader\'s edge the costs take. Worst masters first: those are the ones worth fading. Click a row to filter by that master.'));
+  host.appendChild(el('p', { class: 'sub' }, 'One row per master variant that has fader copies in the selected dates: the master\'s own results, how many faders copy it, and its best fader (best measured net ÷ drawdown among faders with at least 30 trades and a measured drawdown; with none, "insufficient evidence" or "no measured drawdown" is shown instead of a ratio). Gross = profit before commission and swap; Costs = commission + swap; "Costs % of gross" shows how much of the fader\'s edge the costs take. Worst masters first: those are the ones worth fading. Click a row to filter by that master.'));
   if (!rows.length) { host.appendChild(el('p', { class: 'muted' }, 'No fader copies in the current selection.')); return; }
-  const ORD = ['label', 'mnet', 'mpf', 'nf', 'bf', 'bnet', 'bgross', 'bcost', 'bcp', 'verdict', 'account', 'mn', 'mwin', 'maw', 'mal', 'mdd', 'cpt', 'allf', 'bn', 'bdd', 'bpf'];
+  const ORD = ['label', 'mnet', 'mpf', 'nf', 'bf', 'bnet', 'bnd', 'bgross', 'bcost', 'bcp', 'verdict', 'account', 'mn', 'mwin', 'maw', 'mal', 'mdd', 'cpt', 'allf', 'bn', 'bdd', 'bpf'];
   const cols = [{ key: 'label', label: 'Master variant', num: false }, { key: 'account', label: 'Account' }, { key: 'mn', label: 'Trades', num: true }, { key: 'mwin', label: 'Win %', num: true, f: pct },
     { key: 'maw', label: 'Avg win', num: true, f: money, cls: signCls }, { key: 'mal', label: 'Avg loss', num: true, f: money, cls: signCls }, { key: 'mnet', label: 'Master net', num: true, f: money, cls: signCls },
     { key: 'mpf', label: 'Master PF', num: true, f: ratio, title: 'Profit factor of the master variant: below 1 = it loses money' }, { key: 'mdd', label: 'Master drawdown', num: true, f: (v) => (v > 0 ? money(-v) : money(0)), cls: () => 'neg' },
     { key: 'nf', label: 'Fader magics copying', num: true, title: 'How many different fader magics copy this master variant' }, { key: 'cpt', label: 'Copies per master trade', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 1) : ''), title: 'Fader copies divided by the distinct master trades that were copied. Above 1 = several faders pile onto the same trade.' },
     { key: 'allf', label: 'All faders net', num: true, f: money, cls: signCls }, { key: 'bf', label: 'Best fader', num: false }, { key: 'bn', label: 'Best trades', num: true }, { key: 'bnet', label: 'Best net', num: true, f: money, cls: signCls },
-    { key: 'bdd', label: 'Best drawdown', num: true, f: (v) => (v > 0 ? money(-v) : money(0)), cls: () => 'neg' }, { key: 'bpf', label: 'Best PF', num: true, f: ratio },
+    { key: 'bdd', label: 'Best drawdown', num: true, f: (v) => (v > 0 ? money(-v) : money(0)), cls: () => 'neg' }, { key: 'bnd', label: 'Best net ÷ DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), title: 'Net ÷ closed drawdown of the best fader; blank = no measured drawdown (never a raw dollar figure)' }, { key: 'bpf', label: 'Best PF', num: true, f: ratio },
     { key: 'bgross', label: 'Gross', num: true, f: money, cls: signCls, title: 'Best fader profit before commission and swap (spread is already inside it)' }, { key: 'bcost', label: 'Costs', num: true, f: money, cls: signCls, title: 'Commission + swap of the best fader' },
     { key: 'bcp', label: 'Costs % of gross', num: true, f: pct, title: 'Share of the best fader\'s gross profit taken by commission and swap. Above 100% = costs exceed the edge.' }, { key: 'verdict', label: 'Verdict', num: false }];
   cols.sort((x, y) => ORD.indexOf(x.key) - ORD.indexOf(y.key));
@@ -5215,7 +5219,7 @@ function renderRoster(host, T) {
   const terms = [...new Set(ROSTER[ROS.mode].map((x) => x.t))].sort((a, b) => { const ia = ROS_PRIO.indexOf(a), ib = ROS_PRIO.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
   const ts = el('select'); ts.appendChild(el('option', { value: '' }, 'All terminals')); for (const t of terms) { const o = el('option', { value: t }, ROSTER.pretty[t] || t); if (t === ROS.term) o.selected = true; ts.appendChild(o); }
   ts.addEventListener('change', () => { ROS.term = ts.value; ROS.limit = 48; renderTab(); }); ctl.appendChild(el('label', null, 'Terminal')).appendChild(ts);
-  const so = el('select'); for (const [v, l] of [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['net', 'Best result first'], ['loss', 'Worst result first'], ['eff', 'Net ÷ max drawdown: highest first'], ['ddLow', 'Max drawdown: lowest first'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']]) { const o = el('option', { value: v }, l); if (v === ROS.sort) o.selected = true; so.appendChild(o); }
+  const so = el('select'); for (const [v, l] of [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['net', 'Highest closed net $ first'], ['loss', 'Lowest closed net $ first'], ['eff', 'Net ÷ max drawdown: highest first'], ['ddLow', 'Max drawdown: lowest first'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']]) { const o = el('option', { value: v }, l); if (v === ROS.sort) o.selected = true; so.appendChild(o); }
   so.addEventListener('change', () => { ROS.sort = so.value; renderTab(); }); ctl.appendChild(el('label', null, 'Sort by')).appendChild(so);
   { const lx = el('input', { type: 'number', min: '1', step: '50', value: String(rosLossX()), style: 'width:90px', title: 'Loss threshold in dollars for "Trades to reach the loss": how many closed trades, in time order inside the selected dates, it took for the running net to fall to this loss' }); lx.addEventListener('change', () => { ROS.lossX = parseFloat(lx.value) || 1000; try { localStorage.setItem('mt4dash-roslossx', String(ROS.lossX)); } catch (e) { /* storage unavailable */ } renderTab(); }); ctl.appendChild(el('label', null, 'Loss threshold $')).appendChild(lx); }
   { const px = el('input', { type: 'number', min: '1', step: '50', value: String(rosProfX()), style: 'width:90px', title: 'Profit target in dollars for "Trades to reach the profit": how many closed trades, in time order inside the selected dates, it took for the running net (profit + commission + swap) to rise to this profit' }); px.addEventListener('change', () => { ROS.profX = parseFloat(px.value) || 1000; try { localStorage.setItem('mt4dash-rosprofx', String(ROS.profX)); } catch (e) { /* storage unavailable */ } renderTab(); }); ctl.appendChild(el('label', null, 'Profit target $')).appendChild(px); }
