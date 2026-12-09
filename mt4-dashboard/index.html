@@ -523,6 +523,7 @@ const DB = {
   snaps: new Map(),      // account -> [{t,balance,equity,floating,ml,orders}]
   open: [],              // open positions (latest file per account)
   openMeta: new Map(),   // account -> {lastSeen, file}
+  gen: { id: 0, digest: '', openDigest: '', trades: 0, open: 0 },   // data generation: one id per load plus content digests (see stampGeneration)
   status: new Map(),     // account -> status object
   accounts: new Map(),   // account -> {account, machine, terminal, campaign, server, currency}
   files: [],             // loaded files report
@@ -992,6 +993,28 @@ async function loadFiles(fileList) {
   })));
 }
 let SOURCE = { kind: 'none' };
+// ---- data generation: every load gets a new id and a content digest of the trades and open positions, and every cache that depends on the data uses it ----
+let GEN_SEQ = 0;
+function genDigest(rows, fn) {
+  let h1 = 0x811c9dc5 | 0, h2 = 0x9747b28c | 0;
+  for (const t of rows) {
+    const s = fn(t);
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 + c, 2246822519) ^ (h2 >>> 13); }
+    h1 = Math.imul(h1 ^ 10, 16777619); h2 = Math.imul(h2 + 10, 2246822519) ^ (h2 >>> 13);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+function stampGeneration(files) {
+  const man = SOURCE && SOURCE.manifest ? SOURCE.manifest : null;
+  DB.gen = {
+    id: ++GEN_SEQ,
+    digest: genDigest(DB.trades, (t) => t.account + '|' + t.ticket + '|' + t.magic + '|' + t.symbol + '|' + t.type + '|' + t.lots + '|' + t.openTime + '|' + t.closeTime + '|' + Math.round(t.net * 100) + '|' + t.comment + '|' + t.basket),
+    openDigest: genDigest(DB.open, (o) => o.account + '|' + o.ticket + '|' + o.magic + '|' + o.symbol + '|' + o.type + '|' + o.lots + '|' + o.openTime + '|' + o.comment),
+    trades: DB.trades.length, open: DB.open.length, files: files.length,
+    manifest: man ? (man.generatedUtc || man.generatedAt || '') : '', archive: ARCH_MODE, at: Date.now(),
+  };
+}
+const GEN_KEY = () => DB.gen.id + ':' + DB.gen.digest + ':' + DB.gen.openDigest;
 let ARCH_MODE = 'history';   // 'history' = archive_ files are read too; 'current' = only the current build (set in the Files tab)
 let PARTIAL_LOAD = false, DRIVE_SIG = '';
 async function loadSources(files) {
@@ -1045,7 +1068,7 @@ async function loadSources(files) {
   DB.trades = Array.from(TRADE_MAP.values()).sort((a, b) => a.closeTime - b.closeTime || (a.ticket < b.ticket ? -1 : 1));
   TRADE_MAP = new Map();
   fixBrokerComments();
-  finalizeSnaps(); finalizeOpen(); computeDerived();
+  finalizeSnaps(); finalizeOpen(); computeDerived(); stampGeneration(files);
   for (const [acc, s] of DB.status) {
     let a = DB.accounts.get(acc);
     if (!a) { a = { account: acc, machine: s['machine'] || '', terminal: s['terminal'] || '', campaign: s['campaign'] || '', server: s['server'] || '', currency: '', lastSeen: 0 }; DB.accounts.set(acc, a); }
@@ -1387,18 +1410,70 @@ function accountsInView() {
   return [...DB.accounts.keys()].filter((a) => dimOk('account', a) && (!state.campaign || (DB.accounts.get(a) || {}).campaign === state.campaign));
 }
 function groupBy(arr, fn) { const m = new Map(); for (const x of arr) { const k = fn(x); let a = m.get(k); if (!a) { a = []; m.set(k, a); } a.push(x); } return m; }
-function baskets(arr) {
-  const m = groupBy(arr.filter((t) => t.basket), (t) => t.account + '|' + t.basket);
+/* ---------------- baskets ----------------
+   A basket is identified by ACCOUNT + MAGIC + basket id (a local identifier can repeat across strategies).
+   Cash stays what the selection says (legs closed inside the selected dates and filters). Depth and result are those of the WHOLE basket,
+   built from every loaded closed leg, and a basket is flagged when legs fall outside the selection, close after the cutoff, or may still be open
+   (the open-positions feed carries no basket id, so an open leg of the same account / magic / symbol / side that was already open when the basket
+   finished is reported as "may be unfinished" and never added to the result). */
+const basketKey = (t) => t.account + '|' + t.magic + '|' + t.basket;
+let BSK_FULL = null, BSK_FULL_KEY = '', BSK_OPEN = null, BSK_OPEN_KEY = '';
+function basketFull(all) {
+  const own = !all, key = own ? GEN_KEY() : '';
+  if (own && BSK_FULL && BSK_FULL_KEY === key) return BSK_FULL;
+  const m = new Map();
+  for (const t of (all || DB.trades)) {
+    if (!t.basket) continue;
+    const k = basketKey(t); let b = m.get(k);
+    if (!b) { b = { legs: [], net: 0, lots: 0, first: Infinity, last: -Infinity, sym: t.symbol, side: t.type, mixed: false }; m.set(k, b); }
+    b.legs.push(t); b.net += t.net; b.lots += t.lots;
+    if (t.openTime < b.first) b.first = t.openTime; if (t.closeTime > b.last) b.last = t.closeTime;
+    if (t.symbol !== b.sym || t.type !== b.side) b.mixed = true;
+  }
+  if (own) { BSK_FULL = m; BSK_FULL_KEY = key; }
+  return m;
+}
+function basketOpenIndex() {
+  const key = GEN_KEY(); if (BSK_OPEN && BSK_OPEN_KEY === key) return BSK_OPEN;
+  BSK_OPEN = groupBy(DB.open, (o) => o.account + '|' + o.magic + '|' + o.symbol + '|' + o.type); BSK_OPEN_KEY = key; return BSK_OPEN;
+}
+// sel = the selected closed legs; all = every leg of the data set (default: everything loaded); cut = exclusive cutoff in ms (default: the selected cutoff)
+function baskets(sel, all, cut) {
+  const full = basketFull(all), to = cut === undefined ? state.to : cut, opn = all ? null : basketOpenIndex();
   const out = [];
-  for (const [k, legs] of m) {
-    let net = 0, lots = 0, first = Infinity, last = -Infinity; const ex = new Map();
-    for (const t of legs) { net += t.net; lots += t.lots; if (t.openTime < first) first = t.openTime; if (t.closeTime > last) last = t.closeTime; ex.set(t.exit, (ex.get(t.exit) || 0) + 1); }
+  for (const [k, legs] of groupBy(sel.filter((t) => t.basket), basketKey)) {
+    let net = 0, lots = 0; const ex = new Map();
+    for (const t of legs) { net += t.net; lots += t.lots; ex.set(t.exit, (ex.get(t.exit) || 0) + 1); }
     const t0 = legs[0];
+    const f = full.get(k) || (() => { let n2 = 0, l2 = 0, fo = Infinity, la = -Infinity; for (const t of legs) { n2 += t.net; l2 += t.lots; if (t.openTime < fo) fo = t.openTime; if (t.closeTime > la) la = t.closeTime; } return { legs, net: n2, lots: l2, first: fo, last: la, mixed: false }; })();
+    let nAfter = 0, netAfter = 0, lastKnown = -Infinity;
+    for (const t of f.legs) { if (to !== null && t.closeTime >= to) { nAfter++; netAfter += t.net; } else if (t.closeTime > lastKnown) lastKnown = t.closeTime; }
+    const nAll = f.legs.length, outside = Math.max(0, nAll - legs.length);
+    let openSib = 0;
+    if (opn) for (const o of (opn.get(t0.account + '|' + t0.magic + '|' + t0.symbol + '|' + t0.type) || [])) if (Number.isFinite(o.openTime) && o.openTime <= lastKnown) openSib++;
+    const flags = [];
+    if (outside > nAfter) flags.push('partial: ' + legs.length + ' of ' + nAll + ' legs in the selection');
+    if (nAfter) flags.push(nAfter + ' leg' + (nAfter === 1 ? '' : 's') + ' close after the cutoff');
+    if (openSib) flags.push(openSib + ' open leg' + (openSib === 1 ? '' : 's') + ' of this magic / symbol / side may belong to it');
+    if (f.mixed) flags.push('identifier reused across symbols or sides');
     out.push({ key: k, id: t0.basket, account: t0.account, magic: t0.magic, symbol: t0.symbol, side: t0.type, comment: commentOf(t0),
-      legs: legs.length, lots, net, first, last, dur: (last - first) / 1000,
+      legs: legs.length, lots, net,                                                       // selected legs: count, lots and cash
+      legsAll: nAll, lotsAll: f.lots, netAll: f.net,                                       // every loaded closed leg of the basket
+      legsKnown: nAll - nAfter, res: f.net - netAfter,                                     // as of the cutoff: legs closed before it and their result (= whole basket without a cutoff)
+      after: nAfter, afterNet: netAfter, outside, outsideNet: f.net - net, openSib,
+      fin: nAfter === 0, partial: outside > nAfter, complete: outside === 0 && !openSib && !f.mixed,
+      status: flags.length ? flags.join('; ') : 'complete',
+      first: f.first, last: f.last, dur: (f.last - f.first) / 1000,
       exits: [...ex].sort((a, b) => b[1] - a[1]).map(([k2, v]) => k2 + '×' + v).join(', ') });
   }
   return out;
+}
+// summary of a list of baskets: result and depth use the whole basket and only baskets that are finished at the cutoff; cash is what the selection holds
+function basketStats(bs) {
+  const fin = bs.filter((b) => b.fin); let wins = 0, sum = 0, worst = Infinity, best = -Infinity, cash = 0, partial = 0, open = 0, unfinished = 0, complete = 0;
+  for (const b of bs) { cash += b.net; if (!b.fin) unfinished++; if (b.partial) partial++; if (b.openSib) open++; if (b.complete && b.fin) complete++; }
+  for (const b of fin) { sum += b.res; if (b.res > 0) wins++; if (b.res < worst) worst = b.res; if (b.res > best) best = b.res; }
+  return { n: bs.length, fin: fin.length, wins, winRate: fin.length ? wins / fin.length : NaN, avg: fin.length ? sum / fin.length : NaN, worst: fin.length ? worst : NaN, best: fin.length ? best : NaN, cash, partial, open, unfinished, complete };
 }
 
 /* ---------------- KPIs ---------------- */
@@ -1845,7 +1920,7 @@ const STD_COLS = ['n', 'winRate', 'net', 'pf', 'exp', 'avgR', 'totR', 'netPct', 
 // source magic for that fader first, then the fader's own account. If it is still ambiguous the copy is NOT linked to any source (never guessed).
 let TKX = null, TKX_KEY = '', ROS_SRC = null;
 function ticketIndex() {
-  const key = DB.trades.length + '|' + DB.open.length; if (TKX && TKX_KEY === key) return TKX;
+  const key = GEN_KEY(); if (TKX && TKX_KEY === key) return TKX;
   const add = (m, x) => { const v = m.get(x.ticket); if (v === undefined) m.set(x.ticket, x); else if (Array.isArray(v)) v.push(x); else if (v.account !== x.account) m.set(x.ticket, [v, x]); };
   const closed = new Map(), open = new Map(); for (const t of DB.trades) add(closed, t); for (const o of DB.open) add(open, o);
   TKX = { closed, open }; TKX_KEY = key; return TKX;
@@ -1874,7 +1949,7 @@ function srcOf(x, closedOnly) {
 const LINK_EV = new Map();   // account|ticket of the child -> 'prefix' | 'close-time'
 let PFX = null, PFX_KEY = '', TKD = null;
 function linkCaches() {
-  const key = DB.trades.length + '|' + DB.open.length;
+  const key = GEN_KEY();
   if (!PFX || PFX_KEY !== key) { PFX = new Map(); PFX_KEY = key; TKD = new Map(); LINK_EV.clear(); }
 }
 function prefixIndex(len, closed) {
@@ -1947,7 +2022,7 @@ let CB_CACHE = null, CB_KEY = '', CB_DB = null;
 // merge the lists of one magic over several accounts (the magic number alone does not identify a strategy)
 function cbFor(CB, magic, accounts) { const out = []; for (const a of accounts) { const l = CB.get(a + '|' + magic); if (l) out.push(...l); } return out.length ? out.sort((a, b) => (b.n + b.xn) - (a.n + a.xn)) : null; }
 function copiedByMap() {
-  const key = state.from + '|' + state.to + '|' + state.exclude.join(',') + '|' + DB.trades.length;
+  const key = state.from + '|' + state.to + '|' + state.exclude.join(',') + '|' + GEN_KEY();
   if (CB_CACHE && CB_KEY === key && CB_DB === DB.trades) return CB_CACHE;
   const tmp = new Map();
   for (const t of DB.trades) {
@@ -2012,7 +2087,7 @@ function renderCopiedBy(td, L, mr) {
 let MC_CACHE = null, MC_KEY = '', MC_DB = null, FS_CACHE = null, FS_KEY = '', MO_CACHE = null, MO_KEY = '';
 // open times of the CLOSED master trades of each master strategy (account, magic, comment) in the selected dates
 function masterTimes() {
-  const key = state.from + '|' + state.to;
+  const key = state.from + '|' + state.to + '|' + GEN_KEY();
   if (MC_CACHE && MC_KEY === key && MC_DB === DB.trades) return MC_CACHE;
   MC_CACHE = new Map(); MC_KEY = key; MC_DB = DB.trades;
   for (const t of DB.trades) {
@@ -2024,7 +2099,7 @@ function masterTimes() {
 }
 // open times of the master trades that are still open
 function masterOpenTimes() {
-  const key = DB.open.length + '|' + DB.trades.length;
+  const key = GEN_KEY();
   if (MO_CACHE && MO_KEY === key) return MO_CACHE;
   MO_CACHE = new Map(); MO_KEY = key;
   for (const o of DB.open) { if (faderOf(o).is) continue; const k = masterKeyOf(o); let a = MO_CACHE.get(k); if (!a) MO_CACHE.set(k, a = []); a.push(o.openTime); }
@@ -2032,7 +2107,7 @@ function masterOpenTimes() {
 }
 // per fader (account|magic): when the first master trade it copied was opened, in all loaded data (closed and open copies). Coverage counts master trades from then on.
 function faderSince() {
-  const key = DB.trades.length + '|' + DB.open.length;
+  const key = GEN_KEY();
   if (FS_CACHE && FS_KEY === key) return FS_CACHE;
   FS_CACHE = new Map(); FS_KEY = key;
   const see = (x) => {
@@ -2334,13 +2409,13 @@ function renderTab() {
     const split = SPLIT.magic; const CB = copiedByMap();
     const g = groupBy(T, (t) => (split ? t.account + '|' : '') + t.magic);
     const buildRow = (k, arr, lab) => {
-      const bs = baskets(arr); const a0 = arr[0]; const acc = DB.accounts.get(a0.account) || {};
-      return rolePair(dimRow(k, lab || a0.magic, arr, { ...masterExtra(arr), copiedBy: cbFor(CB, a0.magic, new Set(arr.map((t) => t.account))), ...rosterExtra(a0.magic, a0.account), terminal: acc.terminal || '', account: split || new Set(arr.map((t) => t.account)).size === 1 ? a0.account : '', magic: a0.magic, baskets: bs.length || NaN, basketWin: bs.length ? bs.filter((b) => b.net > 0).length / bs.length : NaN, worstBasket: bs.length ? minOf(bs.map((b) => b.net)) : NaN }));
+      const bs = baskets(arr), bst = basketStats(bs); const a0 = arr[0]; const acc = DB.accounts.get(a0.account) || {};
+      return rolePair(dimRow(k, lab || a0.magic, arr, { ...masterExtra(arr), copiedBy: cbFor(CB, a0.magic, new Set(arr.map((t) => t.account))), ...rosterExtra(a0.magic, a0.account), terminal: acc.terminal || '', account: split || new Set(arr.map((t) => t.account)).size === 1 ? a0.account : '', magic: a0.magic, baskets: bs.length || NaN, basketWin: bst.winRate, worstBasket: bst.worst }));
     };
     // a fader that copies several masters: with one account / terminal selected, one row per master it copies (instead of one row with "+N more")
     const rows = [];
     for (const [k, arr] of g) {
-      if (SPLIT.fm) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.account + '|' + m.magic : ''; });   // route = source account + master magic const others = arr.filter((t) => !faderOf(t).is);
+      if (SPLIT.fm) { const gm = groupBy(arr.filter((t) => faderOf(t).is), (t) => { const m = srcOf(t); return m ? m.account + '|' + m.magic : ''; });   /* route = source account + master magic */ const others = arr.filter((t) => !faderOf(t).is);
         if (gm.size > 1 && !others.length) { for (const [mm, sub] of gm) rows.push(buildRow(k, sub, arr[0].magic + '  ←  ' + (mm ? 'master ' + mm.split('|')[1] + (mm.split('|')[0] !== arr[0].account ? ' (account ' + mm.split('|')[0] + ')' : '') : 'no master found'))); continue; } }
       rows.push(buildRow(k, arr));
     }
@@ -2997,35 +3072,39 @@ function renderBaskets(host, T) {
   renderBasketDepth(host, T, rows);
   host.appendChild(el('h2', { class: 'section-title' }, 'Baskets'));
   const q = state.basketSearch.trim().toLowerCase();
-  if (q) rows = rows.filter((b) => (b.id + ' ' + b.account + ' ' + b.magic + ' ' + b.symbol + ' ' + b.comment).toLowerCase().includes(q));
-  const net = rows.map((b) => b.net); const wins = net.filter((v) => v > 0).length;
-  host.appendChild(el('p', { class: 'sub' }, rows.length.toLocaleString('en-US') + ' baskets · ' + pct(rows.length ? wins / rows.length : NaN) + ' profitable · avg ' + money(net.reduce((a, b) => a + b, 0) / (rows.length || 1)) + ' · worst ' + money(Math.min(...net)) + ' · best ' + money(Math.max(...net))));
+  if (q) rows = rows.filter((b) => (b.id + ' ' + b.account + ' ' + b.magic + ' ' + b.symbol + ' ' + b.comment + ' ' + b.status).toLowerCase().includes(q));
+  const S = basketStats(rows);
+  host.appendChild(el('p', { class: 'sub' }, rows.length.toLocaleString('en-US') + ' baskets with a leg in the selection · cash in the selection ' + money(S.cash) + ' · ' + S.complete + ' complete, ' + S.partial + ' partial, ' + S.unfinished + ' closing after the cutoff, ' + S.open + ' with open legs that may belong to them'));
+  host.appendChild(el('p', { class: 'sub' }, 'Whole-basket result of the ' + S.fin + ' finished baskets: ' + pct(S.winRate) + ' profitable · avg ' + money(S.avg) + ' · worst ' + money(S.worst) + ' · best ' + money(S.best)));
+  host.appendChild(el('p', { class: 'hint' }, '“Net in selection” is cash from the legs closed inside the selected dates and filters, so it adds up to the Net profit tile. “Whole-basket net” is the result of every leg of the basket wherever it closed; win %, worst, best and the depth table use it. A partial basket has legs outside the selection (its cash here is only the part inside); a basket with legs closing after the cutoff is not finished yet and is left out of win % and depth. The open-positions feed carries no basket id, so an open leg of the same magic, symbol and side is only reported as a possible member and never added to a result.'));
   const cols = [
     { key: 'id', label: 'Basket id' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'symbol', label: 'Symbol' }, { key: 'side', label: 'Side' },
-    { key: 'comment', label: 'Comment' }, { key: 'legs', label: 'Legs', num: true }, { key: 'lots', label: 'Lots', num: true, f: (v) => nfLots.format(v) },
-    { key: 'net', label: 'Net', num: true, f: money, cls: signCls }, { key: 'first', label: 'First open', f: fmtTime }, { key: 'last', label: 'Last close', f: fmtTime },
+    { key: 'comment', label: 'Comment' }, { key: 'legs', label: 'Legs in selection', num: true }, { key: 'legsAll', label: 'Legs (whole basket)', num: true }, { key: 'lotsAll', label: 'Lots (whole basket)', num: true, f: (v) => nfLots.format(v) },
+    { key: 'net', label: 'Net in selection', num: true, f: money, cls: signCls }, { key: 'netAll', label: 'Whole-basket net', num: true, f: money, cls: signCls }, { key: 'outsideNet', label: 'Outside the selection', num: true, f: money, cls: signCls },
+    { key: 'status', label: 'Status' }, { key: 'first', label: 'First open', f: fmtTime }, { key: 'last', label: 'Last close', f: fmtTime },
     { key: 'dur', label: 'Duration', num: true, f: fmtDur }, { key: 'exits', label: 'Exits' },
   ];
   table(host, cols, rows, { tabId: 'baskets', defKey: 'last', pageSize: 200, toolbarExtra: (tb) => {
-    const inp = el('input', { type: 'search', placeholder: 'Search basket, magic, symbol…' }); inp.value = state.basketSearch;
+    const inp = el('input', { type: 'search', placeholder: 'Search basket, magic, symbol, status…' }); inp.value = state.basketSearch;
     inp.addEventListener('input', debounce(() => { state.basketSearch = inp.value; state.page.baskets = 0; renderTab(); const i2 = document.querySelector('#tabBody input[type=search]'); if (i2) { i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); } }, 250));
     tb.appendChild(inp);
   } });
 }
 function renderBasketDepth(host, T, all) {
   host.appendChild(el('h2', null, 'Basket depth'));
-  host.appendChild(el('p', { class: 'sub' }, 'Baskets grouped by how many legs they had. "Reached" is the share of baskets that got at least this deep. Basket ids come from the collector (trades of one magic, symbol and direction opened within its gap window).'));
-  const total = all.length;
-  const byLegs = groupBy(all, (b) => b.legs);
+  const fin = all.filter((b) => b.fin), S = basketStats(all);
+  host.appendChild(el('p', { class: 'sub' }, 'Baskets grouped by how many legs the whole basket had, with the result of the whole basket. "Reached" is the share of baskets that got at least this deep. Basket ids come from the collector (trades of one magic, symbol and direction closed within its gap window). ' + fin.length + ' finished baskets are counted' + (S.unfinished ? ' (' + S.unfinished + ' still closing after the cutoff are left out)' : '') + (S.partial ? '; ' + S.partial + ' are partial in this selection and counted at their whole size and result' : '') + '.'));
+  const total = fin.length;
+  const byLegs = groupBy(fin, (b) => b.legsKnown);
   const depth = [...byLegs].map(([legs, arr]) => {
     let net = 0, lots = 0, dur = 0, worst = Infinity, wins = 0;
-    for (const b of arr) { net += b.net; lots += b.lots; dur += b.dur; if (b.net < worst) worst = b.net; if (b.net > 0) wins++; }
-    return { key: legs, legs, n: arr.length, share: arr.length / total, reach: all.filter((b) => b.legs >= legs).length / total,
+    for (const b of arr) { net += b.res; lots += b.lotsAll; dur += b.dur; if (b.res < worst) worst = b.res; if (b.res > 0) wins++; }
+    return { key: legs, legs, n: arr.length, share: arr.length / total, reach: fin.filter((b) => b.legsKnown >= legs).length / total,
       winRate: wins / arr.length, avg: net / arr.length, net, worst, lots: lots / arr.length, dur: dur / arr.length };
   });
   const chart = el('div', { class: 'chart' }); host.appendChild(chart);
-  columnChart(chart, depth.slice().sort((a, b) => a.legs - b.legs).map((d) => ({ xl: String(d.legs), v: d.avg, title: d.legs + (d.legs === 1 ? ' leg' : ' legs') + ' · average basket result', sub: d.n + ' baskets' })), { height: 220, label: 'average basket result by number of legs' });
-  host.appendChild(el('p', { class: 'hint' }, 'Bars: average net result of a basket by number of legs.'));
+  columnChart(chart, depth.slice().sort((a, b) => a.legs - b.legs).map((d) => ({ xl: String(d.legs), v: d.avg, title: d.legs + (d.legs === 1 ? ' leg' : ' legs') + ' · average whole-basket result', sub: d.n + ' baskets' })), { height: 220, label: 'average whole-basket result by number of legs' });
+  host.appendChild(el('p', { class: 'hint' }, 'Bars: average net result of a whole basket by number of legs.'));
   const split = el('div', { class: 'split' }); const a = el('div'), b = el('div'); split.append(a, b); host.appendChild(split);
   table(a, [{ key: 'legs', label: 'Legs', num: true }, { key: 'n', label: 'Baskets', num: true }, { key: 'share', label: 'Share', num: true, f: pct }, { key: 'reach', label: 'Reached', num: true, f: pct },
     { key: 'winRate', label: 'Win %', num: true, f: pct }, { key: 'avg', label: 'Avg net', num: true, f: money, cls: signCls }, { key: 'net', label: 'Total net', num: true, f: money, cls: signCls },
@@ -3033,7 +3112,7 @@ function renderBasketDepth(host, T, all) {
   depth, { tabId: 'depth', defKey: 'legs', defDir: 'asc' });
   const legRows = [...groupBy(T.filter((t) => t.basket && Number.isFinite(t.leg)), (t) => t.leg)].map(([leg, arr]) => dimRow(leg, String(leg), arr, { leg }));
   table(b, colsOf(['n', 'winRate', 'net', 'exp', 'avgR', 'lots'], [{ key: 'leg', label: 'Leg #', num: true }]), legRows, { tabId: 'legs', defKey: 'leg', defDir: 'asc' });
-  b.appendChild(el('p', { class: 'hint' }, 'Right: result of the trades opened as leg 1, leg 2 … across all baskets.'));
+  b.appendChild(el('p', { class: 'hint' }, 'Right: result of the trades opened as leg 1, leg 2 … across all baskets (cash of the selected legs).'));
 }
 function renderTime(host, T) {
   const split = el('div', { class: 'split' });
@@ -3227,7 +3306,7 @@ function renderFiles(host) {
 /* ---------------- data audit: step by step checks of everything loaded (no filters, no dates) ---------------- */
 let AUDIT = null, AUDIT_RUN = false;
 const AUDIT_RETIRED = new Set(['1420790397', '1420801982', '1420811986']);   // FTMO trial accounts that ran out (2-week trials); only 1420821614 is alive
-const AUDIT_KEY = () => DB.trades.length + '|' + DB.open.length + '|' + DB.files.length + '|' + DB.snaps.size;
+const AUDIT_KEY = () => GEN_KEY() + '|' + DB.files.length + '|' + DB.snaps.size + '|' + ARCH_MODE;
 const AUDIT_STEPS = [
   { id: 'files', title: '1. Files and coverage', what: 'Every file was read without error; every row became a trade (or was counted as a duplicate / non-market row); no month is missing between the first and last file of an account; the load is complete.' },
   { id: 'rows', title: '2. Trade rows are sane', what: 'No trade closes before it opens, has no size or symbol, or has a result that differs from profit + commission + swap. Tickets are unique inside an account.' },
@@ -3662,7 +3741,7 @@ function matchExcept(t, key) { const saved = state[key]; state[key] = ''; const 
 // Resample whole baskets (legs of a pyramid move together), report a 90% range for the average per trade.
 function clusterBootstrap(trades, valueFn, seedText) {
   const groups = new Map();
-  for (const t of trades) { const v = valueFn(t); if (!Number.isFinite(v)) continue; const k = t.basket ? t.account + '|' + t.basket : 't' + t.account + '|' + t.ticket; let g = groups.get(k); if (!g) { g = [0, 0]; groups.set(k, g); } g[0] += v; g[1]++; }
+  for (const t of trades) { const v = valueFn(t); if (!Number.isFinite(v)) continue; const k = t.basket ? basketKey(t) : 't' + t.account + '|' + t.ticket; let g = groups.get(k); if (!g) { g = [0, 0]; groups.set(k, g); } g[0] += v; g[1]++; }
   const cl = [...groups.values()]; const n = cl.length;
   if (n < 10) return null;
   let h = 2166136261; for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 16777619);
@@ -4136,12 +4215,12 @@ const rosArrOf = (e, byAM) => e._arr || byAM.get(e.a + '|' + e.m) || [];
 function rosMetricRows(e, arr, first) {
   const out = []; const add = (label, text, raw, better, cls, tip) => out.push({ label, text, raw, better, cls: cls || '', tip: tip || '' });
   if (!arr.length) { add('Trades', '0', 0); add('Added (first trade)', Number.isFinite(first) ? fmtDate(first) : '–', NaN); return out; }
-  const s = stats(arr); const bsk = baskets(arr);
+  const s = stats(arr); const bsk = baskets(arr), bst = basketStats(bsk);
   add('Net', money(s.net), s.net, 'high', signCls(s.net)); add('Trades', s.n.toLocaleString('en-US'), s.n); add('Win %', pct(s.winRate), s.winRate, 'high'); add('PF', ratio(s.pf), s.pf, 'high');
   add('Expectancy', money(s.exp), s.exp, 'high', signCls(s.exp)); add('Avg win', money(s.avgWin), s.avgWin, 'high', signCls(s.avgWin)); add('Avg loss', money(s.avgLoss), s.avgLoss, 'high', signCls(s.avgLoss));
   add('Loss : win', Number.isFinite(s.payoff) ? '1 : ' + (s.payoff >= 10 ? Math.round(s.payoff) : Math.round(s.payoff * 100) / 100) : '–', s.payoff, 'high', '', 'Average win compared with the average loss (loss = 1)');
-  add('Max drawdown', s.maxDD > 0 ? money(-s.maxDD) : money(0), -s.maxDD, 'high', signCls(-s.maxDD)); add('Worst basket', bsk.length ? money(minOf(bsk.map((b) => b.net))) : '–', bsk.length ? minOf(bsk.map((b) => b.net)) : NaN, 'high');
-  add('Best basket', bsk.length ? money(maxOf(bsk.map((b) => b.net))) : '–', bsk.length ? maxOf(bsk.map((b) => b.net)) : NaN, 'high'); add('Worst trade', money(s.maxLoss), s.maxLoss, 'high', signCls(s.maxLoss)); add('Best trade', money(s.maxWin), s.maxWin, 'high', signCls(s.maxWin));
+  add('Max drawdown', s.maxDD > 0 ? money(-s.maxDD) : money(0), -s.maxDD, 'high', signCls(-s.maxDD)); add('Worst basket', bst.fin ? money(bst.worst) : '–', bst.worst, 'high', '', 'Result of the whole basket (every leg), finished baskets only; ' + bst.partial + ' partial, ' + bst.unfinished + ' unfinished at the cutoff');
+  add('Best basket', bst.fin ? money(bst.best) : '–', bst.best, 'high', '', 'Result of the whole basket (every leg), finished baskets only'); add('Worst trade', money(s.maxLoss), s.maxLoss, 'high', signCls(s.maxLoss)); add('Best trade', money(s.maxWin), s.maxWin, 'high', signCls(s.maxWin));
   // (the older whole-period Master $ / Difference $ / Ratio copy / Coverage rows are not shown here: the policy review below uses matched trades on both sides)
   add('Last trade', s.last ? fmtDate(s.last) : '–', s.last); add('Added (first trade)', Number.isFinite(first) ? fmtDate(first) : '–', first);
   return out;
@@ -4622,7 +4701,7 @@ function rosReviewRows(ents, arrs) {
 // master trades (closed in the dates + still open) per master strategy
 let ROS_MT = null, ROS_MT_KEY = '';
 function masterTradesByKey() {
-  const key = state.from + '|' + state.to + '|' + DB.trades.length + '|' + DB.open.length; if (ROS_MT && ROS_MT_KEY === key) return ROS_MT;
+  const key = state.from + '|' + state.to + '|' + GEN_KEY(); if (ROS_MT && ROS_MT_KEY === key) return ROS_MT;
   const m = new Map(); const push = (x) => { const k = masterKeyOf(x); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x); };
   for (const t of DB.trades) { if (faderOf(t).is) continue; if (state.from !== null && t.closeTime < state.from) continue; if (state.to !== null && t.closeTime >= state.to) { if (!(Number.isFinite(t.openTime) && t.openTime < state.to)) continue; }   /* closes after the cutoff: it was still open at the cutoff */ push(t); }
   for (const o of DB.open) { if (!faderOf(o).is) push(o); }
@@ -4736,7 +4815,7 @@ function rosSecConcentration(e, arr, box) {
   const net = arr.reduce((a, t) => a + t.net, 0); const bs = baskets(arr); let bestB = null; for (const b of bs) if (!bestB || b.net > bestB.net) bestB = b;
   const exDay = net - (Number.isFinite(bestD) ? bestDV : 0), exBsk = net - (bestB ? bestB.net : 0);
   // without both: drop the trades of the best day and of the best basket (once each)
-  const bsKeys = new Set(bestB ? arr.filter((t) => t.basket && (t.account + '|' + t.basket) === (bestB.account + '|' + bestB.id)).map((t) => t.ticket) : []);
+  const bsKeys = new Set(bestB ? arr.filter((t) => t.basket && basketKey(t) === bestB.key).map((t) => t.ticket) : []);
   const exBoth = arr.filter((t) => Math.floor(t.closeTime / DAY) * DAY !== bestD && !bsKeys.has(t.ticket)).reduce((a, t) => a + t.net, 0);
   const par = e.r === 'FADER' ? rosParents(e, arr).size : NaN;
   box.appendChild(rosMini([{ l: '' }, { l: '', num: 1 }], [
@@ -4925,9 +5004,10 @@ function rosterCard(e, arr, CB, mode, first) {
     tl('Trades', s.n.toLocaleString('en-US'), '', '', mode === 'masters'); tl('Win %', pct(s.winRate), '', 'Share of closed trades with a profit (net of commission and swap)', true); tl('Avg per trade', money(s.exp), signCls(s.exp), 'Average result per trade'); tl('Last trade', s.last ? fmtDate(s.last) : '–');
     tl('Avg win', money(s.avgWin), signCls(s.avgWin), 'Average result of the winning trades'); tl('Avg loss', money(s.avgLoss), signCls(s.avgLoss), 'Average result of the losing trades');
     tl('Loss : win ratio', Number.isFinite(s.payoff) ? '1 : ' + (s.payoff >= 10 ? Math.round(s.payoff) : Math.round(s.payoff * 100) / 100) : '–', '', 'Average loss compared with the average win (payoff ratio).');
-    const bsk = baskets(arr); tl('Worst basket', bsk.length ? money(minOf(bsk.map((b) => b.net))) : '–', bsk.length ? 'neg' : '', bsk.length ? 'Biggest loss of one basket in the selected period: ' + bsk.length + ' baskets' : 'No basket ids for this magic (collector v2.04+ writes them)');
-    tl('Best basket', bsk.length ? money(maxOf(bsk.map((b) => b.net))) : '–', bsk.length ? 'pos' : '', bsk.length ? 'Biggest win of one basket in the selected period' : 'No basket ids for this magic'); tl('Worst trade', money(s.maxLoss), signCls(s.maxLoss), 'Biggest single losing trade'); tl('Best trade', money(s.maxWin), signCls(s.maxWin), 'Biggest single winning trade');
-    { const nb = arr.filter((t) => t.basket).length; tl('Baskets', bsk.length ? String(bsk.length) : '0', '', bsk.length ? bsk.length + ' baskets in the selected dates, built from ' + nb + ' of ' + arr.length + ' orders. Grouping method: orders of the same account that carry the same basket id written by the collector (v2.04+). Orders without a basket id are not grouped. Worst / Best basket are the lowest / highest net of these groups, so with ONE basket they are both the whole net of its orders.' : 'No basket ids on these orders (' + arr.length + ' orders), so there is no grouping and Worst / Best basket are empty.', true); }
+    const bsk = baskets(arr), bst = basketStats(bsk);
+    tl('Worst basket', bst.fin ? money(bst.worst) : '–', bst.fin ? 'neg' : '', bst.fin ? 'Lowest WHOLE-basket result (every leg of the basket, wherever it closed) among ' + bst.fin + ' finished baskets with a leg in the selected period' + (bst.partial ? '; ' + bst.partial + ' of the baskets are partial in this selection' : '') + (bst.unfinished ? '; ' + bst.unfinished + ' still closing after the cutoff are left out' : '') : 'No finished baskets here (collector v2.04+ writes basket ids)');
+    tl('Best basket', bst.fin ? money(bst.best) : '–', bst.fin ? 'pos' : '', bst.fin ? 'Highest WHOLE-basket result among ' + bst.fin + ' finished baskets with a leg in the selected period' : 'No basket ids for this magic'); tl('Worst trade', money(s.maxLoss), signCls(s.maxLoss), 'Biggest single losing trade'); tl('Best trade', money(s.maxWin), signCls(s.maxWin), 'Biggest single winning trade');
+    { const nb = arr.filter((t) => t.basket).length; tl('Baskets', bsk.length ? String(bsk.length) : '0', '', bsk.length ? bsk.length + ' baskets with a leg in the selected dates (' + bst.complete + ' complete, ' + bst.partial + ' partial, ' + bst.unfinished + ' closing after the cutoff, ' + bst.open + ' with open legs that may belong to them), built from ' + nb + ' of ' + arr.length + ' orders. Grouping: orders of the same account and magic that carry the same basket id written by the collector (v2.04+). Orders without a basket id are not grouped. Worst / Best basket use the result of the whole basket; cash in the selection is ' + money(bst.cash) + '.' : 'No basket ids on these orders (' + arr.length + ' orders), so there is no grouping and Worst / Best basket are empty.', true); }
     tl('Net ÷ drawdown', s.maxDD > 0 ? fmtNum(s.net / s.maxDD, 2) : '–', s.maxDD > 0 ? signCls(s.net) : '', 'Net result divided by the closed drawdown.');
     if (mode === 'faders') {   // matched trades: the SAME first-copy trades on both sides (master net and fader net); everything else is counted separately
       const R = rosPairs(e, arr); const np = R.parents.size;
