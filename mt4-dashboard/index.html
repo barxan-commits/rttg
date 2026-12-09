@@ -2537,7 +2537,7 @@ function faCovDen(x, m) {
   for (const o of masterOpenTimes().get(m.key) || []) if (!(o < s)) d++;
   return d;
 }
-function faCov(A, p) { const x = A.fa.get(p.fk), m = A.ma.get(p.mk); if (!x || !m) return NaN; const d = faCovDen(x, m); return d ? Math.min(1, (p.n + (p.open || 0)) / d) : NaN; }
+function faCov(A, p) { const x = A.fa.get(p.fk), m = A.ma.get(p.mk); if (!x || !m) return NaN; const d = faCovDen(x, m); return d ? (p.mseen.size + (p.open || 0)) / d : NaN; }   // distinct master trades copied / eligible; above 100% stays visible as a defect
 function faderAnalysis() {
   const fa = new Map(), ma = new Map(), pairs = new Map(), xpairs = new Map();
   const inWin = (t) => !((state.from !== null && t.closeTime < state.from) || (state.to !== null && t.closeTime >= state.to));
@@ -2556,8 +2556,8 @@ function faderAnalysis() {
     const fk = t.account + '|' + t.magic + '|' + f.type + '|' + f.src;
     let x = fa.get(fk);
     if (!x) { x = { key: fk, account: t.account, terminal: (DB.accounts.get(t.account) || {}).terminal || t.terminal || '', magic: t.magic, type: f.type, src: f.src,
-      n: 0, net: 0, xn: 0, xnet: 0, mf: 0, unm: 0, unmN: 0, sp: 0, cm: 0, sw: 0, dur: 0, durN: 0, mdur: 0, mdurN: 0, mnet: 0, found: 0, masters: new Set(), mkeys: new Set(), sym: new Map() }; fa.set(fk, x); }
-    const m = f.master ? srcOf(t, true) : null;
+      n: 0, net: 0, xn: 0, xnet: 0, mf: 0, unm: 0, unmN: 0, sp: 0, cm: 0, sw: 0, dur: 0, durN: 0, mdur: 0, mdurN: 0, mnet: 0, found: 0, parN: 0, parSeen: new Set(), masters: new Set(), mkeys: new Set(), sym: new Map() }; fa.set(fk, x); }
+    let m = f.master ? srcOf(t, true) : null; if (m && state.to !== null && !(m.closeTime < state.to)) m = null;   // a master that closes after the cutoff is not matched yet
     const mk = m ? masterKeyOf(m) : '';
     let mm = null;
     if (m) { mm = ma.get(mk); if (!mm) { mm = newMaster(mk, m); ma.set(mk, mm); } }
@@ -2570,25 +2570,26 @@ function faderAnalysis() {
     sy.n++; sy.net += t.net;
     if (!m) { x.unm += t.net; x.unmN++; sy.unm += t.net; sy.unmN++; continue; }
     x.mf += t.net; sy.mf += t.net;
-    x.found++; x.mnet += m.net; sy.mnet += m.net; sy.found++; x.mkeys.add(mk); x.masters.add(srcKey(m));
+    x.found++; sy.found++; x.mkeys.add(mk); x.masters.add(srcKey(m));
+    { const sk = srcKey(m); if (!x.parSeen.has(sk)) { x.parSeen.add(sk); x.mnet += m.net; x.parN++; } const ss = sy.parSeen || (sy.parSeen = new Set()); if (!ss.has(sk)) { ss.add(sk); sy.mnet += m.net; } }
     if (Number.isFinite(m.duration)) { x.mdur += m.duration; x.mdurN++; }
     const pk = fk + '>' + mk; let p = pairs.get(pk); if (!p) { p = { fk, mk, n: 0, net: 0, mnet: 0, wins: 0, ft: [], mt: [], mseen: new Set() }; pairs.set(pk, p); }
-    p.n++; p.net += t.net; p.mnet += m.net; if (t.net > 0) p.wins++;
-    p.ft.push([t.closeTime, t.net]); if (!p.mseen.has(srcKey(m))) { p.mseen.add(srcKey(m)); p.mt.push([m.closeTime, m.net, -(m.spreadCost || 0) + (m.commission || 0) + (m.swap || 0)]); }
-    mm.faders.add(fk); mm.copies++; mm.fnet += t.net; mm.pairSum += t.net + m.net;
+    p.n++; p.net += t.net; if (t.net > 0) p.wins++;
+    p.ft.push([t.closeTime, t.net]); if (!p.mseen.has(srcKey(m))) { p.mseen.add(srcKey(m)); p.mnet += m.net; p.mt.push([m.closeTime, m.net, -(m.spreadCost || 0) + (m.commission || 0) + (m.swap || 0)]); }   // the master trade counts once, however many orders copied it
+    mm.faders.add(fk); mm.copies++; mm.fnet += t.net; mm.pairSum += t.net + (mm.copied.has(srcKey(m)) ? 0 : m.net);
     if (!mm.copied.has(srcKey(m))) { mm.copied.add(srcKey(m)); mm.cnet += m.net; }
   }
   // copies that are still open count as copied (the closed-trade files do not have them yet)
   for (const o of openFiltered()) {
     const f = faderOf(o); if (!f.is || f.extra || !f.master || (state.faderType && f.type !== state.faderType)) continue;
     const mo = srcOf(o); if (!mo) continue;
-    const pr = pairs.get(o.account + '|' + o.magic + '|' + f.type + '|' + f.src + '>' + masterKeyOf(mo)); if (pr) pr.open = (pr.open || 0) + 1;
+    const pr = pairs.get(o.account + '|' + o.magic + '|' + f.type + '|' + f.src + '>' + masterKeyOf(mo)); if (pr && !pr.mseen.has(srcKey(mo))) { const os = pr.openSeen || (pr.openSeen = new Set()); if (!os.has(srcKey(mo))) { os.add(srcKey(mo)); pr.open = (pr.open || 0) + 1; } }
   }
   const A = { fa, ma, pairs, xpairs };
   // coverage per fader: copied master trades / master trades it could have copied (from when its first copied master trade opened)
   const num = new Map(), den = new Map();
-  for (const pr of pairs.values()) { const x = fa.get(pr.fk), m = ma.get(pr.mk); if (!x || !m) continue; num.set(pr.fk, (num.get(pr.fk) || 0) + pr.n + (pr.open || 0)); den.set(pr.fk, (den.get(pr.fk) || 0) + faCovDen(x, m)); }
-  for (const x of fa.values()) { const d = den.get(x.key); x.cov = d ? Math.min(1, num.get(x.key) / d) : NaN; }
+  for (const pr of pairs.values()) { const x = fa.get(pr.fk), m = ma.get(pr.mk); if (!x || !m) continue; num.set(pr.fk, (num.get(pr.fk) || 0) + pr.mseen.size + (pr.open || 0)); den.set(pr.fk, (den.get(pr.fk) || 0) + faCovDen(x, m)); }
+  for (const x of fa.values()) { const d = den.get(x.key); x.cov = d ? num.get(x.key) / d : NaN; }
   return A;
 }
 const faLabel = (x) => x.magic + ' ' + x.type + (x.src ? ' ' + x.src : '');
@@ -2638,18 +2639,22 @@ function faPairs(host, A) {
     if (q && !(fader + ' ' + master + ' ' + where).toLowerCase().includes(q)) continue;
     const sum = p.net + p.mnet;
     // the words only say what the fader made; the colour (green: fader gains more than the master loses, red: fader loses while the master gains) is as before
-    const result = p.net > 0 ? 'Works: fader gains more than master loss' : p.net < 0 ? 'Fails: fader loses' : 'Fader flat';
-    const rcls = p.net > 0 ? 'pos' : p.net < 0 ? 'neg' : '';
-    rows.push({ fk: p.fk, master, mmagic: m.magic, fader, where, account: x.account, magic: x.magic, n: p.n, xn: xp.xn || '', mn: m.n, cov: faCov(A, p), net: p.net, xnet: xp.xn ? xp.xnet : NaN, mnet: p.mnet, sum, result, rcls });
+    // facts only: what the fader made, what the matched master made on the same distinct trades, and the share recovered when the master lost
+    const rec = p.mnet < -0.005 ? p.net / -p.mnet : NaN, fm = (v) => (v < 0 ? '−' : '+') + '$' + fmtNum(Math.abs(v), 2);
+    const result = p.mnet < -0.005 ? (p.net > 0 ? (rec > 1 ? 'Exceeded the master loss: fader ' + fm(p.net) + ' vs master ' + fm(p.mnet) + ' (' + pct(rec) + ')' : 'Recovered ' + pct(rec) + ' of the master loss: fader ' + fm(p.net) + ', master ' + fm(p.mnet)) : p.net < 0 ? 'Fader also lost: fader ' + fm(p.net) + ', master ' + fm(p.mnet) + ' (' + pct(rec) + ')' : 'Fader flat, master ' + fm(p.mnet))
+      : p.mnet > 0.005 ? (p.net > 0 ? 'Master profitable, fader also made money: ' + fm(p.net) + ' / master ' + fm(p.mnet) : p.net < 0 ? 'Master profitable, fader lost ' + fm(p.net) : 'Master profitable, fader flat') : 'Master flat, fader ' + fm(p.net);
+    const rcls = p.mnet < -0.005 ? (p.net > 0 ? 'pos' : p.net < 0 ? 'neg' : '') : (p.net < 0 ? 'neg' : '');
+    rows.push({ fk: p.fk, master, mmagic: m.magic, fader, where, account: x.account, magic: x.magic, n: p.n, parents: p.mseen.size, xn: xp.xn || '', mn: m.n, cov: faCov(A, p), net: p.net, xnet: xp.xn ? xp.xnet : NaN, mnet: p.mnet, rec, sum, result, rcls });
   }
   if (!rows.length) { host.appendChild(el('p', { class: 'muted' }, 'No pairs with at least ' + FA.min + ' first copies' + (q ? ' matching "' + FA.q + '"' : '') + '. Lower "Min copies" or widen the date range.')); return; }
   table(host, [
     { key: 'master', label: 'Master (strategy that is copied)' }, { key: 'fader', label: 'Fader (the copier)' }, { key: 'where', label: 'Terminal · account' },
     { key: 'net', label: 'Fader made', num: true, f: money, cls: signCls, title: 'Result of the first copies' },
-    { key: 'mnet', label: 'Master made', num: true, f: money, cls: signCls, title: 'Result of the master trades that were copied' }, { key: 'sum', label: 'Both together', num: true, f: money, cls: signCls, title: 'Fader + master' },
+    { key: 'mnet', label: 'Master made', num: true, f: money, cls: signCls, title: 'Result of the distinct master trades that were copied, each counted once' }, { key: 'sum', label: 'Both together', num: true, f: money, cls: signCls, title: 'Fader + master' },
+    { key: 'rec', label: 'Recovered %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Fader made ÷ (−master made), only where the master lost on those trades. Blank when the master made money or broke even.' }, { key: 'parents', label: 'Master trades copied', num: true, title: 'Distinct master trades behind the numbers (orders can be more: repeated and PREWIN copies)' },
     { key: 'result', label: 'Result', render: (td, v, r) => { td.textContent = v; if (r.rcls) td.className = r.rcls; } },
     { key: 'n', label: 'First trade count', num: true }, { key: 'xn', label: 'Extra trade count', num: true }, { key: 'xnet', label: 'Extras made', num: true, f: money, cls: signCls },
-    { key: 'mn', label: 'Master trade count', num: true, title: 'All trades of that master strategy in the period' }, { key: 'cov', label: 'Coverage', num: true, f: pct, title: 'Share of the master\'s trades this fader copied' }], rows,
+    { key: 'mn', label: 'Master trade count', num: true, title: 'All trades of that master strategy in the period' }, { key: 'cov', label: 'Coverage', num: true, f: pct, cls: (v) => (Number.isFinite(v) && v > 1.0000001 ? 'neg' : ''), title: 'Distinct master trades this fader copied ÷ master trades it could have copied. Above 100% is an accounting defect and is shown, not clipped.' }], rows,
     { tabId: 'fapairs', defKey: 'sum', rowHint: 'click a row for the fader page', pageSize: 200, onRow: (r) => openFaderDetail(r.account, r.magic) });
 }
 function faMatrix(host, A, faders) {
