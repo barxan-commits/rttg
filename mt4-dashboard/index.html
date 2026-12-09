@@ -2449,11 +2449,12 @@ function renderFaders(host, T, opt) {
       n++; net += t.net; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0;
       const m0 = f.master ? srcOf(t, true) : null; if (m0) mfn += t.net; const sk0 = m0 ? srcKey(m0) : 'x' + f.master + '|' + t.account; if (f.master && !masters.has(sk0)) { masters.add(sk0); const m = m0; if (m) { found++; master += m.net; msp -= m.spreadCost || 0; mcm += m.commission || 0; msw += m.swap || 0; } }
     }
-    rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, mmagic: split ? mmOf(arr[0]) : '', n, net, master: found ? master : NaN, both: found ? net + master : NaN,
+    const RP = rosPairs({ a: arr[0].account, m: arr[0].magic, k: [] }, arr), CP = RP.cap; let cov = NaN; try { cov = masterExtra(arr).mcov; } catch (x) { cov = NaN; }
+    rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, mmagic: split ? mmOf(arr[0]) : '', n, net, ctk: CP.tickets, ccov: cov, cmn: CP.mnet, cfn: CP.fnet, ccap: CP.capture, cnote: CP.note, ccapx: CP.captureX, cxn: CP.xn ? CP.xnet : NaN, cunm: CP.unmatched, ctot: CP.total, master: found ? master : NaN, both: found ? net + master : NaN,
       fsp, fcm, fsw, fcost: fsp + fcm + fsw, msp: found ? msp : NaN, mcm: found ? mcm : NaN, msw: found ? msw : NaN, mcost: found ? msp + mcm + msw : NaN,
       xn: xn || '', xnet: xn ? xnet : NaN, all: n || xn ? net + xnet : NaN,
       masters: masters.size, coverage: masters.size ? found / masters.size : NaN, last: arr[arr.length - 1].closeTime,
-      reclaim: found && master < 0 ? mfn / -master : NaN, rr: (() => { const S = stats(arr.slice().sort((p, q) => p.closeTime - q.closeTime)); return S.maxDD > 0 ? (net + xnet) / S.maxDD : NaN; })() });
+      reclaim: CP.capture, rr: (() => { const S = stats(arr.slice().sort((p, q) => p.closeTime - q.closeTime)); return S.maxDD > 0 ? (net + xnet) / S.maxDD : NaN; })() });
   }
   const sum = (key) => rows.reduce((x, r) => x + (Number.isFinite(r[key]) ? r[key] : 0), 0);
   const tot = { key: 'tot', terminal: 'Total', account: '', magic: '', type: '', src: '', n: sum('n'), net: sum('net'), master: sum('master'), both: sum('both'), fsp: sum('fsp'), fcm: sum('fcm'), fsw: sum('fsw'), fcost: sum('fcost'), msp: sum('msp'), mcm: sum('mcm'), msw: sum('msw'), mcost: sum('mcost'), xn: sum('xn'), xnet: sum('xnet'), all: sum('all'), masters: '', coverage: NaN, last: NaN };
@@ -2461,7 +2462,14 @@ function renderFaders(host, T, opt) {
     { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' }, ...(split ? [{ key: 'mmagic', label: 'Master magic', title: 'The master this row\'s copies came from. A fader that copies several masters has one row per master.' }] : []),
     { key: 'n', label: 'Trades', num: true }, { key: 'net', label: 'Fader $', num: true, f: money, cls: signCls }, { key: 'master', label: 'Master $', num: true, f: money, cls: signCls },
     { key: 'both', label: 'Fader + master', num: true, f: money, cls: signCls },
-    { key: 'reclaim', label: 'Reclaim %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched fader $ ÷ the master\'s loss on the same trades. 100% = it won back exactly what the master lost. Blank when the master did not lose. Sort it to rank faders by capture.' },
+    { key: 'ctk', label: 'Matched master tickets', num: true, title: 'Distinct master trades (found by ticket, closed) that this fader copied on this row; each counted once.' },
+    { key: 'ccov', label: 'Coverage %', num: true, f: pct, title: 'Share of the master strategy\'s trades this fader copied, from its first copy on. 95% captured on the copied trades can still mean half of the master\'s trades were skipped.' },
+    { key: 'cmn', label: 'Matched master net $', num: true, f: money, cls: signCls, title: 'Net (after commission and swap) of the matched master trades, each ticket once.' },
+    { key: 'cfn', label: 'Matched first-copy net $', num: true, f: money, cls: signCls, title: 'Net of the fader\'s FIRST copies of exactly those master trades. Extras and unmatched trades are not in it.' },
+    { key: 'ccap', label: 'Loss captured %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched first-copy net ÷ (−matched master net) × 100, only where the matched master lost. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%. Blank when the master made money or broke even (see the next column).' },
+    { key: 'cnote', label: 'Capture note', num: false, title: 'Why there is no percentage: Master profitable, Master broke even, No matched master trades. Otherwise the size of the master loss.' },
+    { key: 'ccapx', label: 'Capture incl. linked extras %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: '(first-copy net + extras linked to the same master trades) ÷ (−matched master net) × 100.' },
+    { key: 'cxn', label: 'Extra-copy net $', num: true, f: money, cls: signCls }, { key: 'cunm', label: 'Unmatched fader net $', num: true, f: money, cls: signCls, title: 'Total net − matched first-copy net − extra-copy net.' }, { key: 'ctot', label: 'Total fader net $', num: true, f: money, cls: signCls, title: 'Matched first copies + extras + unmatched.' },
     { key: 'rr', label: 'Net ÷ max DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), cls: (v) => (Number.isFinite(v) ? (v >= 1 ? 'pos' : 'neg') : ''), title: 'Live net (first + extra copies) ÷ the biggest closed-trade drawdown of the same trades. Below 1 = it earned less than its worst fall. Sort it to rank faders by risk.' },
     { key: 'fsp', label: 'Fader spread', num: true, f: money, cls: signCls }, { key: 'fcm', label: 'Fader comm', num: true, f: money, cls: signCls }, { key: 'fsw', label: 'Fader swap', num: true, f: money, cls: signCls }, { key: 'fcost', label: 'Fader costs', num: true, f: money, cls: signCls },
     { key: 'msp', label: 'Master spread', num: true, f: money, cls: signCls }, { key: 'mcm', label: 'Master comm', num: true, f: money, cls: signCls }, { key: 'msw', label: 'Master swap', num: true, f: money, cls: signCls }, { key: 'mcost', label: 'Master costs', num: true, f: money, cls: signCls },
@@ -3867,7 +3875,7 @@ function renderPeriods(host, T) {
    The descriptions and settings come from the research roster (embedded below, dated); the numbers are live from the loaded data. */
 const ROSTER = (() => { try { return JSON.parse(document.getElementById('rosterData').textContent); } catch (e) { return null; } })();
 // filters the user ticks in the Roster: measure -> { on, min, max }; remembered in this browser
-const ROS_MEAS = [['net', 'Net ($)'], ['dd', 'Max drawdown ($, as a positive amount)'], ['eff', 'Net ÷ max drawdown'], ['n', 'Trades'], ['win', 'Win %'], ['pf', 'Profit factor'], ['payoff', 'Avg win ÷ avg loss'], ['exp', 'Expectancy ($ per trade)'], ['cov', 'Coverage % (faders)'], ['diff', 'Difference $ (faders)'], ['tl', 'Trades to reach the loss threshold (set below)'], ['tp', 'Trades to reach the profit target (set below)'], ['lr', 'Fader net ÷ negative master net (faders, 1 = perfect)']];
+const ROS_MEAS = [['net', 'Net ($)'], ['dd', 'Max drawdown ($, as a positive amount)'], ['eff', 'Net ÷ max drawdown'], ['n', 'Trades'], ['win', 'Win %'], ['pf', 'Profit factor'], ['payoff', 'Avg win ÷ avg loss'], ['exp', 'Expectancy ($ per trade)'], ['cov', 'Coverage % (faders)'], ['diff', 'Difference $ (faders)'], ['tl', 'Trades to reach the loss threshold (set below)'], ['tp', 'Trades to reach the profit target (set below)'], ['lr', 'Loss captured % (faders; only where the matched master lost, 100 = won back all of it)']];
 function loadRosFlt() { try { const v = JSON.parse(localStorage.getItem('mt4dash-rosflt') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
 function saveRosFlt() { try { localStorage.setItem('mt4dash-rosflt', JSON.stringify(ROS.flt)); } catch (e) { /* storage unavailable */ } }
 const ROS = { fpm: false, profX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-rosprofx')) || 1000; } catch (e) { return 1000; } })(), lossX: (() => { try { return parseFloat(localStorage.getItem('mt4dash-roslossx')) || 1000; } catch (e) { return 1000; } })(), mode: 'families', q: '', term: '', sort: 'net', only: '', hasTrades: false, limit: 48, mf: '', cmp: [], flt: loadRosFlt(), fltOpen: false };
@@ -4220,7 +4228,7 @@ function rosPairs(e, arr) {
   const ix = ticketIndex(), sm = rosSrcMagics(e.a, e.m), from = state.from;
   const cfgExtras = /^on/i.test(rosKVof(e, 'Extra copies'));
   const bk = () => ({ n: 0, net: 0, lots: 0 });
-  const R = { cfgExtras, other: { n: 0, net: 0 }, extPre: bk(), extCfg: bk(), extOth: bk(), rep: bk(), parents: new Map(), pre: new Map(), unm: { n: 0, net: 0, noRef: { n: 0, net: 0 }, gone: { n: 0, net: 0 } }, ext: { n: 0, net: 0, lots: 0, lotsLinked: 0, parents: new Map(), noSrc: { n: 0, net: 0 } }, early: { first: rosEarlyAgg(), extra: rosEarlyAgg() } };
+  const R = { cfgExtras, other: { n: 0, net: 0 }, extPre: bk(), extCfg: bk(), extOth: bk(), rep: bk(), parents: new Map(), pre: new Map(), unm: { n: 0, net: 0, noRef: { n: 0, net: 0 }, gone: { n: 0, net: 0 } }, ext: { n: 0, net: 0, lots: 0, lotsLinked: 0, parents: new Map(), noSrc: { n: 0, net: 0 }, linked: [] }, early: { first: rosEarlyAgg(), extra: rosEarlyAgg() } };
   const early = (bucket, t, s, key) => {
     if (!Number.isFinite(s.closeTime) || !Number.isFinite(t.closeTime) || !(t.closeTime < s.closeTime)) return;
     const ex = String(t.exit || '').toUpperCase(); const a = ex === 'TP' && t.net > 0 ? bucket.tp : ex === 'SL' ? bucket.sl : bucket.oth;
@@ -4232,7 +4240,7 @@ function rosPairs(e, arr) {
       R.ext.n++; R.ext.net += t.net; R.ext.lots += t.lots || 0; const s = f.master ? srcOf(t, true) : null;
       if (!s) { R.ext.noSrc.n++; R.ext.noSrc.net += t.net; continue; }
       const xb = from !== null && Number.isFinite(s.openTime) && s.openTime < from ? R.extPre : cfgExtras ? R.extCfg : R.extOth; xb.n++; xb.net += t.net; xb.lots += t.lots || 0;
-      const k = srcKey(s); R.ext.lotsLinked += t.lots || 0; if (!R.ext.parents.has(k)) R.ext.parents.set(k, s.lots || 0); early(R.early.extra, t, s, k); continue;
+      const k = srcKey(s); R.ext.lotsLinked += t.lots || 0; R.ext.linked.push({ k, net: t.net }); if (!R.ext.parents.has(k)) R.ext.parents.set(k, s.lots || 0); early(R.early.extra, t, s, k); continue;
     }
     if (!f.master) { R.unm.n++; R.unm.net += t.net; R.unm.noRef.n++; R.unm.noRef.net += t.net; continue; }
     const s = srcOf(t, true); if (!s) { R.unm.n++; R.unm.net += t.net; R.unm.gone.n++; R.unm.gone.net += t.net; continue; }
@@ -4251,7 +4259,9 @@ function rosPairs(e, arr) {
   R.extMlots = 0; for (const v of R.ext.parents.values()) R.extMlots += v;
   for (const o of R.parents.values()) if (o.n > 1) { const ts = o.trades.slice().sort((a, b) => (a.openTime || 0) - (b.openTime || 0)).slice(1); for (const t of ts) { R.rep.n++; R.rep.net += t.net; R.rep.lots += t.lots || 0; } }   // first-copy orders beyond the first on one parent
   R.total = R.fnet + R.preNet + R.unm.net + R.ext.net + R.other.net;   // everything the reconciliation lists: must equal the Net of the arr passed in
-  R.ratio = R.parents.size && R.mnet !== 0 ? R.fnet / -R.mnet : NaN;   // the same matched trades on both sides; 1 = the fader made exactly what the master lost
+  R.xOnMatched = 0; for (const x of R.ext.linked) if (R.parents.has(x.k)) R.xOnMatched += x.net;   // extras linked to the SAME master trades as the matched first copies
+  R.ratio = R.parents.size && R.mnet < -0.005 ? R.fnet / -R.mnet : NaN;   // loss captured: only where the matched master trades LOST money; matched first-copy net / (-matched master net), the same trades on both sides
+  R.cap = rosCapture(R);
   R.lotRatio = R.mlots > 0 && R.flots > 0 ? R.flots / R.mlots : NaN; R.extLotRatio = R.extMlots > 0 && R.ext.lotsLinked > 0 ? R.ext.lotsLinked / R.extMlots : NaN;
   R.bridge = rosNetBridge(R);
   return R;
@@ -4311,9 +4321,37 @@ const ROS_BRIDGE_ROWS = [
 ];
 function rosBridgeValue(B,k) { if (k === 'check') return B && B.valid ? (B.mismatch ? 'Net does not equal profit + commission + swap (' + B.mismatch + ' record' + (B.mismatch === 1 ? '' : 's') + '). The residual is kept as it is, not forced to zero.' : 'Net equals profit + commission + swap in every record') : '–'; return B && B.valid ? money(Math.abs(B[k])<0.0000001?0:B[k]) : 'Unavailable: missing lots or cash fields'; }
 
+// Loss captured vs the master, on the same matched trades (each master ticket once, net of commission and swap on both sides).
+// master lost $100, fader +$61 -> 61%; master lost $100, fader -$20 -> -20%; master made money / broke even / no matches -> blank + the reason.
+function rosCapture(R) {
+  const np = R.parents.size, m = R.mnet, eps = 0.005;
+  const c = { tickets: np, mnet: np ? m : NaN, fnet: np ? R.fnet : NaN, xn: R.ext.n, xnet: R.ext.n ? R.ext.net : 0, xmatched: R.xOnMatched, unmatched: R.total - R.fnet - R.ext.net, total: R.total, capture: NaN, captureX: NaN, note: '' };
+  if (!np) c.note = 'No matched master trades';
+  else if (m > eps) c.note = 'Master profitable';
+  else if (m >= -eps) c.note = 'Master broke even';
+  else { c.capture = R.fnet / -m; c.captureX = (R.fnet + R.xOnMatched) / -m; c.note = 'Master lost ' + money(-m); }
+  return c;
+}
 function rosParents(e, arr) { return rosPairs(e, arr).parents; }
 function rosLossRatio(e, arr) { return rosPairs(e, arr).ratio; }
 const rosEarlyTxt = (a) => a.ord + ' (≤' + EARLY_SEC + 's ' + a.s5 + ' · >' + EARLY_SEC + 's ' + a.l5 + ')';
+function rosSecCapture(e, arr, box) {
+  const R = rosPairs(e, arr), C = R.cap, pc = (v) => (Number.isFinite(v) ? (Math.round(v * 1000) / 10) + '%' : '–');
+  const first = arr.filter((t) => !faderOf(t).extra), sF = first.length ? stats(first) : null, sC = arr.length ? stats(arr) : null; let MS = null; try { MS = rosMissing(e, arr); } catch (x) { MS = null; }
+  box.appendChild(rosMini([{ l: '' }, { l: '', num: 1 }], [
+    { cells: ['Matched master tickets (each counted once)', C.tickets] },
+    { cells: ['Coverage % (master trades copied ÷ master trades it could have copied)', MS && MS.cands ? pc(MS.copied / MS.cands) + '  (' + MS.copied + ' of ' + MS.cands + ')' : '–'] },
+    { cells: ['Matched master net $', C.tickets ? rosM(C.mnet) : '–'] },
+    { cells: ['Matched first-copy net $', C.tickets ? rosM(C.fnet) : '–'] },
+    { cells: ['Loss captured %', Number.isFinite(C.capture) ? { t: pc(C.capture), c: signCls(C.capture) } : C.note] },
+    { cells: ['Capture including linked extras %', Number.isFinite(C.captureX) ? { t: pc(C.captureX), c: signCls(C.captureX) } : C.note] },
+    { cells: ['Extra-copy net $ (linked to the matched masters: ' + money(C.xmatched) + ')', C.xn ? rosM(C.xnet) : '–'] },
+    { cells: ['Unmatched fader net $', rosM(C.unmatched)] },
+    { cells: ['Total fader net $', rosM(C.total)] },
+    { cells: ['Closed drawdown: first copies → with extras', sF && sC ? money(-sF.maxDD) + ' → ' + money(-sC.maxDD) : '–'] },
+  ]));
+  box.appendChild(el('p', { class: 'hint' }, 'Loss captured % = matched first-copy net ÷ (−matched master net) × 100, only where the matched master trades lost money; net of commission and swap on both sides. Master lost $100 and fader +$61 = 61%; master lost $100 and fader −$20 = −20%. If the master made money the percentage is left blank ("Master profitable"). Total = matched first copies + extras + unmatched. Floating drawdown is recorded per account, not per magic: see "Floating risk and exposure".'));
+}
 function rosSecMatched(e, arr, box) {
   const R = rosPairs(e, arr); const fr = (a, b) => (b > 0 && a > 0 ? fmtNum(a / b, 2) + ' : 1' : '–');
   const mnV = (list) => list.reduce((a, o) => a + (Number.isFinite(o.src.net) ? o.src.net : 0), 0), sm = (list, k) => list.reduce((a, o) => a + o[k], 0);
@@ -4397,7 +4435,9 @@ function rosReviewRows(ents, arrs) {
   add('Master trades matched', R.map((r) => String(r.parents.size)));
   add('Matched master net', R.map((r) => (r.parents.size ? money(r.mnet) : '–')), 'Net of the master trades that BOTH sides of the matching use', R.map((r) => signCls(r.mnet)));
   add('Matched first-copy net', R.map((r) => (r.parents.size ? money(r.fnet) : '–')), 'First copies of exactly those master trades; extras and unmatched orders are NOT in this number', R.map((r) => signCls(r.fnet)));
-  add('Fader net ÷ negative master net (matched)', R.map((r) => (Number.isFinite(r.ratio) ? fmtNum(r.ratio, 2) + ' : 1' : '–')), 'Matched first-copy net ÷ negative master net, same matched trades. 1.00 : 1 = equal and opposite net totals, not copy accuracy; a negative value = fader and master both won or both lost.');
+  add('Loss captured %', R.map((r) => (Number.isFinite(r.cap.capture) ? (Math.round(r.cap.capture * 1000) / 10) + '%' : r.cap.note)), 'Matched first-copy net ÷ (−matched master net) × 100, only where the master lost on those trades. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%.');
+  add('Capture incl. linked extras %', R.map((r) => (Number.isFinite(r.cap.captureX) ? (Math.round(r.cap.captureX * 1000) / 10) + '%' : r.cap.note)), 'First copies plus extras linked to the same master trades.');
+  add('Extra-copy net / unmatched net / total fader net', R.map((r) => money(r.cap.xnet) + ' / ' + money(r.cap.unmatched) + ' / ' + money(r.cap.total)), 'Total = matched first copies + extras + unmatched.');
   add('Why matched fader net differs from negative master net', ['', ''], '', null, true);
   for (const [label,k] of ROS_BRIDGE_ROWS) add(label, R.map(r => rosBridgeValue(r.bridge,k)), 'Same matched source trades. Prices include spread, timing and exit differences; not a pure spread estimate.');
   add('Bridge links: verified / reconstructed', R.map(r => r.ver.length+' / '+r.rec.length));
@@ -4557,6 +4597,7 @@ function rosDetailSections(e, arr, moreTiles) {
   if (e.r === 'FADER') sec('Missing copies: why master trades were not copied', (b) => rosSecMissing(e, arr, b));
   sec('Floating risk and exposure (closed drawdown kept separate)', (b) => rosSecFloating(e, arr, b));
   sec('Settings and restart timeline', (b) => rosSecTimeline(e, arr, b));
+  if (e.r === 'FADER') sec('Loss captured vs the master (dollars next to the percentage)', (b) => rosSecCapture(e, arr, b), true);
   if (e.r === 'FADER') sec('Matched trades, extras and early closes', (b) => rosSecMatched(e, arr, b));
   if (e.r === 'FADER') sec('First copies / extras / combined', (b) => rosSecExtras(e, arr, b));
   if (arr.length) { sec('Profit concentration', (b) => rosSecConcentration(e, arr, b)); sec('MAE / MFE quality and exit capture', (b) => rosSecMaeMfe(e, arr, b)); }
@@ -4572,11 +4613,18 @@ function rosDescOf(e, arr) {
 const ROS_BACK = new Set(['Baskets', 'Extra orders', 'Master lost $', 'Master net (matched)', 'Matched first-copy net', 'Fader net ÷ negative master net (matched)', 'Unmatched orders', 'Unmatched profit', 'Links: verified / reconstructed', 'Lot ratio (first copies)', 'Lot ratio (extras)', 'Early TP wins', 'Early SL losses', 'Early EA/manual/unknown', 'Avg win', 'Avg loss', 'Worst basket', 'Best basket', 'Worst trade', 'Best trade', 'Max drawdown (closed)', 'Open P/L', 'First trade', 'Followers in roster', "Followers' first copies", "Followers' extras"]);
 let ROS_ROWS = [];
 // the roster list exactly as shown (filters + sort applied), every row, as an .xlsx
+function rosCapRow(e, r) {
+  const fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  if (e.r !== 'FADER' || !r.n) return [null, null, null, null, null, '', null, null, null, null, null, null];
+  const R = rosPairs(e, r.arr), C = R.cap; let cov = null; try { const MS = rosMissing(e, r.arr); cov = MS.cands ? MS.copied / MS.cands * 100 : null; } catch (x) { cov = null; }
+  const first = r.arr.filter((t) => !faderOf(t).extra), sF = first.length ? stats(first) : null;
+  return [C.tickets, fin(cov), fin(C.mnet), fin(C.fnet), Number.isFinite(C.capture) ? fin(C.capture * 100) : null, C.note, Number.isFinite(C.captureX) ? fin(C.captureX * 100) : null, C.xn ? fin(C.xnet) : null, fin(C.unmatched), fin(C.total), sF ? fin(-sF.maxDD) : null, r.sx ? fin(-r.sx.maxDD) : null];
+}
 function rosterXlsx(rows) {
   const t = (e) => (ROSTER.pretty && ROSTER.pretty[e.t]) || e.t, fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null), tm = (v) => (Number.isFinite(v) && v > 0 ? fmtTime(v) : '');
-  const heads = ['Terminal', 'Account', 'Magic', 'Master (pair)', 'Role', 'Name', 'Label', 'Source masters', 'Followed by', 'Status', 'Trades', 'Net', 'Win %', 'Profit factor', 'Expectancy', 'Max drawdown', 'Net ÷ max DD', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade', 'Last trade', 'Fader net ÷ −master net', 'What it does'];
+  const heads = ['Terminal', 'Account', 'Magic', 'Master (pair)', 'Role', 'Name', 'Label', 'Source masters', 'Followed by', 'Status', 'Trades', 'Net', 'Win %', 'Profit factor', 'Expectancy', 'Max drawdown', 'Net ÷ max DD', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade', 'Last trade', 'Matched master tickets', 'Coverage %', 'Matched master net $', 'Matched first-copy net $', 'Loss captured %', 'Capture note', 'Capture incl. linked extras %', 'Extra-copy net $', 'Unmatched fader net $', 'Total fader net $', 'Closed DD first copies', 'Closed DD with extras', 'What it does'];
   const out = rows.map((r) => { const e = r.e, sx = r.sx;
-    return [t(e), e.a, e.m, e._pm || '', e.r, e.n, e.l, e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), e.r === 'FADER' && r.n ? fin(rosLossRatio(e, r.arr)) : null, e.d || '']; });
+    return [t(e), e.a, e.m, e._pm || '', e.r, e.n, e.l, e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...rosCapRow(e, r), e.d || '']; });
   saveBlobAs('mt4_roster_' + ROS.mode + '_' + fmtDate(dataMaxTime() || Date.now()) + '.xlsx', xlsxBlob('Roster ' + ROS.mode, heads, out));
 }
 function rosterCard(e, arr, CB, mode, first) {
@@ -4661,7 +4709,12 @@ function rosterCard(e, arr, CB, mode, first) {
       tl('Master lost $', money(R.mlost), signCls(R.mlost), 'Total of the master\'s LOSING trades among the ' + R.lostN + ' matched source trades (first copies with a linked closed source trade).');
       tl('Master net (matched)', money(R.mnet), signCls(R.mnet), 'Net of the ' + np + ' matched source trades: losing ' + money(R.mlost) + ' (' + R.lostN + ') + winning ' + money(R.mwon) + ' (' + R.wonN + ').');
       tl('Matched first-copy net', np ? money(R.fnet) : '–', np ? signCls(R.fnet) : '', 'What the fader\'s FIRST copies made on exactly those ' + np + ' matched source trades (' + R.fN + ' orders). Extras, pre-window copies and unmatched orders are not in this number.');
-      tl('Fader net ÷ negative master net (matched)', Number.isFinite(R.ratio) ? fmtNum(R.ratio, 2) + ' : 1' : '–', Number.isFinite(R.ratio) ? signCls(R.fnet) : '', 'Matched first-copy net ÷ NEGATIVE master net (matched), the same trades on both sides: fader net divided by (0 − master net). Example: master net −5.00 and fader net +73.00 give 73 ÷ 5 = 14.6. 1.00 : 1 means equal and opposite net totals: the fader made exactly what the master lost. A NEGATIVE value means the fader and the master both made money, or both lost money, on those trades (they did not offset each other).');
+      { const C = R.cap, pc = (v) => (Number.isFinite(v) ? (Math.round(v * 1000) / 10) + '%' : '–'), def = ' Loss captured % = matched first-copy net ÷ (−matched master net) × 100, only where the matched master trades lost money. Each master ticket counted once; commission and swap included on both sides. Master lost $100 and fader +$61 = 61%; master lost $100 and fader −$20 = −20%.';
+        tl('Loss captured %', Number.isFinite(C.capture) ? pc(C.capture) : C.note, Number.isFinite(C.capture) ? (C.capture >= 0.5 ? 'pos' : C.capture < 0 ? 'neg' : '') : 'muted', 'Matched first-copy net ' + (np ? money(R.fnet) : '–') + ' vs matched master net ' + (np ? money(R.mnet) : '–') + ' on ' + np + ' master trade(s). ' + (Number.isFinite(C.capture) ? '' : C.note + ': no percentage.') + def, true);
+        tl('Capture incl. linked extras %', Number.isFinite(C.captureX) ? pc(C.captureX) : C.note, Number.isFinite(C.captureX) ? signCls(C.captureX) : 'muted', 'First copies plus the extra copies linked to the same master trades: (' + money(R.fnet) + ' + ' + money(R.xOnMatched) + ') ÷ ' + money(-R.mnet) + '. Extras linked to other master trades are not in it.' + def, true);
+        tl('Extra-copy net $', C.xn ? money(C.xnet) : '–', C.xn ? signCls(C.xnet) : '', C.xn + ' extra (+#) copies, ' + money(R.xOnMatched) + ' of it on the same master trades as the matched first copies.', true);
+        tl('Unmatched fader net $', money(C.unmatched), signCls(C.unmatched), 'Total net − matched first-copy net − extra-copy net: first copies without a closed master found, copies whose master opened before the selected dates, and other orders. It is part of the Net tile but not of the capture.', true);
+        tl('Total fader net $', money(C.total), signCls(C.total), 'Everything this fader made in the selected dates = matched first copies + extras + unmatched.', true); }
       tl('Unmatched orders', String(R.unm.n), R.unm.n ? 'neg' : '', 'First-copy orders left out of the matched numbers: ' + R.unm.noRef.n + ' without a parent ticket in the comment, ' + R.unm.gone.n + ' whose parent trade is not in the loaded data. Their profit is in the next tile.');
       tl('Unmatched profit', money(R.unm.net), signCls(R.unm.net), 'Profit of those ' + R.unm.n + ' unmatched first-copy orders (' + money(R.unm.noRef.net) + ' no parent ticket, ' + money(R.unm.gone.net) + ' parent not in the data). It is part of the Net tile but not of the matched numbers.');
       tl('Links: verified / reconstructed', R.ver.length + ' / ' + R.rec.length, R.rec.length ? 'neg' : '', 'Master links (distinct master trades) whose parent ticket points to exactly one trade of a roster source magic (verified) / that had to be picked among several accounts or magics (reconstructed).');
@@ -4852,7 +4905,8 @@ function rosFamilyTable(fam, arms, byAM) {
     row('Fader net, all orders' + mtag, (d) => money(d.s.net), '', (d) => signCls(d.s.net), false, true);
     row('Matched first-copy net' + mtag, (d) => (d.R && d.R.parents.size ? money(d.R.fnet) : '–'), 'First copies of master trades that are linked to a closed source trade', (d) => (d.R ? signCls(d.R.fnet) : ''));
     row('Matched master net', (d) => (d.R && d.R.parents.size ? money(d.R.mnet) : '–'), 'Same matched trades, actual master lots (not modeled)', (d) => (d.R ? signCls(d.R.mnet) : ''));
-    row('Fader net ÷ negative master net (matched)' + mtag, (d) => (d.R && Number.isFinite(d.R.ratio) ? fmtNum(d.R.ratio, 2) + ' : 1' : '–'), 'Matched first-copy net ÷ negative matched master net. 1.00 : 1 = equal and opposite net totals, not copy accuracy; a negative value = fader and master both won or both lost');
+    row('Loss captured %' + mtag, (d) => (d.R ? (Number.isFinite(d.R.cap.capture) ? (Math.round(d.R.cap.capture * 1000) / 10) + '%' : d.R.cap.note) : '–'), 'Matched first-copy net ÷ (−matched master net) × 100, only where the matched master lost. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%');
+    row('Capture incl. linked extras %' + mtag, (d) => (d.R ? (Number.isFinite(d.R.cap.captureX) ? (Math.round(d.R.cap.captureX * 1000) / 10) + '%' : d.R.cap.note) : '–'), 'First copies plus extras linked to the same master trades');
     sect('Why matched fader net differs' + (model ? ' — actual master, modeled fader' : ''));
     for (const [label,k] of ROS_BRIDGE_ROWS) row(label, d => d.R ? rosBridgeValue(d.R.bridge,k) : '–', 'Uses exactly the matched records above. Entry/exit prices include spread, timing and exit-policy effects. Master costs stay actual; child costs follow the selected child sizing.');
     row('Bridge links: verified / reconstructed', d => d.R ? d.R.ver.length+' / '+d.R.rec.length : '–');
@@ -4992,7 +5046,7 @@ function renderRoster(host, T) {
   const active = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== ''));
   if (active.length) rows = rows.filter((r) => {
     if (!r.n) return false; const sx = r.sx;
-    const v = { tl: r.tlN, tp: r.tpN, net: r.net, dd: r.dd, eff: r.eff, n: r.n, win: sx.winRate * 100, pf: sx.pf, payoff: r.payoff, exp: sx.exp, cov: r.me ? r.me.mcov * 100 : NaN, diff: r.me ? r.me.masterDiff : NaN, lr: r.e.r === 'FADER' ? rosLossRatio(r.e, r.arr) : NaN };
+    const v = { tl: r.tlN, tp: r.tpN, net: r.net, dd: r.dd, eff: r.eff, n: r.n, win: sx.winRate * 100, pf: sx.pf, payoff: r.payoff, exp: sx.exp, cov: r.me ? r.me.mcov * 100 : NaN, diff: r.me ? r.me.masterDiff : NaN, lr: r.e.r === 'FADER' ? rosLossRatio(r.e, r.arr) * 100 : NaN };
     for (const [k] of active) { const x = v[k], f = ROS.flt[k]; if (Number.isNaN(x) || x === undefined) return false; if (f.min !== '' && x < parseFloat(f.min)) return false; if (f.max !== '' && x > parseFloat(f.max)) return false; }
     return true;
   });
