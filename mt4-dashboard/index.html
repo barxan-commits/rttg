@@ -2453,54 +2453,73 @@ function renderVariants(host, T) {
   table(host, cols,
     rows, { tabId: 'variants', defKey: 'mnet', defDir: 'asc', onRow: (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
+let FD_ROWS = [];   // the rows of the Faders table as last shown (also used by the reconciliation checks)
+const FD_TERM_KEY = (a) => { const x = DB.accounts.get(a) || {}; return x.terminal || ''; };
+let ROS_FIDX = null, ROS_FIDX_N = -1;
+function rosFaderEntry(a, m) {   // the roster fader of this account + magic, else a stub that still lets the shared engine run
+  if (!ROS_FIDX || ROS_FIDX_N !== (ROSTER ? ROSTER.faders.length : 0)) { ROS_FIDX = new Map(); ROS_FIDX_N = ROSTER ? ROSTER.faders.length : 0; if (ROSTER) for (const e of ROSTER.faders) ROS_FIDX.set(e.a + '|' + e.m, e); }
+  return ROS_FIDX.get(a + '|' + m) || { a, m: String(m), r: 'FADER', k: [], t: FD_TERM_KEY(a), n: '', l: '' };
+}
 function renderFaders(host, T, opt) {
-  opt = opt || {}; const F = T.filter((t) => faderOf(t).is);
-  if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, 'Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>" or "+#<ticket>"), whatever the EA version or magic number. Types the dashboard does not know are listed as COPY. Trades, Fader $, Master $ and Fader + master cover the first (normal) copies, so they compare with the plain faders. Extra copies are the second copies that ADDL5 / ADDP5 / ADDP20 test faders add (comment "+#<master ticket>"): how many closed and their result. Master $ is the result of the distinct master trades the fader copied (found by ticket in any account). Spread, comm and swap are the costs of those same trades, fader and master side by side; costs are negative, and Costs = spread + comm + swap (the spread is an estimate from the collector and is already inside the profit, so it is not subtracted from Net again). Use Category and Fader type above to filter the whole dashboard to them.'));
-  if (!F.length) { host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
-  const split = SPLIT.fm && !opt.compact;   // one row per master a fader copies
-  const mmOf = (t) => { const m = srcOf(t, true); return m ? String(m.magic) : 'no master found'; };
-  const groups = groupBy(F, (t) => t.account + '|' + t.magic + '|' + faderOf(t).type + '|' + faderOf(t).src + (split ? '|' + mmOf(t) : ''));
+  opt = opt || {};
+  const fm = new Set(); for (const t of T) if (faderOf(t).is) fm.add(t.account + '|' + t.magic);
+  if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, 'One row per ROUTE = receiver account + fader magic + source account + master magic (the same unit as Roster → Faders, Compare and the Excel export; the comment labels are only detail). Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>", "+#<ticket>" for an explicit extra, "PW#<ticket>" for a PREWIN copy). First copy = the earliest base copy of a master trade; repeated base copies, PREWIN copies and extras are linked legs. Master $ counts each closed master trade once, net of commission and swap. Orders with no usable master ticket are in a visible "unassigned" row per fader, so the rows add up to the fader.'));
+  if (!fm.size) { host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
+  const split = SPLIT.fm && !opt.compact;   // one row per route; off = one row per fader
+  const byAM = groupBy(T.filter((t) => fm.has(t.account + '|' + t.magic)), (t) => t.account + '|' + t.magic);
   const rows = [];
-  for (const [k, arr] of groups) {
-    const f0 = faderOf(arr[0]); const a = DB.accounts.get(arr[0].account) || {};
-    // first (normal) copies drive Trades, Fader $, Master $ and Fader + master; extra copies (+#) are counted apart
-    let net = 0, n = 0, xn = 0, xnet = 0; const masters = new Set(); let found = 0, master = 0, mfn = 0;   // mfn = fader net of the first copies whose closed master trade was found
-    let fsp = 0, fcm = 0, fsw = 0, msp = 0, mcm = 0, msw = 0;   // costs of the first copies and of their masters: spread estimate, commission, swap
-    for (const t of arr) {
-      const f = faderOf(t);
-      if (f.extra) { xn++; xnet += t.net; continue; }
-      n++; net += t.net; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0;
-      const m0 = f.master ? srcOf(t, true) : null; if (m0) mfn += t.net; const sk0 = m0 ? srcKey(m0) : 'x' + f.master + '|' + t.account; if (f.master && !masters.has(sk0)) { masters.add(sk0); const m = m0; if (m) { found++; master += m.net; msp -= m.spreadCost || 0; mcm += m.commission || 0; msw += m.swap || 0; } }
+  for (const [fk, arr0] of byAM) {
+    const [a, m] = [arr0[0].account, arr0[0].magic]; const base = rosFaderEntry(a, m);
+    const routes = split ? rosRoutes(Object.assign({}, base, { src: '' }), new Map([[fk, arr0]])) : [{ sa: '', sm: '', arr: arr0, all: true }];
+    for (const o of routes) {
+      const er = o.all ? Object.assign({}, base, { _rk: fk, _pa: '', _pm: '', _arr: o.arr, _all: true }) : rosRouteEntry(base, o);
+      const arr = o.arr; if (!arr.length) continue;
+      const X = rosRouteStats(er, arr), C = X.C, R = X.R, MS = X.MS;
+      const labels = new Map(); for (const t of arr) { const f = faderOf(t); const lb = f.is ? ((f.type && f.type !== 'COPY' ? f.type + ' ' : '') + f.src).trim() || '(no label)' : '(not a copy)'; labels.set(lb, (labels.get(lb) || 0) + 1); }
+      const lbl = [...labels].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => k + ' ×' + v).join(' · ') + (labels.size > 3 ? ' · +' + (labels.size - 3) + ' more' : '');
+      let fsp = 0, fcm = 0, fsw = 0, msp = 0, mcm = 0, msw = 0; for (const p of R.parents.values()) { const t = p.first; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0; msp -= p.src.spreadCost || 0; mcm += p.src.commission || 0; msw += p.src.swap || 0; }
+      const an = o.all ? 'all routes' : o.unassigned ? 'unassigned' : o.sa;
+      rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, sa: an, sm: o.all ? '' : o.unassigned ? '—' : o.sm, labels: lbl, n: arr.length,
+        ctk: C.tickets, ccov: MS && MS.cands ? MS.copied / MS.cands : NaN, ccovn: MS ? MS.copied : NaN, ccovd: MS ? MS.cands : NaN, cdef: MS ? MS.defect : 0,
+        cmn: C.mnet, cfn: C.fnet, both: C.tickets ? C.fnet + C.mnet : NaN, ccap: C.capture, cnote: C.note, ccapa: C.captureAll, clegs: C.legsNet, cawait: C.awaitN ? C.awaitNet : NaN, cunres: C.unresolvedN ? C.unresolvedNet : NaN, cunm: C.unmatched, ctot: C.total,
+        cdd: X.sM ? (X.sM.maxDD > 0 ? -X.sM.maxDD : 0) : NaN, cnd: X.sM && X.sM.maxDD > 0 ? X.sM.net / X.sM.maxDD : NaN, days: X.days, bsk: X.bsk, reclaim: C.capture,
+        fcost: fsp + fcm + fsw, mcost: msp + mcm + msw, last: arr[arr.length - 1].closeTime, pw: C.pwOnlyParents || '' });
     }
-    const RP = rosPairs({ a: arr[0].account, m: arr[0].magic, k: [] }, arr), CP = RP.cap; let cov = NaN; try { cov = masterExtra(arr).mcov; } catch (x) { cov = NaN; }
-    rows.push({ key: k, terminal: a.terminal || '', account: arr[0].account, magic: arr[0].magic, type: f0.type, src: f0.src, mmagic: split ? mmOf(arr[0]) : '', n, net, ctk: CP.tickets, ccov: cov, cmn: CP.mnet, cfn: CP.fnet, ccap: CP.capture, cnote: CP.note, ccapx: CP.captureX, cxn: CP.xn ? CP.xnet : NaN, cunm: CP.unmatched, ctot: CP.total, master: found ? master : NaN, both: found ? net + master : NaN,
-      fsp, fcm, fsw, fcost: fsp + fcm + fsw, msp: found ? msp : NaN, mcm: found ? mcm : NaN, msw: found ? msw : NaN, mcost: found ? msp + mcm + msw : NaN,
-      xn: xn || '', xnet: xn ? xnet : NaN, all: n || xn ? net + xnet : NaN,
-      masters: masters.size, coverage: masters.size ? found / masters.size : NaN, last: arr[arr.length - 1].closeTime,
-      reclaim: CP.capture, rr: (() => { const S = stats(arr.slice().sort((p, q) => p.closeTime - q.closeTime)); return S.maxDD > 0 ? (net + xnet) / S.maxDD : NaN; })() });
   }
+  FD_ROWS = rows;
   const sum = (key) => rows.reduce((x, r) => x + (Number.isFinite(r[key]) ? r[key] : 0), 0);
-  const tot = { key: 'tot', terminal: 'Total', account: '', magic: '', type: '', src: '', n: sum('n'), net: sum('net'), master: sum('master'), both: sum('both'), fsp: sum('fsp'), fcm: sum('fcm'), fsw: sum('fsw'), fcost: sum('fcost'), msp: sum('msp'), mcm: sum('mcm'), msw: sum('msw'), mcost: sum('mcost'), xn: sum('xn'), xnet: sum('xnet'), all: sum('all'), masters: '', coverage: NaN, last: NaN };
-  table(host, [
-    { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Fader (magic)' }, { key: 'type', label: 'Type' }, { key: 'src', label: 'Source' }, ...(split ? [{ key: 'mmagic', label: 'Master magic', title: 'The master this row\'s copies came from. A fader that copies several masters has one row per master.' }] : []),
-    { key: 'n', label: 'Trades', num: true }, { key: 'net', label: 'Fader $', num: true, f: money, cls: signCls }, { key: 'master', label: 'Master $', num: true, f: money, cls: signCls },
-    { key: 'both', label: 'Fader + master', num: true, f: money, cls: signCls },
-    { key: 'ctk', label: 'Matched master tickets', num: true, title: 'Distinct master trades (found by ticket, closed) that this fader copied on this row; each counted once.' },
-    { key: 'ccov', label: 'Coverage %', num: true, f: pct, title: 'Share of the master strategy\'s trades this fader copied, from its first copy on. 95% captured on the copied trades can still mean half of the master\'s trades were skipped.' },
+  const tot = { key: 'tot', terminal: 'Total', account: '', magic: '', sa: '', sm: '', labels: '', n: sum('n'), ctk: sum('ctk'), cmn: sum('cmn'), cfn: sum('cfn'), both: sum('both'), clegs: sum('clegs'), cawait: sum('cawait'), cunres: sum('cunres'), cunm: sum('cunm'), ctot: sum('ctot'), fcost: sum('fcost'), mcost: sum('mcost') };
+  const cap = (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : '');
+  const full = [
+    { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Receiver account' }, { key: 'magic', label: 'Fader (magic)' },
+    ...(split ? [{ key: 'sa', label: 'Source account', title: 'The account of the master trades this route copies. "unassigned" = orders with no usable master ticket (no ticket in the comment, master not in the loaded data, cut ticket that fits several master trades) and orders that are not copies.' }, { key: 'sm', label: 'Master magic' }] : []),
+    { key: 'labels', label: 'Comment labels', title: 'The comment labels under this route (type + source label, with the number of orders). Labels are detail, never a separate strategy.' },
+    { key: 'n', label: 'Orders', num: true, title: 'All closed orders of this route in the selected dates.' },
+    { key: 'ctk', label: 'Matched master tickets', num: true, title: 'Distinct CLOSED master trades with a first copy (the earliest base copy), each counted once.' },
+    { key: 'ccov', label: 'Coverage %', num: true, f: pct, cls: (v) => (Number.isFinite(v) && v > 1.0000001 ? 'neg' : ''), title: 'Distinct master trades copied ÷ eligible master trades (same source account + magic + comment base, same symbol and dates, opened since the route\'s own first fill). Above 100% is an accounting defect and is shown, not clipped.' },
+    { key: 'ccovn', label: 'Copied', num: true, title: 'Coverage numerator: eligible master trades that were copied' }, { key: 'ccovd', label: 'Eligible', num: true, title: 'Coverage denominator: eligible master trades' },
     { key: 'cmn', label: 'Matched master net $', num: true, f: money, cls: signCls, title: 'Net (after commission and swap) of the matched master trades, each ticket once.' },
-    { key: 'cfn', label: 'Matched first-copy net $', num: true, f: money, cls: signCls, title: 'Net of the fader\'s FIRST copies of exactly those master trades. Extras and unmatched trades are not in it.' },
-    { key: 'ccap', label: 'Loss captured %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: 'Matched first-copy net ÷ (−matched master net) × 100, only where the matched master lost. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%. Blank when the master made money or broke even (see the next column).' },
-    { key: 'cnote', label: 'Capture note', num: false, title: 'Why there is no percentage: Master profitable, Master broke even, No matched master trades. Otherwise the size of the master loss.' },
-    { key: 'ccapx', label: 'Capture incl. linked extras %', num: true, f: pct, cls: (v) => (Number.isFinite(v) ? (v >= 0.75 ? 'pos' : v >= 0.5 ? '' : 'neg') : ''), title: '(first-copy net + extras linked to the same master trades) ÷ (−matched master net) × 100.' },
-    { key: 'cxn', label: 'Extra-copy net $', num: true, f: money, cls: signCls }, { key: 'cunm', label: 'Unmatched fader net $', num: true, f: money, cls: signCls, title: 'Total net − matched first-copy net − extra-copy net.' }, { key: 'ctot', label: 'Total fader net $', num: true, f: money, cls: signCls, title: 'Matched first copies + extras + unmatched.' },
-    { key: 'rr', label: 'Net ÷ max DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), cls: (v) => (Number.isFinite(v) ? (v >= 1 ? 'pos' : 'neg') : ''), title: 'Live net (first + extra copies) ÷ the biggest closed-trade drawdown of the same trades. Below 1 = it earned less than its worst fall. Sort it to rank faders by risk.' },
-    { key: 'fsp', label: 'Fader spread', num: true, f: money, cls: signCls }, { key: 'fcm', label: 'Fader comm', num: true, f: money, cls: signCls }, { key: 'fsw', label: 'Fader swap', num: true, f: money, cls: signCls }, { key: 'fcost', label: 'Fader costs', num: true, f: money, cls: signCls },
-    { key: 'msp', label: 'Master spread', num: true, f: money, cls: signCls }, { key: 'mcm', label: 'Master comm', num: true, f: money, cls: signCls }, { key: 'msw', label: 'Master swap', num: true, f: money, cls: signCls }, { key: 'mcost', label: 'Master costs', num: true, f: money, cls: signCls },
-    { key: 'xn', label: 'Extra copies', num: true }, { key: 'xnet', label: 'Extra copies $', num: true, f: money, cls: signCls }, { key: 'all', label: 'First + extra $', num: true, f: money, cls: signCls },
-    { key: 'masters', label: 'Master trade count', num: true }, { key: 'coverage', label: 'Masters found', num: true, f: pct },
+    { key: 'cfn', label: 'Matched first-copy net $', num: true, f: money, cls: signCls, title: 'Net of the first copy (earliest base copy) of exactly those master trades.' },
+    { key: 'both', label: 'First copy + master', num: true, f: money, cls: signCls, title: 'Matched first-copy net + matched master net: what the pair left after the fader reversed the master.' },
+    { key: 'ccap', label: 'Loss captured %', num: true, f: pct, cls: cap, title: 'Matched first-copy net ÷ (−matched master net) × 100, only where the matched master lost. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%. Blank when the master made money or broke even (see the note).' },
+    { key: 'cnote', label: 'Capture note', num: false, title: 'Why there is no percentage (Master profitable / broke even / No matched master trades); otherwise the size of the master loss.' },
+    { key: 'ccapa', label: 'Capture incl. linked legs %', num: true, f: pct, cls: cap, title: 'The SAME master trades: (first copies + repeated base copies + PREWIN copies + explicit extras on them) ÷ (−matched master net) × 100.' },
+    { key: 'clegs', label: 'Linked legs $', num: true, f: money, cls: signCls, title: 'Repeated base copies + PREWIN copies + explicit extras on the matched master trades.' },
+    { key: 'cawait', label: 'Awaiting master close $', num: true, f: money, cls: signCls, title: 'Closed fader orders whose master trade is still open (or closes after the cutoff): their master result is not known yet, so they are not in the matched numbers.' },
+    { key: 'cunres', label: 'Unresolved $', num: true, f: money, cls: signCls, title: 'Orders with no usable master: no ticket in the comment, master not in the loaded data, or a cut ticket that fits several master trades (never guessed).' },
+    { key: 'cunm', label: 'Not in the matched set $', num: true, f: money, cls: signCls, title: 'Total − matched first copies − linked legs: PREWIN-only master trades, extras of master trades without a base copy, masters opened before the dates, awaiting, unresolved, not copies.' },
+    { key: 'ctot', label: 'Total fader net $', num: true, f: money, cls: signCls, title: 'Everything this route made in the selected dates (net of commission and swap).' },
+    { key: 'cdd', label: 'Closed DD (matched first copies)', num: true, f: (v) => (Number.isFinite(v) ? money(v) : ''), cls: () => 'neg', title: 'Biggest closed-trade fall of the cumulative net of the matched first copies (close-time order, ties by ticket). Floating drawdown is not recorded per magic.' },
+    { key: 'cnd', label: 'Net ÷ closed DD', num: true, f: (v) => (Number.isFinite(v) ? fmtNum(v, 2) : ''), cls: (v) => (Number.isFinite(v) ? (v >= 1 ? 'pos' : 'neg') : ''), title: 'Matched first-copy net ÷ closed drawdown of the SAME orders. Blank when there is no drawdown (a ratio needs a measured drawdown).' },
+    { key: 'days', label: 'Days', num: true }, { key: 'bsk', label: 'Baskets', num: true },
+    { key: 'fcost', label: 'Fader costs', num: true, f: money, cls: signCls, title: 'Spread estimate + commission + swap of the first copies (the spread is already inside the net).' },
+    { key: 'mcost', label: 'Master costs', num: true, f: money, cls: signCls, title: 'The same for the matched master trades.' },
     { key: 'last', label: 'Last close', f: fmtTime },
-  ], rows, { tabId: 'faders', defKey: opt.compact ? 'reclaim' : 'terminal', defDir: opt.compact ? 'desc' : 'asc', footer: tot, rowHint: opt.compact ? 'click a row to open that fader' : undefined,
-    toolbarExtra: opt.compact ? null : (bar) => bar.appendChild(toggleBtn('Split by master', SPLIT.fm, (v) => { SPLIT.fm = v; renderTab(); }, 'A fader that copies several masters gets one row per master. Off = one row per fader.')),
+  ];
+  const compactKeys = new Set(['magic', 'n', 'ctk', 'ccov', 'cmn', 'cfn', 'ccap', 'cnote', 'ctot', 'cnd']);
+  const cols = opt.compact ? full.filter((c) => compactKeys.has(c.key)) : full;
+  table(host, cols, rows, { tabId: 'faders', defKey: opt.compact ? 'ccap' : 'terminal', defDir: opt.compact ? 'desc' : 'asc', footer: tot, rowHint: opt.compact ? 'click a row to open that fader' : undefined,
+    toolbarExtra: opt.compact ? null : (bar) => bar.appendChild(toggleBtn('One row per route', SPLIT.fm, (v) => { SPLIT.fm = v; renderTab(); }, 'On: one row per receiver account + fader magic + source account + master magic. Off = one row per fader (parent tickets are de-duplicated).')),
     rowClass: opt.cur ? (r) => (String(r.magic) === String(opt.cur.magic) && r.account === opt.cur.account ? 'cur' : '') : null,
     onRow: opt.compact ? (r) => openFaderDetail(r.account, r.magic) : (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
@@ -4550,19 +4569,23 @@ function rosReviewRows(ents, arrs) {
   add('Matched master net', R.map((r) => (r.parents.size ? money(r.mnet) : '–')), 'Net of the master trades that BOTH sides of the matching use', R.map((r) => signCls(r.mnet)));
   add('Matched first-copy net', R.map((r) => (r.parents.size ? money(r.fnet) : '–')), 'First copies of exactly those master trades; extras and unmatched orders are NOT in this number', R.map((r) => signCls(r.fnet)));
   add('Loss captured %', R.map((r) => (Number.isFinite(r.cap.capture) ? (Math.round(r.cap.capture * 1000) / 10) + '%' : r.cap.note)), 'Matched first-copy net ÷ (−matched master net) × 100, only where the master lost on those trades. Master lost $100 + fader +$61 = 61%; fader −$20 = −20%.');
-  add('Capture incl. linked extras %', R.map((r) => (Number.isFinite(r.cap.captureX) ? (Math.round(r.cap.captureX * 1000) / 10) + '%' : r.cap.note)), 'First copies plus extras linked to the same master trades.');
-  add('Extra-copy net / unmatched net / total fader net', R.map((r) => money(r.cap.xnet) + ' / ' + money(r.cap.unmatched) + ' / ' + money(r.cap.total)), 'Total = matched first copies + extras + unmatched.');
+  add('Capture incl. linked legs %', R.map((r) => (Number.isFinite(r.cap.captureAll) ? (Math.round(r.cap.captureAll * 1000) / 10) + '%' : r.cap.note)), 'The SAME master trades: first copies + repeated base copies + PREWIN copies + explicit extras on them, over the matched master loss.');
+  add('Capture incl. explicit extras % only', R.map((r) => (Number.isFinite(r.cap.captureX) ? (Math.round(r.cap.captureX * 1000) / 10) + '%' : r.cap.note)), 'First copies plus the explicit extras (+#) on the same master trades.');
+  add('Linked legs $: repeats / PREWIN / extras', R.map((r) => money(r.cap.repNet) + ' / ' + money(r.cap.pwNet) + ' / ' + money(r.cap.xmatched)), 'All on the matched master trades.');
+  add('Not in the matched set $ · total fader net $', R.map((r) => money(r.cap.unmatched) + ' · ' + money(r.cap.total)), 'Total = matched first copies + linked legs + everything not in the matched set.');
   add('Why matched fader net differs from negative master net', ['', ''], '', null, true);
   for (const [label,k] of ROS_BRIDGE_ROWS) add(label, R.map(r => rosBridgeValue(r.bridge,k)), 'Same matched source trades. Prices include spread, timing and exit differences; not a pure spread estimate.');
   add('Bridge links: verified / reconstructed', R.map(r => r.ver.length+' / '+r.rec.length));
   add('Average win / average loss', SM.map((s) => (s ? money(s.avgWin) + ' / ' + money(s.avgLoss) : '–')), 'Same matched first-copy orders as the net above, common dates');
   add('Closed drawdown', SM.map((s) => (s ? (s.maxDD > 0 ? money(-s.maxDD) : money(0)) : '–')), 'Closed matched first-copy orders only, common dates. Floating loss is not included.', SM.map((s) => (s ? signCls(-s.maxDD) : '')));
   add('Not in the matched numbers — scope: common dates', ['', ''], '', null, true);
-  add('Unmatched first copies (orders · profit)', R.map((r) => r.unm.n + ' · ' + money(r.unm.net)), 'No parent ticket in the comment or parent not in the loaded data');
+  add('Unresolved (orders · profit)', R.map((r) => r.unm.n + ' · ' + money(r.unm.net)), 'No master ticket in the comment, master not in the loaded data, or a cut ticket that fits several master trades (never guessed)');
+  add('Awaiting master close (orders · profit)', R.map((r) => r.await.n + ' · ' + money(r.await.net)), 'The master trade is still open, or closed after the cutoff: not in the matched numbers yet');
+  add('PREWIN-only master trades (trades · PW profit)', R.map((r) => r.pwOnly.parents.size + ' · ' + money(r.pwOnly.net)), 'Master trades copied only by a PREWIN order: a separate population');
   add('Extra (+#) orders (orders · profit)', R.map((r) => r.ext.n + ' · ' + money(r.ext.net) + (r.ext.n && !r.cfgExtras ? ' (roster says extras not ON)' : '')));
-  add('Pre-window first copies (orders · profit)', R.map((r) => r.preN + ' · ' + money(r.preNet)));
-  add('Net of ALL closed orders (common dates)', R.map((r, i) => money(sub[i].reduce((a, t) => a + t.net, 0))), 'Matched + pre-window + unmatched + extras + other, see the line below', R.map((r, i) => signCls(sub[i].reduce((a, t) => a + t.net, 0))));
-  add('  = matched + pre-window + unmatched + extras + other', R.map((r) => money(r.fnet) + ' + ' + money(r.preNet) + ' + ' + money(r.unm.net) + ' + ' + money(r.ext.net) + ' + ' + money(r.other.net)), 'These parts always add up to the line above; orders outside the common dates are in none of them');
+  add('Master opened before the dates (orders · profit)', R.map((r) => r.preAll.n + ' · ' + money(r.preAll.net)));
+  add('Net of ALL closed orders (common dates)', R.map((r, i) => money(sub[i].reduce((a, t) => a + t.net, 0))), 'The buckets above and below add up to this line', R.map((r, i) => signCls(sub[i].reduce((a, t) => a + t.net, 0))));
+  add('  = first + linked legs + PW-only + extras-only + pre-window + awaiting + unresolved + other', R.map((r) => [r.fnet, r.rep.net + r.pw.net + r.xOnMatched, r.pwOnly.net, r.extOnly.net, r.preAll.net, r.await.net, r.unm.net, r.other.net].map((v) => money(v)).join(' + ')), 'These parts always add up to the line above (every order is in exactly one of them); orders outside the common dates are in none');
   add('All closed orders: average win / loss · closed drawdown (common dates)', SA.map((s) => (s ? money(s.avgWin) + ' / ' + money(s.avgLoss) + ' · DD ' + money(s.maxDD > 0 ? -s.maxDD : 0) : '–')), 'Context only: includes extras, unmatched and pre-window orders, so it is NOT the population of the matched net above');
   add('Floating drawdown — whole account, common dates', ents.map((e) => { const q = has ? rosEquityRange(e.a, cf, ct) : null; return q && q.n ? 'equity drawdown ' + money(-q.maxDD) + ' · worst floating ' + money(q.worstFl) : '–'; }), 'From the 5-minute account snapshots in the common dates. The collector records floating P/L per account, never per magic, so this includes every EA on the account and is not comparable with the closed figures above.');
   add('Coverage — master trades since the first copy', ['', ''], '', null, true);
