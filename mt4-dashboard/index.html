@@ -457,6 +457,7 @@ table.ros-sub tr.tot td { font-weight: 600; background: var(--surface-2); }
       </label>
       <label>From <input type="date" id="fFrom"></label>
       <label>To <input type="date" id="fTo"></label>
+      <label title="Optional cutoff on the To date, broker server time. A master trade that closes after this second was still open at the cutoff: its copies are shown as awaiting master close and are not in the matched numbers.">cutoff time <input type="time" step="1" id="fToTime"></label>
       <label>Account <select id="fAccount"></select></label>
       <label>Campaign <select id="fCampaign"></select></label>
       <label>Magic <select id="fMagic"></select><input id="qMagic" list="dlMagic" placeholder="or type a magic…" autocomplete="off" title="Type a magic number (or part of it). Pick from the suggestions for an exact match."><datalist id="dlMagic"></datalist></label>
@@ -527,6 +528,7 @@ const DB = {
   files: [],             // loaded files report
 };
 const state = {
+  toTime: '',
   from: null, to: null, preset: 'all', account: '', campaign: '', magic: '', comment: '', symbol: '', side: '', category: '', faderType: '',
   commentMode: 'base', tab: 'magic', sort: {}, page: {}, search: '', basketSearch: '', equityAccount: '',
   exclude: [], healthSev: 'warning', cmp: { dim: 'magic', items: [], unit: 'money' }, per: { splits: null, by: 'magic' },
@@ -1277,9 +1279,9 @@ function buildFilterOptions() {
 // the Exclude > button works on one exact magic: on while one is chosen (typed or picked from the list), off otherwise
 function updateExclBtn() { const be = $('#btnExcl'); if (be) { const m = String(state.magic || ''); be.disabled = !m || m === ALL_ACTIVE || m === ALL_IDLE || m.charAt(0) === '~'; } }
 function resetFilters(doRender = true) {
-  Object.assign(state, { from: null, to: null, preset: 'all', account: '', campaign: '', magic: '', comment: '', symbol: '', side: '', category: '', faderType: '' });
+  Object.assign(state, { toTime: '', from: null, to: null, preset: 'all', account: '', campaign: '', magic: '', comment: '', symbol: '', side: '', category: '', faderType: '' });
   $('#fCategory').value = '';
-  $('#fFrom').value = ''; $('#fTo').value = ''; $('#fSide').value = '';
+  $('#fFrom').value = ''; $('#fTo').value = ''; $('#fToTime').value = ''; $('#fSide').value = '';
   for (const b of document.querySelectorAll('#presets button')) b.classList.toggle('on', b.dataset.p === 'all');
   if (doRender) { buildFilterOptions(); render(); }
 }
@@ -5276,7 +5278,7 @@ function syncFilterInputs() {
   $('#fCommentMode').value = state.commentMode;
 }
 // ---- filter history (← Back) and the chips of the active filters ----
-const FKEYS = ['from', 'to', 'preset', 'account', 'campaign', 'magic', 'comment', 'symbol', 'side', 'category', 'faderType', 'commentMode', 'exclude'];
+const FKEYS = ['from', 'to', 'toTime', 'preset', 'account', 'campaign', 'magic', 'comment', 'symbol', 'side', 'category', 'faderType', 'commentMode', 'exclude'];
 const HIST = []; let LAST_SNAP = null, RESTORING = false;
 const filterSnap = () => JSON.stringify(FKEYS.map((k) => state[k]));
 function trackHistory() {
@@ -5290,7 +5292,7 @@ function goBack() {
   const vals = JSON.parse(prev); FKEYS.forEach((k, i) => { state[k] = vals[i]; });
   applyExc(state.exclude);
   RESTORING = true;
-  $('#fFrom').value = Number.isFinite(state.from) ? fmtDate(state.from) : ''; $('#fTo').value = Number.isFinite(state.to) ? fmtDate(state.to - DAY) : '';
+  $('#fFrom').value = Number.isFinite(state.from) ? fmtDate(state.from) : ''; $('#fTo').value = Number.isFinite(state.to) ? fmtDate(state.toTime ? state.to - 1000 - timeMs(state.toTime) : state.to - DAY) : ''; $('#fToTime').value = state.toTime || '';
   for (const b of document.querySelectorAll('#presets button')) b.classList.toggle('on', b.dataset.p === state.preset);
   state.page = {}; syncFilterInputs(); render();
 }
@@ -5307,7 +5309,7 @@ function renderChips() {
   if (state.comment) items.push(['Comment', sel('#fComment') || state.comment, () => { state.comment = ''; buildFilterOptions(); }]);
   if (state.symbol) items.push(['Symbol', state.symbol, () => { state.symbol = ''; buildFilterOptions(); }]);
   if (state.side) items.push(['Side', state.side, () => { state.side = ''; $('#fSide').value = ''; }]);
-  if (state.from !== null || state.to !== null) items.push(['Period', (state.from !== null ? fmtDate(state.from) : '…') + ' → ' + (state.to !== null ? fmtDate(state.to - DAY) : '…'), () => setPreset('all')]);
+  if (state.from !== null || state.to !== null) items.push(['Period', (state.from !== null ? fmtDate(state.from) : '…') + ' → ' + (state.to !== null ? fmtDate(state.toTime ? state.to - 1000 - timeMs(state.toTime) : state.to - DAY) + (state.toTime ? ' ' + state.toTime + ' (cutoff)' : '') : '…'), () => setPreset('all')]);
   host.hidden = !items.length;
   for (const [k, v, clear] of items) {
     const c = el('span', { class: 'chip' }); c.appendChild(el('b', null, k + ':')); c.appendChild(document.createTextNode(v));
@@ -5700,19 +5702,24 @@ $('#fCommentMode').addEventListener('change', (e) => { state.commentMode = e.tar
 function setPreset(p) {
   state.preset = p;
   for (const b of document.querySelectorAll('#presets button')) b.classList.toggle('on', b.dataset.p === p);
+  state.toTime = ''; $('#fToTime').value = '';
   if (p === 'all') { state.from = null; state.to = null; $('#fFrom').value = ''; $('#fTo').value = ''; }
   else { const end = dataMaxTime(); state.to = null; state.from = Math.floor(end / DAY) * DAY - (+p - 1) * DAY; $('#fFrom').value = fmtDate(state.from); $('#fTo').value = ''; }
   state.page = {}; render();
 }
 for (const b of document.querySelectorAll('#presets button')) b.addEventListener('click', () => setPreset(b.dataset.p));
+// time of day (HH:MM or HH:MM:SS) -> milliseconds, NaN if it is not a valid time
+const timeMs = (v) => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(v || ''); return m && +m[1] < 24 && +m[2] < 60 && +(m[3] || 0) < 60 ? ((+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0))) * 1000 : NaN; };
 function dateInput() {
-  const f = $('#fFrom').value, t = $('#fTo').value;
+  let f = $('#fFrom').value, t = $('#fTo').value; const tt = $('#fToTime').value;
+  if (tt && !t && Number.isFinite(dataMaxTime())) { t = fmtDate(dataMaxTime()); $('#fTo').value = t; }   // a cutoff time needs a date: default to the latest day of the data
   state.from = f ? parseMT(f.replace(/-/g, '.')) : null;
-  state.to = t ? parseMT(t.replace(/-/g, '.')) + DAY : null;
+  state.toTime = t && Number.isFinite(timeMs(tt)) ? tt : '';
+  state.to = t ? parseMT(t.replace(/-/g, '.')) + (state.toTime ? timeMs(tt) + 1000 : DAY) : null;   // exclusive end: with a cutoff time the last counted second is that second
   for (const b of document.querySelectorAll('#presets button')) b.classList.remove('on');
   state.page = {}; render();
 }
-$('#fFrom').addEventListener('change', dateInput); $('#fTo').addEventListener('change', dateInput);
+$('#fFrom').addEventListener('change', dateInput); $('#fTo').addEventListener('change', dateInput); $('#fToTime').addEventListener('change', dateInput);
 $('#resetBtn').addEventListener('click', () => { applyExc([]); resetFilters(true); });
 $('#btnExcl').addEventListener('click', () => {
   const m = String(state.magic || ''); if (!m || m === ALL_ACTIVE || m === ALL_IDLE || m.charAt(0) === '~') return;
