@@ -41,4 +41,5 @@ Everything here reads data and the dashboard page only. Nothing publishes or cha
 | `fa_check.js`, `variants_sort.js` | Fader analysis labels / master dollars once; unknown sorts last; net ÷ DD never mixes with dollars |
 | `equity_test.mjs` | peak then trough inside one 5-minute slot, trough then peak, compressed feed flagged as lower bound |
 | `loader_test.mjs` | stubbed Drive: pinned generation, archive mode, incomplete reads kept behind the last complete generation, retry without a metadata change, file-order independence |
+| `alive_test.js` (run with `dash_eval2.mjs`, which also feeds `health_events.csv.gz`, `status_all.txt`, `sync_all.txt`, `open_now.csv.gz`) | Last trade / alive verdict per fader, heartbeat attribution through order tickets, sort and filter on it |
 | `smoke_tabs.mjs` | every tab and roster mode renders without a page error |
