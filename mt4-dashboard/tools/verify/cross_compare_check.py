@@ -52,9 +52,15 @@ for k, r in base['routes'].items():
     a, m, sa, sm = k.split('|')
     if r['n'] > 0 and sa != '' and (a, m) in rf: elig.setdefault(a, []).append((r['n'], k))
 want = len(elig) * (len(elig) - 1) // 2
-ok(len(S['pairs']) == want, 'cross-account pairs: %d built, %d expected for %d accounts with eligible routes (%s)' % (len(S['pairs']), want, len(elig), ', '.join(sorted(elig))))
-seen = {a for rec in S['pairs'] for a in rec['accounts']}
-ok(len(elig) < 2 or seen == set(elig), 'cross-account pairs leave out accounts with eligible routes: %s' % sorted(set(elig) - seen))
+SAMPLED = 'accountsWithEligibleRoutes' in S      # staging_cross.mjs: a chosen spread of pairs, not every pair (one independent ledger run per pair)
+if SAMPLED:
+    ok(S['accountsWithEligibleRoutes'] == len(elig), 'accounts with eligible routes: dashboard %s vs ledger %d' % (S['accountsWithEligibleRoutes'], len(elig)))
+    ok(len(S['pairs']) >= 1, 'no cross-account pair was built')
+    print('sampled mode: %d pairs of %d possible' % (len(S['pairs']), want))
+else:
+    ok(len(S['pairs']) == want, 'cross-account pairs: %d built, %d expected for %d accounts with eligible routes (%s)' % (len(S['pairs']), want, len(elig), ', '.join(sorted(elig))))
+    seen = {a for rec in S['pairs'] for a in rec['accounts']}
+    ok(len(elig) < 2 or seen == set(elig), 'cross-account pairs leave out accounts with eligible routes: %s' % sorted(set(elig) - seen))
 rows_done = 0
 for rec in S['pairs']:
     k1, k2 = rec['keys']; a1, a2 = rec['accounts']; label = '%s ~ %s' % (k1.replace('|', '/'), k2.replace('|', '/'))

@@ -68,7 +68,7 @@ class Chk:
 FEED_REQUIRED = ['Closed DD (matched first copies)', 'Net ÷ closed DD (matched first copies)', 'Closed DD (all orders)', 'Net ÷ closed DD (all orders)']
 ROSTER_TILES = ['Net · all orders', 'Closed DD · all orders', 'Net ÷ closed DD · all orders', 'Net ÷ closed DD · first copies', 'Closed DD · first copies', 'Matched first-copy net']
 COMPARE_ROWS = ['Net · all orders', 'Closed drawdown · all orders', 'Net ÷ closed drawdown · all orders', 'Closed drawdown · matched first copies', 'Net ÷ closed drawdown · matched first copies', 'Matched first-copy net']
-XLSX_REQUIRED = ['Route key', 'Orders', 'Net $ (all orders)', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Matched first-copy net $', 'Closed DD, matched first copies', 'Net ÷ closed DD, matched first copies']
+XLSX_REQUIRED = ['Route key', 'Orders', 'Net $ (all orders)', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Matched first-copy net $', 'Closed DD, matched first copies', 'Net ÷ closed DD, matched first copies', 'Floating DD of this route']
 def b_n(r, k): return r['buckets'][k]['n']
 def b_net(r, k): return D(r['buckets'][k]['net'])
 def mp0(r, v):   # money that only exists when there are matched parents
@@ -151,6 +151,8 @@ def check_roster(rk, r, card):
     if nd:
         sp = nd[0].split('→'); c.ratio('net ÷ closed DD (matched first copies), section', num(sp[0]), r['net_dd'] if r['matched_parents'] else None)
         c.ratio('net ÷ closed DD (all orders), section', num(sp[1]) if len(sp) > 1 else None, r['net_dd_all'] if r['n'] else None)
+    fl_ = row('Floating drawdown of this route'); c.need('section row "Floating drawdown of this route"', fl_)
+    if fl_: c.text('floating DD of this route flagged unavailable', str(fl_[0]).startswith('unavailable'), 'card says %r' % (fl_[0],))
     cov = row('Coverage %')
     if cov and r['cov_eligible']:
         mm = re.search(r'(\d+) of (\d+)', cov[0]); c.text('coverage section copied/eligible', bool(mm) and int(mm.group(1)) == r['cov_copied'] and int(mm.group(2)) == r['cov_eligible'], '%r vs ledger %s of %s' % (cov[0][:50], r['cov_copied'], r['cov_eligible']))
@@ -197,9 +199,25 @@ XR = {}
 for row in RS[1:]:
     XR[row[H['Route key']]] = row
 TS = wb.get('Tickets'); TH = {h: i for i, h in enumerate(TS[0])} if TS else {}
-XT = {}
+XT = {}; XT_SRC = {}
 for row in (TS[1:] if TS else []):
-    XT.setdefault(row[TH['Route key']], []).append(row)
+    XT.setdefault(row[TH['Route key']], []).append(row); XT_SRC[row[TH['Route key']]] = 'workbook.xlsx'
+INFO = {r[0]: r[1] for r in wb.get('Info', [])[1:] if r and r[0]}
+# the workbook of ALL routes leaves the Tickets sheet out above 150,000 child orders (by design): the run then also saves one workbook per receiver account
+# (workbook_<account>.xlsx); a route's tickets are read back from whichever workbook holds them, never from two
+import glob, os
+CHUNK_NOTES = []; CHUNKS = sorted(glob.glob(out_dir + '/workbook_*.xlsx'))
+for f in CHUNKS:
+    w2 = read(f); T2 = w2.get('Tickets'); nm = os.path.basename(f)
+    if not T2:
+        CHUNK_NOTES.append('%s: no Tickets sheet (%s)' % (nm, {r[0]: r[1] for r in w2.get('Info', [])[1:] if r and r[0]}.get('Tickets sheet', '?'))); continue
+    TH2 = {h: i for i, h in enumerate(T2[0])}
+    if not TH: TH = TH2
+    elif TH2 != TH: CHUNK_NOTES.append('%s: Tickets header differs from the first workbook' % nm); continue
+    for row in T2[1:]:
+        k = row[TH2['Route key']]
+        if XT_SRC.get(k) not in (None, nm): continue
+        XT.setdefault(k, []).append(row); XT_SRC[k] = nm
 def tk(v):
     if v is None: return ''
     if isinstance(v, float): return str(int(v))
@@ -224,7 +242,10 @@ def check_xlsx(rk, r):
     c.money('closed DD (all orders)', g('Closed DD, all orders'), -float(r['dd_all']) if r['n'] else None)
     c.ratio('net ÷ closed DD (all orders)', g('Net ÷ closed DD, all orders'), r['net_dd_all'] if r['n'] else None)
     c.cnt('trading days', g('Trading days'), r['days'] if r['n'] else None); c.cnt('baskets', g('Baskets'), r['baskets'] if r['n'] else None)
+    c.text('floating DD of this route flagged unavailable', str(g('Floating DD of this route') or '').startswith('unavailable'), 'workbook says %r' % (g('Floating DD of this route'),))
     # ticket sets
+    if not TH:
+        c.text('Tickets sheet', False, 'no workbook of this run holds a Tickets sheet, so the tickets behind this route cannot be read back'); return c, 0
     rows = XT.get(rk, []); sets = {}
     for t in rows: sets.setdefault(BUCKET_LABEL.get(t[TH['Counted as']], '?'), set()).add(tk(t[TH['Child ticket']]))
     diffs = 0; detail = []
@@ -330,6 +351,8 @@ print('routes', len(table), 'PASS', len(table) - len(fails), 'FAIL', len(fails),
 for g_ in GLOBAL: print('GLOBAL FAIL', g_)
 for s in ('feed', 'roster', 'compare', 'excel'): print('  %-8s PASS %d  FAIL %d  n/a %d' % (s, cnt(s, 'PASS'), cnt(s, 'FAIL'), cnt(s, 'n/a')))
 print('largest dollar difference over all routes: %.2f' % max([t['maxdiff'] for t in table] or [0]))
+print('workbook of all routes: Roster rows %d · Info: routes %s · child orders %s · Tickets sheet: %s' % (len(RS) - 1, INFO.get('Routes in the Roster sheet'), INFO.get('Child orders behind them'), str(INFO.get('Tickets sheet'))[:120]))
+print('per-account workbooks read: %d · routes with tickets read back: %d of %d with orders · notes: %s' % (len(CHUNKS), len(XT), sum(1 for r in L.values() if r['n'] > 0), CHUNK_NOTES[:3] or 'none'))
 for t in fails[:12]:
     print('FAIL', t['route'], {s: t.get(s) for s in ('feed', 'roster', 'compare', 'excel')}); [print('     -', b[:230]) for b in t['bad'][:6]]
 sys.exit(1 if (fails or GLOBAL) else 0)

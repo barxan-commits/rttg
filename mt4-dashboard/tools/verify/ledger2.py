@@ -2,6 +2,10 @@
 Does NOT share code with the dashboard. Written from the Friday handoff definitions.
 
 Usage: python3 -I ledger2.py <feed_dir> <roster_json> <out_json> [cutoff 'YYYY.MM.DD HH:MM:SS'] [from 'YYYY.MM.DD HH:MM:SS'] [member_from] [member_to]
+  environment LEDGER_ARCHIVE = history (default: archive_trades_*.csv.gz files are read too) | current (only trades_*.csv.gz)
+  A ticket that appears in several files keeps ONE row by this rule: newest collector_version, then newest recorded_at, then a current file over an archive copy, then the smaller file name.
+  The output lists how many tickets differ between copies ('conflicts') and how many trades only an archive file holds ('archive_only').
+  'accounts' = the data window of each account the way the Compare panel intersects it: the first/last snapshot of equity_*.csv.gz (and archive_equity_* with history) widened by the first open / last close of its trades.
   cutoff / from  = the SELECTED dates: a master trade counts only if it closed by the cutoff; a master opened before `from` is "pre-window"
   member_from / member_to = limit which orders of the route are counted (default: from / cutoff). The Compare panel of two routes of different accounts counts the
                   orders inside the COMMON window of the two accounts while the selected dates stay open-ended; run the ledger with the window here to check it.
@@ -18,7 +22,7 @@ Definitions
   closed DD = max(peak - cum) of the cumulative net of the first copies in (close time, ticket) order, cum and peak start at 0   ('dd', 'net_dd': matched first copies, the comparable route population)
   all-order closed DD = the same walk over EVERY closed order of the route ('dd_all', 'net_dd_all'); the dashboard ranks on either population, named explicitly
 """
-import csv, gzip, json, re, sys
+import csv, gzip, json, os, re, sys
 from collections import defaultdict, Counter
 from datetime import datetime
 from decimal import Decimal as D
@@ -57,20 +61,41 @@ for e in roster['faders']:
     if e.get('src'):
         src_by_fader[(e['a'], str(e['m']))] = set(x.strip() for x in str(e['src']).split(',') if x.strip())
 
+ARCH = os.environ.get('LEDGER_ARCHIVE', 'history')
 T = {}
 by_ticket = defaultdict(list)
-for f in sorted(Path(feed).glob('trades_*.csv.gz')):
+files = sorted(Path(feed).glob('trades_*.csv.gz')) + (sorted(Path(feed).glob('archive_trades_*.csv.gz')) if ARCH == 'history' else [])
+conflicts = 0; archive_only_keys = set(); market_rows = {'current': 0, 'archive': 0}
+def num_or0(v):
+    try: return float(v)
+    except (TypeError, ValueError): return 0.0
+for f in files:
+    is_arch = f.name.startswith('archive_')
     with gzip.open(f, 'rt', encoding='utf-8-sig') as fh:
         for r in csv.DictReader(fh):
             if r['type'].upper() not in ('BUY', 'SELL'):
                 continue
+            market_rows['archive' if is_arch else 'current'] += 1
             key = (r['account'], r['ticket'])
-            if key in T:
+            row = {'acct': r['account'], 'ticket': r['ticket'], 'magic': r['magic'] or '0', 'symbol': r['symbol'], 'type': r['type'].upper(),
+                   'open': r['open_time'], 'close': r['close_time'], 'net': D(r['net_profit'] or '0'), 'comment': r['comment'],
+                   'base0': r.get('base_comment', ''), 'basket': r.get('basket_id', ''), 'lots': r['lots'],
+                   '_ver': num_or0(r.get('collector_version')), '_rec': r.get('recorded_at', ''), '_arch': is_arch, '_src': f.name}
+            prev = T.get(key)
+            if prev is None:
+                T[key] = row; by_ticket[r['ticket']].append(key)
+                if is_arch: archive_only_keys.add(key)
                 continue
-            T[key] = {'acct': r['account'], 'ticket': r['ticket'], 'magic': r['magic'] or '0', 'symbol': r['symbol'], 'type': r['type'].upper(),
-                      'open': r['open_time'], 'close': r['close_time'], 'net': D(r['net_profit'] or '0'), 'comment': r['comment'],
-                      'base0': r.get('base_comment', ''), 'basket': r.get('basket_id', ''), 'lots': r['lots']}
-            by_ticket[r['ticket']].append(key)
+            if any(prev[k] != row[k] for k in ('net', 'close', 'magic', 'comment', 'symbol', 'lots')): conflicts += 1
+            # which copy stays: newest collector version, newest recorded time, a current file over an archive copy, the smaller file name
+            if row['_ver'] != prev['_ver']: newer = row['_ver'] > prev['_ver']
+            elif row['_rec'] != prev['_rec']: newer = row['_rec'] > prev['_rec']
+            elif row['_arch'] != prev['_arch']: newer = not row['_arch']
+            else: newer = row['_src'] < prev['_src']
+            if newer: T[key] = row
+            if not (row['_arch'] and prev['_arch']) and not is_arch: archive_only_keys.discard(key)   # a current file holds it too
+            if is_arch and key in archive_only_keys: pass
+archive_only = len(archive_only_keys); archive_only_net = sum((T[k]['net'] for k in archive_only_keys), D(0))
 
 # comment base of every trade, with the broker-comment repair ("[tp]"/"[sl]" only -> the main base of that magic)
 bare = re.compile(r'^\[(tp|sl|so)\]$', re.I)
@@ -88,6 +113,29 @@ for t in T.values():
     if c:
         t['base'] = max(c.items(), key=lambda kv: kv[1])[0]
 
+by_prefix = defaultdict(list)   # first 6 digits of the ticket -> trades (a cut ticket keeps at least 6 digits)
+for t in T.values():
+    by_prefix[t['ticket'][:6]].append(t)
+
+# open positions (open_now.csv.gz, when the feed holds it): a master trade that is still open has no result yet, so the copies of it are "awaiting master close"; it is also
+# a master trade for coverage (eligible, and copied when a copy exists). A row whose ticket is already a closed trade is a stale row of an older open file and is dropped.
+OPEN = {}; open_by_ticket = defaultdict(list); open_by_prefix = defaultdict(list); open_ghosts = 0
+_op = Path(feed) / 'open_now.csv.gz'
+if _op.exists():
+    with gzip.open(_op, 'rt', encoding='utf-8-sig') as fh:
+        for r in csv.DictReader(fh):
+            a_, tk_ = (r.get('account') or '').strip(), (r.get('ticket') or '').strip()
+            if not a_ or not tk_: continue
+            if (a_, tk_) in T: open_ghosts += 1; continue
+            row = {'acct': a_, 'ticket': tk_, 'magic': (r.get('magic') or '').strip() or '0', 'symbol': (r.get('symbol') or '').strip(), 'type': (r.get('type') or '').upper(),
+                   'open': (r.get('open_time') or '').strip(), 'close': '', 'net': D(0), 'comment': r.get('comment') or '', 'base0': r.get('base_comment') or '', 'basket': '', 'lots': r.get('lots') or '',
+                   '_ver': 0.0, '_rec': '', '_arch': False, '_src': 'open_now.csv.gz', 'is_open': True}
+            row['base'] = base_of(row['base0'], row['comment'])
+            if row['magic'] != '0' and (not row['base'] or bare.match(row['base'])) and cnt.get(row['magic']):
+                row['base'] = max(cnt[row['magic']].items(), key=lambda kv: kv[1])[0]
+            OPEN[(a_, tk_)] = row; open_by_ticket[tk_].append((a_, tk_)); open_by_prefix[tk_[:6]].append(row)
+T.update(OPEN)
+
 def cut_ok(ts):
     return CUT is None or ts <= CUT
 def member_ok(ts):
@@ -103,14 +151,22 @@ def link(child, ref):
         if not same and len(keys) == 1:
             return keys[0], 'exact-cross-account'
         if not keys:
-            return None, 'gone'
+            okeys = open_by_ticket.get(tk, [])      # no closed trade with this ticket: a still open position
+            osame = [k for k in okeys if k[0] == child['acct']]
+            if len(osame) == 1:
+                return osame[0], 'exact-open'
+            if not osame and len(okeys) == 1:
+                return okeys[0], 'exact-open-cross-account'
+            return (None, 'ambiguous') if okeys else (None, 'gone')
         return None, 'ambiguous'
     srcm = src_by_fader.get((child['acct'], child['magic']))
+    if srcm is None:
+        return None, 'cut-no-roster-source'       # a cut ticket is only resolved through the roster's source magics of that fader
     cands = []
-    for t in T.values():
-        if not t['ticket'].startswith(tk) or t['symbol'] != child['symbol']:
+    for t in list(by_prefix.get(tk[:6], ())) + list(open_by_prefix.get(tk[:6], ())):
+        if not t['ticket'].startswith(tk) or t['symbol'] != child['symbol'] or t['acct'] != child['acct']:
             continue
-        if srcm is not None and t['magic'] not in srcm:
+        if t['magic'] not in srcm:
             continue
         if t['open'] > child['open']:
             continue
@@ -118,7 +174,7 @@ def link(child, ref):
     if len(cands) == 1:
         return (cands[0]['acct'], cands[0]['ticket']), 'reconstructed-prefix'
     if len(cands) > 1:
-        near = [c for c in cands if abs((P_(c['close']) - P_(child['close'])).total_seconds()) <= 5]
+        near = [c for c in cands if c['close'] != '' and child['close'] != '' and abs((P_(c['close']) - P_(child['close'])).total_seconds()) <= 5]
         if len(near) == 1:
             return (near[0]['acct'], near[0]['ticket']), 'reconstructed-close-time'
         return None, 'cut-ambiguous'
@@ -126,12 +182,12 @@ def link(child, ref):
 
 # every (account, magic) that is a roster fader or has at least one copy trade is a fader (the Feed tab lists faders by their copies, the roster by its file)
 for t in T.values():
-    if parse_ref(t['comment']):
+    if not t.get('is_open') and parse_ref(t['comment']):
         fader_set.add((t['acct'], t['magic']))
 # route members: every trade of a fader (account, magic) closed at the cutoff
 members = []
 for key, t in T.items():
-    if (t['acct'], t['magic']) not in fader_set:
+    if t.get('is_open') or (t['acct'], t['magic']) not in fader_set:
         continue
     if not member_ok(t['close']):
         continue
@@ -152,6 +208,16 @@ for c in members:
     p = T[c['parent']]
     routes[(ch['acct'], ch['magic'], p['acct'], p['magic'])]['parents'][c['parent']].append(c)
 
+# open copies of a route (a base or PREWIN copy that is still open): the master trade they copy counts as COPIED by that route (coverage), though they are not closed orders of it
+open_children = defaultdict(set)
+for _k, _o in OPEN.items():
+    if (_o['acct'], _o['magic']) not in fader_set: continue
+    _ref = parse_ref(_o['comment'])
+    if not _ref or _ref['plus']: continue
+    _pk, _ev = link(_o, _ref)
+    if _pk is None: continue
+    open_children[(_o['acct'], _o['magic'], T[_pk]['acct'], T[_pk]['magic'])].add(_pk)
+
 masters = list(T.values())   # any trade can be the master trade of a route (a fader may copy another fader); keys are account + magic + comment base
 by_key = defaultdict(list)
 for m in masters:
@@ -162,11 +228,25 @@ def tick_list(cs):
 
 acct_win = {}
 for t in T.values():
+    if t.get('is_open'): continue
     w = acct_win.setdefault(t['acct'], {'lo': t['open'] or t['close'], 'hi': t['close']})
     o = t['open'] or t['close']
     if o < w['lo']: w['lo'] = o
     if t['close'] > w['hi']: w['hi'] = t['close']
-out = {'cutoff': CUT, 'from': FROM, 'member_from': MFROM, 'member_to': MCUT, 'accounts': acct_win, 'routes': {}}
+# the data window of an account is its snapshots first..last widened by its trades (what the Compare panel intersects): equity_* files, plus archive_equity_* when history is included
+snap_files = sorted(Path(feed).glob('equity_*.csv.gz')) + (sorted(Path(feed).glob('archive_equity_*.csv.gz')) if ARCH == 'history' else [])
+snap_rows = 0
+for f in snap_files:
+    with gzip.open(f, 'rt', encoding='utf-8-sig') as fh:
+        for r in csv.DictReader(fh):
+            a_, ts_ = (r.get('account') or '').strip(), (r.get('time') or '').strip()
+            if not a_ or not re.match(r'^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2}$', ts_): continue
+            snap_rows += 1
+            w = acct_win.get(a_)
+            if w is None: acct_win[a_] = {'lo': ts_, 'hi': ts_, 'snap_only': True}; continue
+            if ts_ < w['lo']: w['lo'] = ts_
+            if ts_ > w['hi']: w['hi'] = ts_
+out = {'cutoff': CUT, 'from': FROM, 'member_from': MFROM, 'member_to': MCUT, 'accounts': acct_win, 'snapshot_files': len(snap_files), 'snapshot_rows': snap_rows, 'archive_mode': ARCH, 'files': [f.name for f in files], 'market_rows': market_rows, 'unique_trades': len(T) - len(OPEN), 'open_positions': len(OPEN), 'open_ghosts_dropped': open_ghosts, 'conflicts': conflicts, 'archive_only': archive_only, 'archive_only_net': str(archive_only_net), 'routes': {}}
 for rk, R in routes.items():
     a, m, sa, sm = rk
     row = {k: 0 for k in ('n', 'first_n', 'rep_n', 'pw_n', 'xm_n', 'pwonly_n', 'xo_n', 'await_n', 'pre_n', 'unres_n', 'other_n')}
@@ -232,6 +312,7 @@ for rk, R in routes.items():
         if cum > peak: peak = cum
         if peak - cum > dd_all: dd_all = peak - cum
     # coverage
+    copied_parents |= open_children.get(rk, set())
     cov_n = len(copied_parents); cov_d = 0; since = None
     if copied_parents and not (sa == '' and sm == ''):
         since = min(T[pk]['open'] for pk in copied_parents)
@@ -239,7 +320,7 @@ for rk, R in routes.items():
         elig = set()
         for k in keys:
             for mt in by_key.get(k, []):
-                if FROM and mt['close'] < FROM:
+                if FROM and mt['close'] != '' and mt['close'] < FROM:
                     continue
                 if mt['open'] >= since and (CUT is None or mt['open'] <= CUT):
                     elig.add((mt['acct'], mt['ticket']))
