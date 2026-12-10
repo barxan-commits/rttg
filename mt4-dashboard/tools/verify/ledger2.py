@@ -12,7 +12,8 @@ Definitions
   first     = earliest base copy of a parent (open time, then ticket); other base copies = repeats
   buckets   = first | rep | pw | xm (extras on a parent with a first copy) | pwOnly | xo (extras on a parent without base copy) | await | pre | unresolved | other
   coverage  = copied distinct parents / master trades with the same (account, magic, comment base) as any copied parent and opened >= the earliest copied parent
-  closed DD = max(peak - cum) of the cumulative net of the first copies in (close time, ticket) order, cum and peak start at 0
+  closed DD = max(peak - cum) of the cumulative net of the first copies in (close time, ticket) order, cum and peak start at 0   ('dd', 'net_dd': matched first copies, the comparable route population)
+  all-order closed DD = the same walk over EVERY closed order of the route ('dd_all', 'net_dd_all'); the dashboard ranks on either population, named explicitly
 """
 import csv, gzip, json, re, sys
 from collections import defaultdict, Counter
@@ -212,6 +213,13 @@ for rk, R in routes.items():
         cum += t['net']
         if cum > peak: peak = cum
         if peak - cum > dd: dd = peak - cum
+    # closed drawdown of ALL closed orders of the route (the second, explicitly named population: repeats, PREWIN legs, extras and unmatched orders included)
+    allord = sorted([T[c['child']] for c in all_children], key=lambda t: (t['close'], t['ticket']))
+    cum = peak = dd_all = D(0)
+    for t in allord:
+        cum += t['net']
+        if cum > peak: peak = cum
+        if peak - cum > dd_all: dd_all = peak - cum
     # coverage
     cov_n = len(copied_parents); cov_d = 0; since = None
     if copied_parents and not (sa == '' and sm == ''):
@@ -236,7 +244,7 @@ for rk, R in routes.items():
         'buckets': {k: {'n': row[k + '_n'], 'net': str(net[k]), 'tickets': sorted(tick[k])} for k in ('first', 'rep', 'pw', 'xm', 'pwonly', 'xo', 'await', 'pre', 'unres', 'other')},
         'legs_net': str(net['rep'] + net['pw'] + net['xm']), 'total_buckets': str(total_buckets),
         'cov_copied': cov_n_in, 'cov_eligible': cov_d, 'cov_all_copied': cov_n, 'since': since,
-        'dd': str(dd), 'net_dd': (float(net['first'] / dd) if dd > 0 else None), 'days': days, 'baskets': bsk,
+        'dd': str(dd), 'net_dd': (float(net['first'] / dd) if dd > 0 else None), 'dd_all': str(dd_all), 'net_dd_all': (float(net['all'] / dd_all) if dd_all > 0 else None), 'days': days, 'baskets': bsk,
         'evidence': dict(ev), 'reconstructed_n': sum(v for k, v in ev.items() if k.startswith('reconstructed')),
     }
 json.dump(out, open(out_file, 'w'), indent=1, default=str)

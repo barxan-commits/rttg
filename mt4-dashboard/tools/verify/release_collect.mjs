@@ -59,7 +59,7 @@ console.log('roster cards', Object.keys(out.roster).length, 'ms', Date.now() - t
 const t2 = Date.now();
 const pairs = await p.evaluate(() => {
   const by = new Map();
-  for (const r of FD_ROWS) { if (!r.sa || r.sa === 'unassigned' || r.sa === 'all routes' || !r.ctk || !rosFind(r.key)) continue; const k = r.account; let a = by.get(k); if (!a) by.set(k, a = []); a.push(r); }
+  for (const r of FD_ROWS) { if (!r.sa || r.sa === 'unassigned' || r.sa === 'all routes' || !(r.n > 0) || !rosFind(r.key)) continue; /* every eligible route: a roster fader with orders and an assigned master (also those with no matched master trade) */ const k = r.account; let a = by.get(k); if (!a) by.set(k, a = []); a.push(r); }
   const pr = [];
   for (const [acc, rs] of by) { rs.sort((x, y) => y.n - x.n); for (let i = 0; i < rs.length; i += 2) { const a = rs[i], bb = rs[i + 1] || rs[0]; if (a.key !== bb.key) pr.push([a.key, bb.key]); } }
   return pr;
@@ -69,7 +69,7 @@ out.compare = await p.evaluate((pairs) => {
   const res = {};
   for (const [k1, k2] of pairs) {
     ROS.cmp = [k1, k2]; const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;width:1800px'; document.body.appendChild(host);
-    try { rosterComparePanel(host, ROS_CTX.byAM); } catch (e) { res[k1 + '~' + k2] = { error: String(e) }; host.remove(); continue; }
+    try { rosterComparePanel(host, ROS_CTX.byAM); } catch (e) { res[k1 + '~' + k2] = { keys: [k1, k2], error: String(e && e.stack ? e.stack : e).slice(0, 400) }; host.remove(); continue; } /* kept in the output: release_table.py fails both routes of a pair that threw */
     const heads = [...host.querySelectorAll('.cmp-table thead th')].map((th) => th.textContent.trim().slice(0, 80));
     const rows = {}; for (const tr of host.querySelectorAll('.cmp-table tbody tr')) { const c = [...tr.children].map((x) => x.textContent.replace(/\s+/g, ' ').trim()); if (c[0] && c.length >= 3) rows[c[0]] = [c[1], c[2]]; }
     res[k1 + '~' + k2] = { keys: [k1, k2], heads, rows }; host.remove();

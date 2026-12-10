@@ -1,7 +1,13 @@
 """Release table: every route x {Feed/Faders, Roster->Faders, Compare, saved Excel read back} against the independent ledger.
 
 usage: python3 -I release_table.py <out_dir> <ledger2.json> <roster_json> [routes-file]   (out_dir holds surfaces.json + workbook.xlsx from release_collect.mjs)
-Writes <out_dir>/release_table.md, <out_dir>/release_table.csv and <out_dir>/failures.txt ; prints a summary.
+Writes <out_dir>/release_table.md, <out_dir>/release_table.csv and <out_dir>/failures.txt ; prints a summary. Exit code 1 on any failure.
+
+Strict by design (a value that is not on a surface is a FAIL, never a silent skip):
+  * every required column / tile / row / header (closed DD and net / closed DD, both populations) must EXIST on its surface, even where its value is empty
+  * every eligible route (a roster fader with orders and an assigned master) must be in at least one Compare pair that did not throw; a pair that threw fails both routes
+  * a route that is POPULATED on the Roster cards or in the saved workbook but unknown to the independent ledger is a FAIL row
+  * the run is only PASS when no route failed and no global requirement failed
 """
 import csv, json, re, sys
 from decimal import Decimal as D
@@ -54,7 +60,15 @@ class Chk:
     def text(self, label, ok, detail):
         self.n += 1
         if not ok: self.bad.append('%s: %s' % (label, detail))
+    def need(self, label, v):
+        """a required column / tile / row: it has to exist on the surface even where its value is empty"""
+        self.n += 1
+        if v is None: self.bad.append('%s: required item is missing on this surface' % label)
 
+FEED_REQUIRED = ['Closed DD (matched first copies)', 'Net ÷ closed DD (matched first copies)', 'Closed DD (all orders)', 'Net ÷ closed DD (all orders)']
+ROSTER_TILES = ['Net · all orders', 'Closed DD · all orders', 'Net ÷ closed DD · all orders', 'Net ÷ closed DD · first copies', 'Closed DD · first copies', 'Matched first-copy net']
+COMPARE_ROWS = ['Net · all orders', 'Closed drawdown · all orders', 'Net ÷ closed drawdown · all orders', 'Closed drawdown · matched first copies', 'Net ÷ closed drawdown · matched first copies', 'Matched first-copy net']
+XLSX_REQUIRED = ['Route key', 'Orders', 'Net $ (all orders)', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Matched first-copy net $', 'Closed DD, matched first copies', 'Net ÷ closed DD, matched first copies']
 def b_n(r, k): return r['buckets'][k]['n']
 def b_net(r, k): return D(r['buckets'][k]['net'])
 def mp0(r, v):   # money that only exists when there are matched parents
@@ -79,8 +93,11 @@ def check_feed(rk, r, row):
     nm = D(r['net_all']) - D(r['first_net']) - D(r['legs_net']) if r['matched_parents'] else D(r['net_all'])
     c.money('not in the matched set $', num(g('Not in the matched set $')), nm)
     c.money('total fader net $', num(g('Total fader net $')), r['net_all'])
+    for h in FEED_REQUIRED: c.need('column ' + h, row.get(h))
     c.money('closed DD (matched first copies)', num(g('Closed DD (matched first copies)')), -float(r['dd']) if r['matched_parents'] else None)
-    c.ratio('net ÷ closed DD', num(g('Net ÷ closed DD')), r['net_dd'] if r['matched_parents'] else None)
+    c.ratio('net ÷ closed DD (matched first copies)', num(g('Net ÷ closed DD (matched first copies)')), r['net_dd'] if r['matched_parents'] else None)
+    c.money('closed DD (all orders)', num(g('Closed DD (all orders)')), -float(r['dd_all']) if r['n'] else None)
+    c.ratio('net ÷ closed DD (all orders)', num(g('Net ÷ closed DD (all orders)')), r['net_dd_all'] if r['n'] else None)
     c.cnt('days', num(g('Days')), r['days']); c.cnt('baskets', num(g('Baskets')), r['baskets'])
     return c
 
@@ -90,7 +107,12 @@ ROW_BUCKET = [('First copies on matched master trades', 'first'), ('Repeated bas
               ('Master opened before the selected dates', 'pre'), ('Awaiting master close (master open, or closed after the cutoff)', 'await'), ('Orders not recognised as copies', 'other')]
 def check_roster(rk, r, card):
     c = Chk(); t = card['tiles']; rows = card['rows']
-    c.money('net', num(t.get('Net')), r['net_all'])
+    for lab in ROSTER_TILES: c.need('tile ' + lab, t.get(lab))
+    c.money('net · all orders', num(t.get('Net · all orders')), r['net_all'])
+    c.money('closed DD · all orders', num(t.get('Closed DD · all orders')), -float(r['dd_all']) if r['n'] else None)
+    c.ratio('net ÷ closed DD · all orders', num(t.get('Net ÷ closed DD · all orders')), r['net_dd_all'] if r['n'] else None)
+    c.money('closed DD · first copies', num(t.get('Closed DD · first copies')), -float(r['dd']) if r['matched_parents'] else None)
+    c.ratio('net ÷ closed DD · first copies', num(t.get('Net ÷ closed DD · first copies')), r['net_dd'] if r['matched_parents'] else None)
     c.cnt('days traded', num(t.get('Days traded')), r['days'])
     c.cnt('master trades copied', num(t.get('Master trades copied')), r['matched_parents'])
     m = re.search(r'(\d+) of (\d+) master trades were copied', card['tips'].get('Copied %', ''))
@@ -122,8 +144,13 @@ def check_roster(rk, r, card):
     tot = row('Total of the rows above')
     if tot: c.cnt('buckets total orders', num(tot[0]), r['n']); c.money('buckets total $', num(tot[1]), r['net_all'])
     dd = row('Closed drawdown: matched first copies'); nd = row('Net ÷ closed drawdown: matched first copies')
-    if dd: c.money('closed DD (matched first copies)', num(dd[0].split('→')[0]), -float(r['dd']) if r['matched_parents'] else None)
-    if nd: c.ratio('net ÷ closed DD', num(nd[0].split('→')[0]), r['net_dd'] if r['matched_parents'] else None)
+    c.need('section row "Closed drawdown: matched first copies → all orders"', dd); c.need('section row "Net ÷ closed drawdown: matched first copies → all orders"', nd)
+    if dd:
+        sp = dd[0].split('→'); c.money('closed DD (matched first copies), section', num(sp[0]), -float(r['dd']) if r['matched_parents'] else None)
+        c.money('closed DD (all orders), section', num(sp[1]) if len(sp) > 1 else None, -float(r['dd_all']) if r['n'] else None)
+    if nd:
+        sp = nd[0].split('→'); c.ratio('net ÷ closed DD (matched first copies), section', num(sp[0]), r['net_dd'] if r['matched_parents'] else None)
+        c.ratio('net ÷ closed DD (all orders), section', num(sp[1]) if len(sp) > 1 else None, r['net_dd_all'] if r['n'] else None)
     cov = row('Coverage %')
     if cov and r['cov_eligible']:
         mm = re.search(r'(\d+) of (\d+)', cov[0]); c.text('coverage section copied/eligible', bool(mm) and int(mm.group(1)) == r['cov_copied'] and int(mm.group(2)) == r['cov_eligible'], '%r vs ledger %s of %s' % (cov[0][:50], r['cov_copied'], r['cov_eligible']))
@@ -132,6 +159,10 @@ def check_roster(rk, r, card):
 # ------------------------------------------------------------------ C. Compare (pairs of routes of one receiver account)
 def check_compare_side(rk, r, rows, i):
     c = Chk(); g = lambda lab: (rows.get(lab) or [None, None])[i]
+    for lab in COMPARE_ROWS: c.need('row ' + lab, g(lab))
+    c.money('net · all orders (whole selected dates)', num(g('Net · all orders')), r['net_all'])
+    c.money('closed DD · all orders (whole selected dates)', num(g('Closed drawdown · all orders')), -float(r['dd_all']) if r['n'] else None)
+    c.ratio('net ÷ closed DD · all orders (whole selected dates)', num(g('Net ÷ closed drawdown · all orders')), r['net_dd_all'] if r['n'] else None)
     c.cnt('master trades matched', num(g('Master trades matched')), r['matched_parents'])
     c.money('matched master net', num(g('Matched master net')), mp0(r, r['master_net']))
     c.money('matched first-copy net', num(g('Matched first-copy net')), mp0(r, r['first_net']))
@@ -148,8 +179,8 @@ def check_compare_side(rk, r, rows, i):
     if br:
         parts = [num(x) for x in br.split('+')]
         if parts and None not in parts: c.money('bucket line adds to the net', sum(parts), r['net_all']); c.money('bucket line: first copies', parts[0], mp0(r, r['first_net']) if r['matched_parents'] else 0)
-    dd = g('Closed drawdown')
-    if dd is not None: c.money('closed DD (matched first copies, common dates)', num(dd), -float(r['dd']) if r['matched_parents'] else None)
+    c.money('closed DD (matched first copies, common dates)', num(g('Closed drawdown · matched first copies')), -float(r['dd']) if r['matched_parents'] else None)
+    c.ratio('net ÷ closed DD (matched first copies, common dates)', num(g('Net ÷ closed drawdown · matched first copies')), r['net_dd'] if r['matched_parents'] else None)
     w = g('Whole selected dates (as on the card)')
     if w and r['cov_eligible']:
         mm = re.search(r'(\d+) eligible · (\d+) copied', w); c.text('coverage eligible · copied', bool(mm) and int(mm.group(1)) == r['cov_eligible'] and int(mm.group(2)) == r['cov_copied'], '%r vs ledger %s · %s' % (w[:50], r['cov_eligible'], r['cov_copied']))
@@ -175,6 +206,7 @@ def tk(v):
     return str(v)
 def check_xlsx(rk, r):
     c = Chk(); row = XR[rk]; g = lambda h: row[H[h]] if h in H and H[h] < len(row) else None
+    for h in XLSX_REQUIRED: c.need('workbook column ' + h, 1 if h in H else None)
     c.cnt('orders', g('Orders'), r['n'])
     c.cnt('matched master tickets', g('Matched master tickets'), r['matched_parents'] if r['n'] else None)
     c.cnt('coverage copied', g('Coverage: copied master trades'), r['cov_copied'] if r['cov_eligible'] else None); c.cnt('coverage eligible', g('Coverage: eligible master trades'), r['cov_eligible'] if r['cov_eligible'] else None)
@@ -188,7 +220,9 @@ def check_xlsx(rk, r):
     c.cnt('not copies orders', g('Not copies: orders'), b_n(r, 'other') if r['n'] else None); c.money('not copies $', g('Not copies $'), b_net(r, 'other') if b_n(r, 'other') else None)
     c.money('total fader net', g('Total fader net $'), r['net_all'] if r['n'] else None)
     c.money('closed DD (matched first copies)', g('Closed DD, matched first copies'), -float(r['dd']) if r['matched_parents'] else None)
-    c.ratio('net ÷ closed DD', g('Net ÷ closed DD, matched first copies'), r['net_dd'] if r['matched_parents'] else None)
+    c.ratio('net ÷ closed DD (matched first copies)', g('Net ÷ closed DD, matched first copies'), r['net_dd'] if r['matched_parents'] else None)
+    c.money('closed DD (all orders)', g('Closed DD, all orders'), -float(r['dd_all']) if r['n'] else None)
+    c.ratio('net ÷ closed DD (all orders)', g('Net ÷ closed DD, all orders'), r['net_dd_all'] if r['n'] else None)
     c.cnt('trading days', g('Trading days'), r['days'] if r['n'] else None); c.cnt('baskets', g('Baskets'), r['baskets'] if r['n'] else None)
     # ticket sets
     rows = XT.get(rk, []); sets = {}
@@ -207,13 +241,34 @@ def check_xlsx(rk, r):
     return c, diffs
 
 # ------------------------------------------------------------------ run
-cmp_by_route = {}
+cmp_by_route = {}; cmp_err = {}
 for pk, v in S['compare'].items():
-    if 'error' in v or not v.get('heads'): continue
+    ks = v.get('keys') or pk.split('~')
+    if 'error' in v or not v.get('heads'):      # a pair that threw is a defect of both routes, never a pair that is quietly dropped
+        for k in ks: cmp_err.setdefault(k, []).append((pk, v.get('error', 'empty compare table')))
+        continue
     for i, k in enumerate(v['keys']): cmp_by_route.setdefault(k, []).append((pk, v, i))
+def k_in_feed(k): return k in S['feed']['rows']
 table = []; fails = []
+GLOBAL = []     # requirements of the run as a whole: any entry makes the run a FAIL
+if not S['feed']['rows']: GLOBAL.append('Feed / Faders: no rows were read')
+if not S['roster']: GLOBAL.append('Roster -> Faders: no route cards were read')
+for h in FEED_REQUIRED:
+    if h not in S['feed']['heads']: GLOBAL.append('Feed / Faders: required column "%s" is missing' % h)
+for h in XLSX_REQUIRED:
+    if h not in H: GLOBAL.append('saved workbook: required column "%s" is missing' % h)
+def roster_populated(k):
+    c = S['roster'].get(k); t = (c or {}).get('tiles', {}); return (num(t.get('Trades')) or 0) > 0
+def xlsx_populated(k):
+    row = XR.get(k); return bool(row) and (row[H['Orders']] if 'Orders' in H and H['Orders'] < len(row) else 0) not in (None, 0, 0.0)
 keys = sorted(set(L) | set(S['feed']['rows']))
+extra_keys = sorted(k for k in (set(S['roster']) | set(XR)) if k not in L and k not in S['feed']['rows'] and (roster_populated(k) or xlsx_populated(k)))   # populated on a surface, unknown to the ledger
+keys = sorted(set(keys) | set(extra_keys))
 if only is not None: keys = [k for k in keys if k in only]
+elig_by_acct = {}
+for k, rr in L.items():
+    a_, m_ = k.split('|')[:2]
+    if rr['n'] > 0 and k.split('|')[2] != '' and (a_, m_) in roster_faders: elig_by_acct.setdefault(a_, []).append(k)
 for rk in keys:
     a, m = rk.split('|')[:2]
     r = L.get(rk); inr = (a, m) in roster_faders
@@ -224,7 +279,9 @@ for rk in keys:
         res[surface] = 'PASS' if not chk.bad else 'FAIL(%d)' % len(chk.bad); maxd = max(maxd, chk.maxd)
         for b in chk.bad: allbad.append('[%s] %s' % (surface, b))
     if r is None:
-        res.update({'feed': 'FAIL', 'roster': 'n/a', 'compare': 'n/a', 'excel': 'n/a'}); allbad.append('route is in the dashboard but not in the independent ledger')
+        res.update({'feed': 'FAIL', 'roster': 'n/a', 'compare': 'n/a', 'excel': 'n/a'})
+        where = [w for w, f in (('Feed', k_in_feed(rk)), ('Roster card', roster_populated(rk)), ('saved workbook', xlsx_populated(rk))) if f]
+        allbad.append('route is populated on %s but is not in the independent ledger' % (' / '.join(where) or 'a surface'))
     else:
         row = S['feed']['rows'].get(rk)
         put('feed', check_feed(rk, r, row)) if row else (res.__setitem__('feed', 'FAIL(missing)'), allbad.append('[feed] route not shown in Feed/Faders'))
@@ -232,12 +289,18 @@ for rk in keys:
         else:
             card = S['roster'].get(rk)
             put('roster', check_roster(rk, r, card)) if card else (res.__setitem__('roster', 'FAIL(missing)'), allbad.append('[roster] route has no card in Roster -> Faders'))
-            if r['matched_parents'] == 0 and r['n'] and not cmp_by_route.get(rk): res['compare'] = 'n/a'; res['compare_note'] = 'no matched master trades: not in a compare pair'
-            elif cmp_by_route.get(rk):
-                cs = [check_compare_side(rk, r, v['rows'], i) for (pk, v, i) in cmp_by_route[rk]]
+            eligible = r['n'] > 0 and rk.split('|')[2] != ''
+            if cmp_by_route.get(rk) or cmp_err.get(rk):
+                cs = [check_compare_side(rk, r, v['rows'], i) for (pk, v, i) in cmp_by_route.get(rk, [])]
+                for pk, e in cmp_err.get(rk, []):
+                    ce = Chk(); ce.n += 1; ce.bad.append('the Compare panel threw for pair %s: %s' % (pk.replace('|', '/'), str(e)[:120])); cs.append(ce)
                 worst = max(cs, key=lambda x: len(x.bad)); put('compare', worst)
                 res['compare_pairs'] = len(cs)
-            else: res['compare'] = 'n/a'; res['compare_note'] = 'route not in any compare pair'
+            elif eligible and len(elig_by_acct.get(a, [])) <= 1:
+                res['compare'] = 'n/a'; res['compare_note'] = 'only eligible route of its receiver account: no same-account pair exists (cross-account pairs are checked by cross_compare_check.py)'
+            elif eligible:
+                res['compare'] = 'FAIL(no pair)'; allbad.append('[compare] an eligible route (roster fader with orders and an assigned master) is in no Compare pair')
+            else: res['compare'] = 'n/a'; res['compare_note'] = 'not eligible for Compare (no orders or no assigned master)'
             if rk in XR:
                 cx, td = check_xlsx(rk, r); tdiff += td; put('excel', cx)
             else: res['excel'] = 'FAIL(missing)'; allbad.append('[excel] route not in the saved workbook')
@@ -261,8 +324,12 @@ with open(out_dir + '/failures.txt', 'w') as fh:
         fh.write('%s  (%s)\n' % (t['route'], ' '.join('%s=%s' % (s, t.get(s)) for s in ('feed', 'roster', 'compare', 'excel'))))
         for b in t['bad']: fh.write('    - ' + b + '\n')
 cnt = lambda s, v: sum(1 for t in table if (t.get(s) or '').startswith(v))
-print('routes', len(table), 'PASS', len(table) - len(fails), 'FAIL', len(fails))
+with open(out_dir + '/failures.txt', 'a') as fh:
+    for g_ in GLOBAL: fh.write('GLOBAL  ' + g_ + '\n')
+print('routes', len(table), 'PASS', len(table) - len(fails), 'FAIL', len(fails), '· global requirement failures', len(GLOBAL))
+for g_ in GLOBAL: print('GLOBAL FAIL', g_)
 for s in ('feed', 'roster', 'compare', 'excel'): print('  %-8s PASS %d  FAIL %d  n/a %d' % (s, cnt(s, 'PASS'), cnt(s, 'FAIL'), cnt(s, 'n/a')))
 print('largest dollar difference over all routes: %.2f' % max([t['maxdiff'] for t in table] or [0]))
 for t in fails[:12]:
     print('FAIL', t['route'], {s: t.get(s) for s in ('feed', 'roster', 'compare', 'excel')}); [print('     -', b[:230]) for b in t['bad'][:6]]
+sys.exit(1 if (fails or GLOBAL) else 0)
