@@ -1,0 +1,97 @@
+--- a/mt4-dashboard/index.html
++++ b/mt4-dashboard/index.html
+@@ -2702,4 +2702,12 @@
+   opt = opt || {};
+   const fm = new Set(); for (const t of T) if (faderOf(t).is) fm.add(t.account + '|' + t.magic);
++  if (!opt.compact && SPLIT.fm && ROSTER) {
++    const present = new Set(T.map(t => t.account + '|' + t.magic));
++    for (const e of ROSTER.faders) {
++      const key = e.a + '|' + e.m;
++      if (present.has(key)) fm.add(key);
++    }
++    host.appendChild(el('p', {class:'sub'}, 'Includes observed copies and configured faders with closed orders. Rows without recognised copy orders contribute to all-order P&L only.'));
++  }
+   if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, 'One row per ROUTE = receiver account + fader magic + source account + master magic (the same unit as Roster → Faders, Compare and the Excel export; the comment labels are only detail). Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>", "+#<ticket>" for an explicit extra, "PW#<ticket>" for a PREWIN copy). First copy = the earliest base copy of a master trade; repeated base copies, PREWIN copies and extras are linked legs. Master $ counts each closed master trade once, net of commission and swap. Orders with no usable master ticket are in a visible "unassigned" row per fader, so the rows add up to the fader.'));
+   if (!fm.size) { host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
+@@ -2714,5 +2722,5 @@
+       const arr = o.arr; if (!arr.length) continue;
+       const X = rosRouteStats(er, arr), C = X.C, R = X.R, MS = X.MS;
+-      const labels = new Map(); for (const t of arr) { const f = faderOf(t); const lb = f.is ? ((f.type && f.type !== 'COPY' ? f.type + ' ' : '') + f.src).trim() || '(no label)' : '(not a copy)'; labels.set(lb, (labels.get(lb) || 0) + 1); }
++      const labels = new Map(); for (const t of arr) { const f = faderOf(t); const lb = f.is ? ((f.type && f.type !== 'COPY' ? f.type + ' ' : '') + f.src).trim() || '(no label)' : '(no recognised copy evidence)'; labels.set(lb, (labels.get(lb) || 0) + 1); }
+       const lbl = [...labels].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => k + ' ×' + v).join(' · ') + (labels.size > 3 ? ' · +' + (labels.size - 3) + ' more' : '');
+       let fsp = 0, fcm = 0, fsw = 0, msp = 0, mcm = 0, msw = 0; for (const p of R.parents.values()) { const t = p.first; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0; msp -= p.src.spreadCost || 0; mcm += p.src.commission || 0; msw += p.src.swap || 0; }
+@@ -4569,4 +4577,17 @@
+ // Comment labels (PREWIN, ADD ...) are only detail beneath a route. Children with no usable master form one visible "unassigned" route per fader.
+ const rosKey = (e) => e._rk || (e.a + '|' + e.m);
++// Observed entries are a view over the selected trades; keep the configured roster authoritative.
++function observedFaderEntries(byAM) {
++  const configured = new Set(ROSTER.faders.map(e => e.a + '|' + e.m));
++  const observed = new Map();
++  for (const [key, trades] of byAM) {
++    if (configured.has(key) || !trades.some(t => faderOf(t).is)) continue;
++    const [a, m] = key.split('|');
++    observed.set(key, {a, m, t: FD_TERM_KEY(a) || a, r: 'FADER', n: 'Observed copy', l: 'Observed copy',
++      d: 'Copy evidence from the feed. Settings and deployment unknown.', st: ['Observed from trades', 'neutral'],
++      p: [], k: [], src: '', _observed: true});
++  }
++  return observed;
++}
+ function rosRoutes(e, byAM) {
+   const all = byAM.get(e.a + '|' + e.m) || []; const g = new Map(), un = [];
+@@ -4578,5 +4599,5 @@
+ }
+ function rosRouteEntry(e, o) {
+-  return Object.assign({}, e, { src: o.sm || e.src, n: (e.n || '') + (o.unassigned ? ' ← unassigned (no master found / not a copy)' : ' ← master ' + o.sm + (o.sa && o.sa !== e.a ? ' (account ' + o.sa + ')' : '')), _pm: o.sm, _pa: o.sa, _rk: [e.a, e.m, o.sa, o.sm].join('|'), _unassigned: !!o.unassigned, _arr: o.arr });
++  return Object.assign({}, e, { src: o.sm || e.src, n: (e.n || '') + (o.unassigned ? (o.arr.every(t => !faderOf(t).is) ? ' ← unverified: no recognised copy orders' : ' ← unassigned (no master link)') : ' ← master ' + o.sm + (o.sa && o.sa !== e.a ? ' (account ' + o.sa + ')' : '')), _pm: o.sm, _pa: o.sa, _rk: [e.a, e.m, o.sa, o.sm].join('|'), _unassigned: !!o.unassigned, _arr: o.arr });
+ }
+ const rosMinOpen = (arr) => { let m = Infinity; for (const t of arr) { const a = Number.isFinite(t.openTime) ? Math.min(t.openTime, t.closeTime) : t.closeTime; if (a < m) m = a; } return m === Infinity ? NaN : m; };
+@@ -4584,5 +4605,5 @@
+   const p = k.split('|');
+   if (p.length === 4) {
+-    const base = ROSTER.faders.find((x) => x.a === p[0] && String(x.m) === p[1]); if (!base) return null;
++    const base = ROSTER.faders.find((x) => x.a === p[0] && String(x.m) === p[1]) || ROS_CTX.observed?.get(p[0] + '|' + p[1]); if (!base) return null;
+     const rt = rosRoutes(base, ROS_CTX.byAM || new Map()).find((o) => o.sa === p[2] && o.sm === p[3]); return rt ? rosRouteEntry(base, rt) : null;
+   }
+@@ -5237,5 +5258,5 @@
+ // the saved description says "No extra orders" when extras are OFF: say what was actually observed (used on the card and in Compare)
+ function rosDescOf(e, arr) {
+-  let desc = e.d || '';
++  let desc = e.d || ''; if (e._observed) return desc;
+   if (e.r === 'FADER' && arr && arr.length) { const R0 = rosPairs(e, arr); if (R0.ext.n && !R0.cfgExtras) { const msg = R0.ext.n + ' extra-tagged (+#) order' + (R0.ext.n === 1 ? '' : 's') + ' observed; saved settings: extras OFF' + (e.pw ? '; pre-window repeat copies ON' : '') + '.'; desc = /No extra (orders|copies)\.?/i.test(desc) ? desc.replace(/No extra (orders|copies)\.?/i, msg) : (desc + ' ' + msg).trim(); } }
+   return desc;
+@@ -5307,5 +5328,5 @@
+   const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does']);
+   const out = rows.map((r) => { const e = r.e, sx = r.sx;
+-    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLive(e.a, e.m), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '']; });
++    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e._observed ? '' : e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLive(e.a, e.m), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '']; });
+   const sheets = [{ name: 'Roster ' + ROS.mode, headers: heads, rows: out }];
+   let kids = 0; for (const r of rows) kids += r.arr.length; let note;
+@@ -5699,9 +5720,12 @@
+ function renderRoster(host, T) {
+   if (!ROSTER) { host.appendChild(el('p', { class: 'muted' }, 'The roster data is not available in this copy of the dashboard.')); return; }
+-  const byAM = groupBy(T, (t) => t.account + '|' + t.magic), byM = groupBy(T, (t) => t.magic); ROS_CTX = { byAM }; const missing = rosterMissing(byAM);
++  const byAM = groupBy(T, (t) => t.account + '|' + t.magic), byM = groupBy(T, (t) => t.magic); const observed = ROS.mode === 'faders' && ROS.fpm ? observedFaderEntries(byAM) : new Map();
++  ROS_CTX = { byAM, observed };
++  const visibleEntries = mode => mode === 'faders' && observed.size ? ROSTER.faders.concat([...observed.values()]) : ROSTER[mode];
++  const missing = rosterMissing(byAM);
+   const modes = [['families', 'Families'], ['masters', 'Masters'], ['faders', 'Faders'], ['copiers', 'Copy routes'], ['history', 'History'], ['missing', 'Not in roster']];
+   const help = { masters: 'The source strategies and what each version tests. Net, win % and the copied-by figures are live from your data.', faders: 'Reverse copies of a master: which trades they copy, their limits, and live fader $, master $ and the ratio copy.', copiers: 'Same-direction copy routes between accounts, not reverse strategies.', history: 'Older source links and candidates, kept apart from current settings.' };
+   const bar = el('div', { class: 'fa-bar' });
+-  for (const [v, l] of modes) { const b = el('button', { type: 'button', class: 'btn small' + (ROS.mode === v ? ' on' : '') }, l + ' (' + (v === 'families' ? ((ROSTER.fam || []).length) : v === 'missing' ? missing.length : (ROS.q || ROS.term) ? ROSTER[v].filter(rosMatch).length + ' of ' + ROSTER[v].length : ROSTER[v].length) + ')'); b.addEventListener('click', () => { ROS.mode = v; ROS.term = ''; ROS.limit = 48; renderTab(); }); bar.appendChild(b); }
++  for (const [v, l] of modes) { const b = el('button', { type: 'button', class: 'btn small' + (ROS.mode === v ? ' on' : '') }, l + ' (' + (v === 'families' ? ((ROSTER.fam || []).length) : v === 'missing' ? missing.length : (ROS.q || ROS.term) ? visibleEntries(v).filter(rosMatch).length + ' of ' + visibleEntries(v).length : visibleEntries(v).length) + ')'); b.addEventListener('click', () => { ROS.mode = v; ROS.term = ''; ROS.limit = 48; renderTab(); }); bar.appendChild(b); }
+   host.appendChild(bar);
+   if (ROS.mode !== 'missing') rosterFreshness(host);
+@@ -5712,5 +5736,5 @@
+   const ctl = el('div', { class: 'controls' });
+   const q = el('input', { type: 'search', placeholder: 'Magic numbers (several: 7667, 7682 …), part of a magic, or words…', value: ROS.q, style: 'min-width:240px' }); q.addEventListener('input', debounce(() => { ROS.q = q.value.trim(); ROS.limit = 48; renderTab(); const i2 = document.querySelector('#tabBody input[type=search]'); if (i2) { i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); } }, 250)); ctl.appendChild(el('label', null, 'Search')).appendChild(q);
+-  const terms = [...new Set(ROSTER[ROS.mode].map((x) => x.t))].sort((a, b) => { const ia = ROS_PRIO.indexOf(a), ib = ROS_PRIO.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
++  const terms = [...new Set(visibleEntries(ROS.mode).map((x) => x.t))].sort((a, b) => { const ia = ROS_PRIO.indexOf(a), ib = ROS_PRIO.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+   const ts = el('select'); ts.appendChild(el('option', { value: '' }, 'All terminals')); for (const t of terms) { const o = el('option', { value: t }, ROSTER.pretty[t] || t); if (t === ROS.term) o.selected = true; ts.appendChild(o); }
+   ts.addEventListener('change', () => { ROS.term = ts.value; ROS.limit = 48; renderTab(); }); ctl.appendChild(el('label', null, 'Terminal')).appendChild(ts);
+@@ -5751,5 +5775,5 @@
+     return rts.map((o) => rosRouteEntry(e, o));
+   };
+-  let rows = ROSTER[ROS.mode].filter(rosMatch).flatMap(expand)
++  let rows = visibleEntries(ROS.mode).filter(rosMatch).flatMap(expand)
+     .map((e) => { const arr = e._arr ? e._arr : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const needCov = !!(ROS.flt.cov || {}).on; const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX());
+       let fcN = 0, fcS = null; if (ROS.mode === 'faders' && e.r === 'FADER' && arr.length) { const fcs = rosFirstCopies(rosPairs(e, arr)); fcN = fcs.length; fcS = fcN ? stats(fcs) : null; }   // the matched first copies of the route: the comparable population
