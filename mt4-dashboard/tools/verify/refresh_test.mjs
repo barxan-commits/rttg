@@ -217,14 +217,14 @@ section('Manual file import: automatic refreshes and the archive switch do not r
 { const r = await p.evaluate(async () => {
     window.__fspec = window.__folderSpec('2026-12-10T05:00:00Z', 0); FOLDER.handle = window.__mkFolder(window.__fspec);   // a remembered folder exists behind the manual import
     const files = Object.entries(window.__bytes).map(([n, u]) => new File([u], n)); await loadFiles(files);
-    const out = { kind0: SOURCE.kind, autoOk: autoRefreshOk(), timer: GEN_TIMER !== null };
+    const out = { kind0: SOURCE.kind, autoOk: typeof autoRefreshOk === 'function' ? autoRefreshOk() : 'helper missing', timer: GEN_TIMER !== null };   /* tolerant: an older build has no such helper (that build fails this check instead of stopping the test) */
     setArchMode('current'); await new Promise((res) => { reloadForArchiveMode(); setTimeout(res, 1500); });
     out.kind1 = SOURCE.kind; out.arch1 = DB.gen.archive; out.trades1 = DB.trades.length; setArchMode('history'); await loadFiles(files); out.kind2 = SOURCE.kind; out.arch2 = DB.gen.archive;
     return out; });
   check(r.kind0 === 'manual' && r.autoOk === false && r.timer === false, 'M2: after a manual import the periodic refreshes are off (autoRefreshOk ' + r.autoOk + ') and no retry timer is pending - ' + JSON.stringify(r));
   check(r.kind1 === 'manual' && r.arch1 === 'current' && r.kind2 === 'manual' && r.arch2 === 'history', 'M2: switching the archive mode re-reads the files the user picked (still manual, mode follows) - ' + JSON.stringify([r.kind1, r.arch1, r.kind2, r.arch2])); }
 await clearTimer(); resetDrive({ utc: GEN_D }); await p.evaluate(() => loadFromDrive(true, false));
-check(await p.evaluate(() => SOURCE.kind === 'drive' && autoRefreshOk()), 'M3: the Refresh button goes back to the managed source and the periodic refreshes are on again');
+check(await p.evaluate(() => SOURCE.kind === 'drive' && typeof autoRefreshOk === 'function' && autoRefreshOk()), 'M3: the Refresh button goes back to the managed source and the periodic refreshes are on again');
 
 check(errs.length === 0, 'no page errors: ' + errs.slice(0, 2).join(' | '));
 console.log('\n' + nchecks + ' checks, ' + fails.length + ' failures');
