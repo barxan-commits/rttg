@@ -996,7 +996,7 @@ async function gunzipText(bytes) {
 async function loadFiles(fileList) {
   const files = Array.from(fileList).filter((f) => isCandidate(f.name) || /\.csv$/i.test(f.name));
   if (!files.length) { showProgress('No collector files found in that selection. Expected names ending in _DetailedStatementLive.csv, _open_now.csv, _account_snapshots.csv or collector_status.txt.'); return; }
-  SOURCE = { kind: 'manual' }; LOCAL_FILES = fileList;   /* files the user picked by hand: its own, labelled mode (no manifest to pin to, no automatic refresh) */
+  SOURCE = { kind: 'manual' }; LOCAL_FILES = fileList; if (GEN_TIMER) { clearTimeout(GEN_TIMER); GEN_TIMER = null; }   /* files the user picked by hand: its own, labelled mode (no manifest to pin to, no automatic refresh) */
   return loadSources(files.map((f) => ({
     name: f.name, path: f.webkitRelativePath || f._path || f.name, size: f.size,
     read: async () => { const buf = await f.arrayBuffer(); return /\.gz$/i.test(f.name) ? gunzipText(new Uint8Array(buf)) : decodeBuffer(buf); },
@@ -3477,9 +3477,12 @@ function renderAccounts(host, T) {
 }
 function reloadForArchiveMode() {
   if (SOURCE.kind === 'drive') loadFromDrive(true, false);
+  else if (SOURCE.kind === 'manual' && LOCAL_FILES) loadFiles(LOCAL_FILES);   /* the files the user picked, not a remembered folder behind them */
   else if (SOURCE.kind === 'folder' || (FOLDER && FOLDER.handle)) loadFromFolder(true);
   else if (LOCAL_FILES) loadFiles(LOCAL_FILES);
 }
+// the periodic refreshes never replace files the user imported by hand; the Refresh button or picking the folder again goes back to the managed source
+const autoRefreshOk = () => document.visibilityState === 'visible' && !(SOURCE && SOURCE.kind === 'manual');
 function renderFiles(host) {
   const g = DB.gen, man = SOURCE && SOURCE.manifest, box = el('div', { class: 'gen-box' });
   box.appendChild(el('h2', null, 'Data generation'));
@@ -6148,7 +6151,7 @@ async function loadFromDrive(keepFilters, auto) {
     try {
       const after = await driveListFolder(folder); const manAfter = after.find((f) => /^mt4dash_manifest\.json$/i.test(f.title));
       if (!manAfter) unstableWhy = 'the manifest is missing from the final folder listing';
-      else if (manAfter.id !== manFile.id || manAfter.modifiedTime !== manFile.modifiedTime || String(manAfter.fileSize || '') !== String(manFile.fileSize || '') || String(manAfter.version || '') !== String(manFile.version || '')) unstableWhy = 'the manifest changed while the files were read (a new build was written)';
+      else if (manAfter.id !== manFile.id || manAfter.modifiedTime !== manFile.modifiedTime || String(manAfter.fileSize || '') !== String(manFile.fileSize || '') || String(manAfter.md5Checksum || '') !== String(manFile.md5Checksum || '') || String(manAfter.headRevisionId || '') !== String(manFile.headRevisionId || '')) unstableWhy = 'the manifest changed while the files were read (a new build was written)';   /* identity + revision of the CONTENT (a metadata-only change, e.g. a view, does not count) */
       else if (driveSig(after.filter((f) => role(f) === 'current' || role(f) === 'archive')) !== driveSig(wanted)) unstableWhy = 'data files were added, removed or rewritten while they were read';
     } catch (e) { unstableWhy = 'the final folder listing failed (' + ((e && (e.code || e.message)) || 'error') + ')'; }
     SOURCE.unstable = !!unstableWhy; SOURCE.unstableWhy = unstableWhy;
@@ -6177,7 +6180,7 @@ async function loadFromDrive(keepFilters, auto) {
   $('#driveBtn').addEventListener('click', () => loadFromDrive(true));
   loadFromDrive(false);
   // refresh every 15 minutes while the page is visible; unchanged files come from cache
-  setInterval(() => { if (document.visibilityState === 'visible') loadFromDrive(true, true); }, 15 * 60 * 1000);
+  setInterval(() => { if (autoRefreshOk()) loadFromDrive(true, true); }, 15 * 60 * 1000);
 })();
 
 /* ---------------- offline: a remembered data folder (Chrome / Edge, no Claude needed) ----------------
@@ -6244,7 +6247,7 @@ async function loadFromFolder(keep) {
     loadFromFolder(false);
   };
   rb.addEventListener('click', () => loadFromFolder(true));
-  setInterval(() => { if (FOLDER.handle && document.visibilityState === 'visible') loadFromFolder(true); }, 5 * 60 * 1000);
+  setInterval(() => { if (FOLDER.handle && autoRefreshOk()) loadFromFolder(true); }, 5 * 60 * 1000);
   fb.addEventListener('click', async () => {
     try {
       if (FOLDER.handle && fb.dataset.mode === 'reconnect') {

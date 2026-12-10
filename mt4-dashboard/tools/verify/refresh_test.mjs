@@ -9,6 +9,7 @@
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync } from 'fs';
 import { gunzipSync, gzipSync } from 'zlib';
+import { createHash } from 'crypto';
 const [feed, page] = process.argv.slice(2);
 const pick = (re) => readdirSync(feed).filter((f) => f.endsWith('.csv.gz') && re.test(f)).sort();
 const names = pick(/48753031_2026-12|48761286_2026-12/);
@@ -17,7 +18,7 @@ const textOf = (n) => gunzipSync(bytesOf.get(n)).toString('utf8');
 const rows = (txt) => txt.split(/\r?\n/).filter(Boolean);
 const marketRows = (txt) => rows(txt).slice(1).filter((l) => /,(BUY|SELL),/.test(l)).length;
 const total = names.reduce((a, n) => a + marketRows(textOf(n)), 0);
-const GEN_A = '2026-12-09T23:42:03Z', GEN_B = '2026-12-10T01:12:44Z', GEN_C = '2026-12-10T02:12:44Z';
+const GEN_A = '2026-12-09T23:42:03Z', GEN_B = '2026-12-10T01:12:44Z', GEN_C = '2026-12-10T02:12:44Z', GEN_D = '2026-12-10T03:12:44Z';
 const manifestJson = (declared, utc, extra) => Buffer.from(JSON.stringify(Object.assign({ generatedAt: utc.replace('T', ' ').replace('Z', ''), generatedUtc: utc, builder: 'test', machine: 'VMI', trades: declared, files: names }, extra || {})), 'utf8');
 
 const fails = []; let nchecks = 0;
@@ -25,7 +26,7 @@ const check = (cond, msg) => { nchecks++; if (!cond) { fails.push(msg); console.
 const section = (t) => console.log('\n== ' + t);
 
 let clock = 1000, epoch = 0;
-const mkFile = (title, bytes) => ({ id: 'id_' + epoch + '_' + title, title, parentId: 'F1', modifiedTime: new Date(Date.UTC(2026, 11, 9, 23, 0, 0) + (clock++) * 1000).toISOString(), fileSize: String(bytes.length), bytes });
+const mkFile = (title, bytes) => ({ id: 'id_' + epoch + '_' + title, title, parentId: 'F1', modifiedTime: new Date(Date.UTC(2026, 11, 9, 23, 0, 0) + (clock++) * 1000).toISOString(), fileSize: String(bytes.length), md5Checksum: createHash('md5').update(bytes).digest('hex'), bytes });
 const drive = { files: [], listings: 0, downloads: 0, mutate: null };
 function resetDrive(o) {
   o = o || {}; epoch++; drive.files = []; drive.listings = 0; drive.downloads = 0; drive.mutate = null;
@@ -123,6 +124,7 @@ const driveCases = [
   ['D1 manifest missing from the FINAL listing', { utc: GEN_B }, (d) => { d.mutate = { at: 2, fn: () => { d.files = d.files.filter((f) => f.title !== 'mt4dash_manifest.json'); } }; }, /manifest is missing from the final folder listing/],
   ['D2 the FINAL listing throws', { utc: GEN_B }, (d) => { d.mutate = { at: 2, fn: () => { throw Object.assign(new Error('simulated listing failure'), { code: 'tool_error' }); } }; }, /final folder listing failed/],
   ['D3 manifest changed while the files were read', { utc: GEN_B }, (d) => { d.mutate = { at: 2, fn: () => { d.files = d.files.filter((f) => f.title !== 'mt4dash_manifest.json'); d.files.push(mkFile('mt4dash_manifest.json', manifestJson(total, GEN_C))); } }; }, /manifest changed while the files were read/],
+  ['D3b manifest content changed with the SAME id, time and size (only its checksum differs)', { utc: GEN_B }, (d) => { d.mutate = { at: 2, fn: () => { const f = d.files.find((x) => x.title === 'mt4dash_manifest.json'); f.md5Checksum = 'ffffffffffffffffffffffffffffffff'; } }; }, /manifest changed while the files were read/],
   ['D4 a data file was rewritten during the read', { utc: GEN_B }, (d) => { d.mutate = { at: 2, fn: () => { const f = d.files.find((x) => x.title === names[0]); f.modifiedTime = '2026-12-10T05:00:00.000Z'; } }; }, /data files were added, removed or rewritten/],
   ['D5 count mismatch (manifest declares +7)', { utc: GEN_B, declared: total + 7 }, null, /declares .* trades but the files of this build hold/],
   ['D6 unreadable manifest', { utc: GEN_B, manifestBytes: Buffer.from('{ this is not json', 'utf8') }, null, /manifest could not be read or is not valid/],
@@ -141,6 +143,12 @@ await clearTimer(); resetDrive({ utc: GEN_C }); await p.evaluate(() => loadFromD
 { const s = await p.evaluate(() => window.__state());
   check(s.complete && s.refreshOk && s.srcManifest === GEN_C && s.manifest === GEN_C && s.genNote === '' && s.gid > A.gid && s.sig !== '', 'D8 recovery: new generation ' + GEN_C + ' is shown, genNote cleared, refresh ok - ' + JSON.stringify([s.complete, s.refreshOk, s.srcManifest, s.genNote.slice(0, 30), s.sig !== '']));
   check(!/FAILED/.test(s.prov.refresh) && /newest refresh failed/.test(s.marks) === false, 'D8 recovery: provenance and header carry no failed-refresh mark'); }
+
+section('Google Drive: a metadata-only change of the manifest between the two listings is NOT a change');
+await clearTimer(); resetDrive({ utc: GEN_D }); drive.mutate = { at: 2, fn: () => { const f = drive.files.find((x) => x.title === 'mt4dash_manifest.json'); f.version = '99'; f.viewedByMeTime = '2026-12-10T09:00:00Z'; } };
+await p.evaluate(() => loadFromDrive(true, false));
+{ const s = await p.evaluate(() => window.__state());
+  check(s.complete && s.refreshOk && s.srcManifest === GEN_D && s.genNote === '' && s.sig !== '', 'D8b a changed Drive "version" / view time (content, time, size and checksum unchanged) does not fail the refresh - ' + JSON.stringify([s.complete, s.refreshOk, s.srcManifest, s.genNote.slice(0, 40)])); }
 
 section('Google Drive: first load, nothing complete on screen (must be flagged incomplete)');
 await p.evaluate(() => { Object.assign(DB, { trades: [], open: [], gen: { id: 0, digest: '', openDigest: '', complete: false } }); DB.genNote = ''; DRIVE_SIG = ''; REFRESH = { ok: true, at: 0, reason: '', attempted: '' }; });
@@ -204,6 +212,19 @@ await p.evaluate(async () => { const files = Object.entries(window.__bytes).map(
   check(s.srcKind === 'manual' && /Manual file import \(files you picked: not pinned to a build manifest\)/.test(s.prov.source), 'M1: source kind manual with its own label - ' + JSON.stringify([s.srcKind, s.prov.source]));
   check(s.prov.refresh === 'manual import: no automatic refresh' && /Manual file import/.test(files) && /Manual file import/.test(info['Data source'] || '') && /manual import/.test(info['Refresh status'] || ''), 'M1: the Files tab and the workbook info rows say manual import - ' + JSON.stringify([info['Data source'], info['Refresh status']]));
   check(s.complete === true && s.trades === total, 'M1: a manual import of complete files is complete (' + s.trades + ' trades)'); }
+
+section('Manual file import: automatic refreshes and the archive switch do not replace it');
+{ const r = await p.evaluate(async () => {
+    window.__fspec = window.__folderSpec('2026-12-10T05:00:00Z', 0); FOLDER.handle = window.__mkFolder(window.__fspec);   // a remembered folder exists behind the manual import
+    const files = Object.entries(window.__bytes).map(([n, u]) => new File([u], n)); await loadFiles(files);
+    const out = { kind0: SOURCE.kind, autoOk: autoRefreshOk(), timer: GEN_TIMER !== null };
+    setArchMode('current'); await new Promise((res) => { reloadForArchiveMode(); setTimeout(res, 1500); });
+    out.kind1 = SOURCE.kind; out.arch1 = DB.gen.archive; out.trades1 = DB.trades.length; setArchMode('history'); await loadFiles(files); out.kind2 = SOURCE.kind; out.arch2 = DB.gen.archive;
+    return out; });
+  check(r.kind0 === 'manual' && r.autoOk === false && r.timer === false, 'M2: after a manual import the periodic refreshes are off (autoRefreshOk ' + r.autoOk + ') and no retry timer is pending - ' + JSON.stringify(r));
+  check(r.kind1 === 'manual' && r.arch1 === 'current' && r.kind2 === 'manual' && r.arch2 === 'history', 'M2: switching the archive mode re-reads the files the user picked (still manual, mode follows) - ' + JSON.stringify([r.kind1, r.arch1, r.kind2, r.arch2])); }
+await clearTimer(); resetDrive({ utc: GEN_D }); await p.evaluate(() => loadFromDrive(true, false));
+check(await p.evaluate(() => SOURCE.kind === 'drive' && autoRefreshOk()), 'M3: the Refresh button goes back to the managed source and the periodic refreshes are on again');
 
 check(errs.length === 0, 'no page errors: ' + errs.slice(0, 2).join(' | '));
 console.log('\n' + nchecks + ' checks, ' + fails.length + ' failures');

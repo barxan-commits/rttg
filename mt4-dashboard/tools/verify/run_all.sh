@@ -9,7 +9,7 @@
 # The cutoff / period of the release cases are those of the frozen five-account set used for the release report; change them for another data set.
 FEED=$1; PAGE=$2; ROSTER=$3; WORK=$4
 V=$(cd "$(dirname "$0")" && pwd)
-export PLAYWRIGHT_PATH=${PLAYWRIGHT_PATH:-/opt/node22/lib/node_modules/playwright/index.mjs}
+if [ -z "$PLAYWRIGHT_PATH" ] && [ -f /opt/node22/lib/node_modules/playwright/index.mjs ]; then export PLAYWRIGHT_PATH=/opt/node22/lib/node_modules/playwright/index.mjs; fi   # otherwise `playwright` must be resolvable by node
 mkdir -p "$WORK"; cd "$WORK" || exit 2
 RC=0; step() { printf '%-58s %s\n' "$1" "$2"; }
 run_case() {   # name cutDate cutTime fromDate ledgerCut ledgerFrom
