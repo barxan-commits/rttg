@@ -4810,6 +4810,9 @@ function rosBuckets(R) {
     ['Orders not recognised as copies', R.other.n, R.other.net, 'other'],
   ];
 }
+// the ONE series behind every closed-drawdown and net ÷ DD figure of the matched first copies: close time, then ticket (the same on the Faders tab, the card, Compare and the Excel export)
+const rosFirstSort = (a, b) => a.closeTime - b.closeTime || (a.ticket < b.ticket ? -1 : a.ticket > b.ticket ? 1 : 0);
+const rosFirstCopies = (R) => [...R.parents.values()].map((o) => o.first).sort(rosFirstSort);
 function rosParents(e, arr) { return rosPairs(e, arr).parents; }
 function rosLossRatio(e, arr) { return rosPairs(e, arr).ratio; }
 const rosEarlyTxt = (a) => a.ord + ' (≤' + EARLY_SEC + 's ' + a.s5 + ' · >' + EARLY_SEC + 's ' + a.l5 + ')';
@@ -4817,7 +4820,7 @@ function rosSecCapture(e, arr, box) {
   const R = rosPairs(e, arr), C = R.cap, pc = (v) => (Number.isFinite(v) ? (Math.round(v * 1000) / 10) + '%' : '–');
   const first = arr.filter((t) => { const f = faderOf(t); return f.is && !f.extra && !f.pw; }), sF = first.length ? stats(first) : null, sC = arr.length ? stats(arr) : null;
   let MS = null; try { MS = rosMissing(e, arr); } catch (x) { MS = null; }
-  const mt = R.cap.tickets ? [...R.parents.values()].map((o) => o.first) : []; const sM = mt.length ? stats(mt.slice().sort((a, b) => a.closeTime - b.closeTime)) : null;
+  const mt = R.cap.tickets ? rosFirstCopies(R) : []; const sM = mt.length ? stats(mt) : null;
   box.appendChild(rosMini([{ l: '' }, { l: '', num: 1 }], [
     { cells: ['Matched master tickets (each counted once)', C.tickets] },
     { cells: ['Coverage % (distinct master trades copied ÷ eligible master trades)', MS && MS.cands ? pc(MS.copied / MS.cands) + '  (' + MS.copied + ' of ' + MS.cands + ' · eligible since ' + (Number.isFinite(MS.since) ? fmtTime(MS.since) : '–') + ')' : '–'] },
@@ -4904,7 +4907,7 @@ function rosReviewRows(ents, arrs) {
   const ok = ents.every((e) => e.r === 'FADER' || e.r === 'COPIER'); const ext = arrs.map((a) => ({ f: a.length ? Math.min(...a.map((t) => (Number.isFinite(t.openTime) ? t.openTime : t.closeTime))) : NaN, l: a.length ? Math.max(...a.map((t) => t.closeTime)) : NaN }));
   const w0 = rosWindow(ents.map((e) => e.a)); const cf = w0.win ? w0.win[0] : NaN, ct = w0.win ? w0.win[1] : NaN; const has = !!w0.win;
   const sub = arrs.map((a) => (has ? a.filter((t) => t.closeTime >= cf && t.closeTime <= ct) : a)); const R = ents.map((e, i) => rosPairs(e, sub[i]));
-  const matched = R.map((r) => [...r.parents.values()].flatMap((o) => o.trades)); const SM = matched.map((a) => (a.length ? stats(a) : null)); const SA = sub.map((a) => (a.length ? stats(a) : null));
+  const matched = R.map((r) => rosFirstCopies(r)); const SM = matched.map((a) => (a.length ? stats(a) : null)); const SA = sub.map((a) => (a.length ? stats(a) : null));
   const MC = ents.map((e, i) => (e.r === 'FADER' ? rosMissing(e, sub[i], has ? cf - 600000 : undefined, has ? ct : undefined) : null));
   const MF = ents.map((e, i) => (e.r === 'FADER' ? rosMissing(e, arrs[i]) : null));
   const cap = ents.map(rosCapOf), gd = ents.map(rosGuardsOf), sc = ents.map(rosScopeOf);
@@ -4952,8 +4955,9 @@ let ROS_MT = null, ROS_MT_KEY = '';
 function masterTradesByKey() {
   const key = state.from + '|' + state.to + '|' + GEN_KEY(); if (ROS_MT && ROS_MT_KEY === key) return ROS_MT;
   const m = new Map(); const push = (x) => { const k = masterKeyOf(x); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x); };
-  for (const t of DB.trades) { if (faderOf(t).is) continue; if (state.from !== null && t.closeTime < state.from) continue; if (state.to !== null && t.closeTime >= state.to) { if (!(Number.isFinite(t.openTime) && t.openTime < state.to)) continue; }   /* closes after the cutoff: it was still open at the cutoff */ push(t); }
-  for (const o of DB.open) { if (!faderOf(o).is) push(o); }
+  // every trade can be a master trade of some route (a fader that copies another fader's trades has copies as its masters); keys are account + magic + comment base, so ordinary masters are not mixed with them
+  for (const t of DB.trades) { if (state.from !== null && t.closeTime < state.from) continue; if (state.to !== null && t.closeTime >= state.to) { if (!(Number.isFinite(t.openTime) && t.openTime < state.to)) continue; }   /* closes after the cutoff: it was still open at the cutoff */ push(t); }
+  for (const o of DB.open) push(o);
   ROS_MT = m; ROS_MT_KEY = key; return m;
 }
 const rosOpenT = (x) => (Number.isFinite(x.openTime) ? x.openTime : x.closeTime);
@@ -5113,7 +5117,7 @@ let ROS_ROWS = [];
 // ---- one route, every number the screens show: shared by the roster card, the Faders tab, the Excel export and the audit ----
 function rosRouteStats(e, arr) {
   const R = rosPairs(e, arr), C = R.cap; let MS = null; try { MS = rosMissing(e, arr); } catch (x) { MS = null; }
-  const firsts = [...R.parents.values()].map((o) => o.first).sort((a, b) => a.closeTime - b.closeTime || (a.ticket < b.ticket ? -1 : 1));
+  const firsts = rosFirstCopies(R);
   const sM = firsts.length ? stats(firsts) : null, sA = arr.length ? stats(arr) : null;
   return { R, C, MS, sM, sA, days: rosSecDays(arr), bsk: baskets(arr).length };
 }
@@ -5182,7 +5186,7 @@ function rosterXlsx(rows) {
   saveBlobAs('mt4_roster_' + ROS.mode + '_' + fmtDate(dataMaxTime() || Date.now()) + '.xlsx', xlsxBook(sheets));
 }
 function rosterCard(e, arr, CB, mode, first) {
-  const card = el('article', { class: 'ros-card' });
+  const card = el('article', { class: 'ros-card', 'data-route': rosKey(e) });
   const top = el('div', { class: 'ros-top' }); const ti = el('div');
   ti.appendChild(el('div', { class: 'ros-name' }, rosterTitle(e))); ti.appendChild(el('div', { class: 'muted' }, (ROSTER.pretty[e.t] || e.t) + ' · account ' + e.a));
   top.appendChild(ti); const tr2 = el('div', { class: 'ros-topr' }); if (e.nw) tr2.appendChild(el('span', { class: 'badge stale' }, 'NEW TEST'));
