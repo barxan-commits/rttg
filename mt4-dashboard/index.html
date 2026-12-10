@@ -355,6 +355,8 @@ th.dragging { opacity: .45; }
 .ros-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
 .ros-tile { background: var(--surface-2); border-radius: 8px; padding: 5px 8px; min-width: 0; }
 .ros-tile .label { font-size: 11px; color: var(--text-muted); }
+.ros-liverow { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.ros-tile .ros-note { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ros-tile.ros-live.warn { background: var(--warn-bg); } .ros-tile.ros-live.bad { box-shadow: inset 0 0 0 1.5px var(--neg-text); }
 .ros-tile .value { font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ros-spark svg { display: block; width: 100%; height: 30px; }
 .ros-desc { margin: 0; font-size: 14px; color: var(--text-secondary); }
@@ -4328,28 +4330,96 @@ function rosterFirst() {
 // initialization failed = "EA stopped: init failed". No heartbeat = unverified, never "running".
 let ROS_EV = null, ROS_EV_KEY = '', ROS_AT = null, ROS_AT_KEY = '';
 const ROS_HB_HOURS = 6;
+// An Experts-log line names the EA instance (terminal | EA name | chart) but not its magic number; the magic is only written when the EA starts ("inputs" line), and the build keeps just
+// the last few log days. So most log lines have no magic. Their instance is tied to a magic in two ways, kept apart: (1) the instance's own "inputs" line, (2) the order tickets in its
+// "open #… / close #… / modify #…" lines, looked up in the trades and open positions of that terminal's account. Nothing is guessed: no inputs line and no resolvable ticket = unattributed.
+let ROS_IM = null, ROS_IM_KEY = '';
+function rosInstMagics() {
+  const key = GEN_KEY() + '|' + DB.health.length + '|' + DB.sync.terminals.size; if (ROS_IM && ROS_IM_KEY === key) return ROS_IM;
+  const inst = new Map(), ix = ticketIndex(), t2a = terminalAccounts(), ent = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  for (const h of DB.health) {
+    if (h.kind !== 'experts' || !h.source) continue;
+    const k = h.terminal + '|' + h.source + '|' + h.chart; let o = inst.get(k); if (!o) inst.set(k, o = { inputs: new Set(), ticket: new Set(), tickets: 0 });
+    if (h.magic) o.inputs.add(h.magic);
+    if (/^Order /.test(h.category)) { const m = /#(\d{6,})/.exec(h.sample || ''); if (m) { const acc = t2a.get(h.terminal); o.tickets++; for (const x of ent(ix.closed.get(m[1])).concat(ent(ix.open.get(m[1])))) if (!acc || x.account === acc) o.ticket.add(String(x.magic)); } }
+  }
+  ROS_IM = inst; ROS_IM_KEY = key; return inst;
+}
 function rosEvIndex() {
   const key = GEN_KEY() + '|' + DB.health.length + '|' + DB.accounts.size; if (ROS_EV && ROS_EV_KEY === key) return ROS_EV;
-  const idx = new Map(); let ref = -Infinity;
+  const idx = new Map(); let ref = -Infinity; const inst = rosInstMagics();
   for (const h of DB.health) {
     if (h.kind !== 'experts') continue; if (Number.isFinite(h.last) && h.last > ref) ref = h.last;
-    if (!h.magic) continue;
-    const k = h.terminal + '|' + h.magic; let o = idx.get(k); if (!o) idx.set(k, o = { init: NaN, hb: NaN, failed: NaN, stopped: NaN, why: '' });
-    const c = h.category, t = h.last;
-    if (c === 'EA started (inputs)' || c === 'EA loaded') { if (!(t <= o.init)) o.init = t; }
-    else if (c === '_activity') { if (!(t <= o.hb)) o.hb = t; }
-    else if (c === 'EA stopped: init failed') { if (!(t <= o.failed)) o.failed = t; }
-    else if (c === 'EA removed' || c.startsWith('EA stopped')) { if (!(t <= o.stopped)) { o.stopped = t; o.why = c.replace('EA stopped: ', ''); } }
+    let mags = h.magic ? [[h.magic, 'inputs']] : [];
+    if (!h.magic && h.source) { const im = inst.get(h.terminal + '|' + h.source + '|' + h.chart); if (im) mags = [...im.inputs].map((x) => [x, 'inputs']).concat([...im.ticket].filter((x) => !im.inputs.has(x)).map((x) => [x, 'ticket'])); }
+    for (const [mg, how] of mags) {
+      const k = h.terminal + '|' + mg; let o = idx.get(k); if (!o) idx.set(k, o = { init: NaN, hb: NaN, hbHow: '', order: NaN, failed: NaN, stopped: NaN, why: '' });
+      const c = h.category, t = h.last;
+      if (c === 'EA started (inputs)' || c === 'EA loaded') { if (!(t <= o.init)) o.init = t; }
+      else if (c === '_activity') { if (!(t <= o.hb)) { o.hb = t; o.hbHow = how; } }
+      else if (c === 'EA stopped: init failed') { if (!(t <= o.failed)) o.failed = t; }
+      else if (c === 'EA removed' || c.startsWith('EA stopped')) { if (!(t <= o.stopped)) { o.stopped = t; o.why = c.replace('EA stopped: ', ''); } }
+      if (/^Order (opened|closed|modified|deleted)/.test(c) && !(t <= o.order)) o.order = t;
+    }
   }
   ROS_EV = { idx, ref }; ROS_EV_KEY = key; return ROS_EV;
+}
+
+/* ---- is this fader alive? The last trade of the magic in ALL loaded data (the period filter does not apply) ---- */
+// hours between two server times with Saturdays and Sundays left out (the FX market is closed: a quiet weekend is not a dead fader)
+function tradeHours(a, b) {
+  if (!(b > a)) return 0; let ms = 0, t = a;
+  while (t < b) { const d0 = Math.floor(t / DAY) * DAY, dow = new Date(d0).getUTCDay(), end = Math.min(b, d0 + DAY); if (dow !== 0 && dow !== 6) ms += end - t; t = end; }
+  return ms / 3600000;
+}
+function fmtAgo(ms) {
+  if (!Number.isFinite(ms)) return '–'; const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.floor(m / 60);
+  if (h < 48) return h + ' h ' + String(m % 60).padStart(2, '0') + ' min ago'; const d = Math.floor(h / 24); return d + ' d ' + (h % 24) + ' h ago';
+}
+let ROS_LV = null, ROS_LV_KEY = '';
+function rosLiveIndex() {
+  const key = GEN_KEY(); if (ROS_LV && ROS_LV_KEY === key) return ROS_LV;
+  const m = new Map(); let ref = -Infinity;
+  for (const t of DB.trades) {   // sorted by close time
+    const k = t.account + '|' + t.magic; let o = m.get(k); if (!o) m.set(k, o = { lastClose: -Infinity, lastOpen: -Infinity, openN: 0, closes: [] });
+    o.lastClose = t.closeTime; const ot = Number.isFinite(t.openTime) ? t.openTime : t.closeTime; if (ot > o.lastOpen) o.lastOpen = ot;
+    o.closes.push(t.closeTime); if (o.closes.length > 600) o.closes.splice(0, 300);
+    if (t.closeTime > ref) ref = t.closeTime;
+  }
+  for (const p of DB.open) { const k = p.account + '|' + p.magic; let o = m.get(k); if (!o) m.set(k, o = { lastClose: -Infinity, lastOpen: -Infinity, openN: 0, closes: [] }); o.openN++; if (Number.isFinite(p.openTime) && p.openTime > o.lastOpen) o.lastOpen = p.openTime; }
+  for (const [, sn] of DB.snaps) if (sn.length && sn[sn.length - 1].t > ref) ref = sn[sn.length - 1].t;
+  for (const mt of DB.openMeta.values()) if (Number.isFinite(mt.lastSeen) && mt.lastSeen > ref) ref = mt.lastSeen;
+  ROS_LV = { m, ref }; ROS_LV_KEY = key; return ROS_LV;
+}
+// verdict: Trading = the last trade is within about three of its usual gaps (at least 4 trading hours); Quiet = within ten gaps (at least 24 h); Silent = longer.
+// The usual gap is the median time between its last closes, weekends left out; fewer than 8 closes = no usual gap, the fixed 4 h / 24 h apply.
+function rosLive(account, magic) {
+  const ix = rosLiveIndex(), o = ix.m.get(account + '|' + magic);
+  const r = { ref: ix.ref, lastClose: NaN, lastOpen: NaN, last: NaN, openN: 0, calMs: NaN, ageH: NaN, gapH: NaN, okH: 4, quietH: 24, level: 'none', word: 'No trades', label: 'No trade of this magic in the loaded data' };
+  if (!o) return r;
+  r.openN = o.openN; if (o.lastClose > -Infinity) r.lastClose = o.lastClose; if (o.lastOpen > -Infinity) r.lastOpen = o.lastOpen;
+  const lc = Number.isFinite(r.lastClose) ? r.lastClose : -Infinity, lo = Number.isFinite(r.lastOpen) ? r.lastOpen : -Infinity; r.last = Math.max(lc, lo);
+  if (!(r.last > -Infinity)) { r.last = NaN; return r; }
+  r.calMs = Math.max(0, ix.ref - r.last); r.ageH = tradeHours(r.last, ix.ref);
+  const cs = o.closes; if (cs.length >= 8) { const g = []; for (let i = 1; i < cs.length; i++) g.push(tradeHours(cs[i - 1], cs[i])); g.sort((a, b) => a - b); r.gapH = g[g.length >> 1]; r.okH = Math.max(4, 3 * r.gapH); r.quietH = Math.max(24, 10 * r.gapH); }
+  if (r.ageH <= r.okH) { r.level = 'ok'; r.word = 'Trading'; } else if (r.ageH <= r.quietH) { r.level = 'warn'; r.word = 'Quiet'; } else { r.level = 'bad'; r.word = 'Silent'; }
+  r.label = r.word + ': last trade ' + fmtAgo(r.calMs);
+  return r;
+}
+// last trade of the master(s) this entry copies: a route names its master, a plain fader the source magics of the roster
+function rosMasterLive(e) {
+  const cands = e._pm ? [[e._pa || e.a, e._pm]] : [...(rosSrcMagics(e.a, e.m) || [])].map((m) => [e.a, m]);
+  let best = null; for (const [a, m] of cands) { const L = rosLive(a, m); if (Number.isFinite(L.last) && (!best || L.last > best.L.last)) best = { a, m, L }; }
+  return best;
 }
 function rosTermsOf(account) {
   const key = GEN_KEY() + '|' + DB.health.length + '|' + DB.sync.terminals.size + '|' + DB.accounts.size; if (!ROS_AT || ROS_AT_KEY !== key) { ROS_AT = new Map(); for (const [term, acc] of terminalAccounts()) { let l = ROS_AT.get(acc); if (!l) ROS_AT.set(acc, l = []); l.push(term); } ROS_AT_KEY = key; }
   return ROS_AT.get(account) || [];
 }
 function rosStatus(e) {
-  const EV = rosEvIndex(); const o = { init: NaN, hb: NaN, failed: NaN, stopped: NaN, why: '' };
-  for (const term of rosTermsOf(e.a)) { const x = EV.idx.get(term + '|' + e.m); if (!x) continue; for (const k of ['init', 'hb', 'failed', 'stopped']) if (!(x[k] <= o[k])) o[k] = x[k]; if (x.why) o.why = x.why; }
+  const EV = rosEvIndex(); const o = { init: NaN, hb: NaN, hbHow: '', order: NaN, failed: NaN, stopped: NaN, why: '' };
+  for (const term of rosTermsOf(e.a)) { const x = EV.idx.get(term + '|' + e.m); if (!x) continue; for (const k of ['init', 'hb', 'order', 'failed', 'stopped']) if (!(x[k] <= o[k])) { o[k] = x[k]; if (k === 'hb') o.hbHow = x.hbHow; } if (x.why) o.why = x.why; }
   o.hasLogs = DB.health.length > 0; o.ref = EV.ref;
   o.hbRecent = Number.isFinite(o.hb) && o.hb >= EV.ref - ROS_HB_HOURS * 3600000;
   o.failedNow = Number.isFinite(o.failed) && !(o.init > o.failed);
@@ -4395,8 +4465,9 @@ function rosStatusRow(e) {
   const st = rosStatus(e); const row = el('div', { class: 'ros-ev' });
   const chip = (label, val, cls, tip) => row.appendChild(el('span', { class: 'ros-chip ' + (cls || ''), title: tip || '' }, label + ': ' + val));
   chip('Settings', e.r === 'DECLARED_SOURCE_NO_CHART' ? 'not available' : 'saved', '', 'From the roster' + (e.st ? ' (' + e.st[0] + ')' : '') + '. Saved settings say what the chart holds; they do not mean the EA is running.');
-  chip('Initialized', Number.isFinite(st.init) ? fmtTime(st.init) : 'not observed in available logs', Number.isFinite(st.init) ? 'ok' : '', 'Last "loaded / started" line of this magic in the Experts log (only the log days loaded; Experts-log time = the terminal PC clock). Not observed = unverified, not proven absent.');
-  chip('Heartbeat', Number.isFinite(st.hb) ? fmtTime(st.hb) + (st.hbRecent ? '' : ' (old)') : 'none observed in available logs', st.hbRecent ? 'ok' : 'warn', 'Last Experts-log activity of this magic. Recent = within ' + ROS_HB_HOURS + ' h of the newest log line. No heartbeat = unverified, not running.');
+  chip('Initialized', Number.isFinite(st.init) ? fmtTime(st.init) + ' (PC clock)' : 'not observed in available logs', Number.isFinite(st.init) ? 'ok' : '', 'Last "loaded / started" line of this magic in the Experts log (only the log days loaded; Experts-log time = the terminal PC clock). Not observed = unverified, not proven absent.');
+  chip('Heartbeat', Number.isFinite(st.hb) ? fmtTime(st.hb) + ' (PC clock)' + (st.hbRecent ? '' : ' (old)') + (st.hbHow === 'ticket' ? ' · via order ticket' : '') : 'none observed in available logs', st.hbRecent ? 'ok' : 'warn', 'Last Experts-log activity of the EA instance that runs this magic. Recent = within ' + ROS_HB_HOURS + ' h of the newest log line. The log lines do not carry the magic: the EA is tied to it by its own "inputs" line, or ' + (st.hbHow === 'ticket' ? 'here by an order ticket in its log lines that belongs to this magic' : 'by an order ticket in its log lines') + '. No heartbeat = unverified, not proven stopped.');
+  if (Number.isFinite(st.order)) chip('Last order line', fmtTime(st.order) + ' (PC clock)', '', 'Last "open # / close # / modify #" line of the EA instance tied to this magic in the Experts log (terminal PC clock).');
   chip('Init failed', Number.isFinite(st.failed) ? fmtTime(st.failed) : 'none observed in available logs', Number.isFinite(st.failed) ? 'bad' : '', 'Log line "EA stopped: init failed" for this magic. None observed only means none in the log days available.');
   const fl = rosAccountFlags().get(e.a);
   if (e.r === 'MASTER' && fl && fl.flag && !st.seen) row.appendChild(el('span', { class: 'ros-chip bad', title: 'The account collector is updating but this master shows no initialization or heartbeat in the available logs. Unverified: it may have failed, not be attached, or just be quiet.' }, 'Collector healthy; master unverified'));
@@ -5176,9 +5247,9 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
 }
 function rosterXlsx(rows) {
   const t = (e) => (ROSTER.pretty && ROSTER.pretty[e.t]) || e.t, fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null), tm = (v) => (Number.isFinite(v) && v > 0 ? fmtTimeS(v) : '');
-  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Max drawdown (all orders)', 'Net ÷ max DD (all orders)', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade'].concat(ROS_BLOCK_HEADS, ['What it does']);
+  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Max drawdown (all orders)', 'Net ÷ max DD (all orders)', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does']);
   const out = rows.map((r) => { const e = r.e, sx = r.sx;
-    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...rosRouteBlock(e, r), e.d || '']; });
+    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLive(e.a, e.m), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '']; });
   const sheets = [{ name: 'Roster ' + ROS.mode, headers: heads, rows: out }];
   let kids = 0; for (const r of rows) kids += r.arr.length; let note;
   if (ROS.mode === 'faders' && kids <= 150000) { const tr = []; for (const r of rows) if (r.arr.length) for (const x of rosTicketRows(r.e, r.arr)) tr.push(x); sheets.push({ name: 'Tickets', headers: ROS_TICKET_HEADS, rows: tr }); note = tr.length + ' child orders, one row each, with the bucket they are counted in'; }
@@ -5210,6 +5281,20 @@ function rosterCard(e, arr, CB, mode, first) {
   }
   // main card: only net, floating P/L, avg win / avg loss, PF, closed drawdown, trading days, unique parents and verified copy coverage; everything else is under Details
   const tiles = el('div', { class: 'ros-tiles' }); const more = [];
+  if (mode !== 'history') {   // is it alive? the last trade of this magic in everything loaded, whatever dates are selected
+    const LV = rosLive(e.a, e.m), MV = e.r === 'FADER' ? rosMasterLive(e) : null; const lt = el('div', { class: 'ros-tile ros-live' + (LV.level === 'bad' ? ' bad' : LV.level === 'warn' ? ' warn' : '') });
+    lt.title = (Number.isFinite(LV.last) ? 'Last closed trade ' + (Number.isFinite(LV.lastClose) ? fmtTimeS(LV.lastClose) : '–') + ' · last entry (trade opened) ' + (Number.isFinite(LV.lastOpen) ? fmtTimeS(LV.lastOpen) : '–') + ' (server time)' + (LV.openN ? ' · ' + LV.openN + ' open position(s) now' : '')
+      + '. Age is counted to the newest data of any terminal (' + fmtTimeS(LV.ref) + ') with Saturdays and Sundays left out: ' + LV.ageH.toFixed(1) + ' trading hours. ' + (Number.isFinite(LV.gapH) ? 'Its usual gap between closes is ' + LV.gapH.toFixed(1) + ' h, so Trading = within ' + LV.okH.toFixed(1) + ' h, Quiet = within ' + LV.quietH.toFixed(1) + ' h, Silent = longer.' : 'Fewer than 8 closes, so the fixed limits apply: Trading = within 4 h, Quiet = within 24 h, Silent = longer.')
+      + ' All loaded data, the selected dates do not change it. A quiet master or a market with no signal also makes a fader quiet: compare with the master below.' + (arr.length ? ' In the selected dates this card has ' + arr.length + ' closed trade(s), the last at ' + fmtTimeS(arr[arr.length - 1].closeTime) + '.' : '') : 'No closed trade and no open position of this magic in the loaded data: it may never have traded, or its account is not loaded.');
+    lt.appendChild(el('div', { class: 'label' }, 'Last trade')); lt.appendChild(el('div', { class: 'value ' + (LV.level === 'ok' ? 'pos' : LV.level === 'bad' ? 'neg' : '') }, Number.isFinite(LV.last) ? fmtAgo(LV.calMs) : '–'));
+    lt.appendChild(el('div', { class: 'ros-note' }, Number.isFinite(LV.last) ? LV.word + ' · ' + fmtTime(LV.last) : LV.word)); const lrow = el('div', { class: 'ros-liverow' }); lrow.appendChild(lt); tiles.appendChild(lrow);
+    if (MV) {
+      const behind = Number.isFinite(LV.last) ? tradeHours(LV.last, MV.L.last) : NaN, lag = Number.isFinite(behind) && MV.L.last > LV.last && behind > LV.okH, mt = el('div', { class: 'ros-tile ros-live' + (lag ? ' bad' : '') });
+      mt.title = 'Master ' + MV.m + (MV.a !== e.a ? ' (account ' + MV.a + ')' : '') + ': last closed trade ' + (Number.isFinite(MV.L.lastClose) ? fmtTimeS(MV.L.lastClose) : '–') + ', last entry ' + (Number.isFinite(MV.L.lastOpen) ? fmtTimeS(MV.L.lastOpen) : '–') + ' (server time). '
+        + (lag ? 'The master traded ' + behind.toFixed(1) + ' trading hours AFTER this fader\'s last trade: if the fader is meant to copy everything it is not copying. Its own settings (entry filters, ADD-only, daily guard) can explain it.' : 'The master has not traded after this fader\'s last trade, so a quiet fader is explained by a quiet master.');
+      mt.appendChild(el('div', { class: 'label' }, 'Master last trade')); mt.appendChild(el('div', { class: 'value ' + (lag ? 'neg' : '') }, fmtAgo(MV.L.calMs))); mt.appendChild(el('div', { class: 'ros-note' }, (lag ? 'fader behind · ' : 'master ' + MV.m + ' · ') + fmtTime(MV.L.last))); lrow.appendChild(mt);
+    }
+  }
   const tl = (label, val, cls, tip, main) => { const d = el('div', { class: 'ros-tile', title: tip || '' }); d.appendChild(el('div', { class: 'label' }, label)); d.appendChild(el('div', { class: 'value ' + (cls || '') }, val)); ((main || ROS_BACK.has(label)) ? tiles : { appendChild: (x) => more.push(x) }).appendChild(d); };
   let s = null, me = null;
   const op = DB.open.filter((o) => o.account === e.a && o.magic === e.m); const opn = op.reduce((a, o) => a + (Number.isFinite(o.pnl) ? o.pnl : 0), 0); const om = DB.openMeta.get(e.a);
@@ -5569,11 +5654,11 @@ function renderRoster(host, T) {
   const terms = [...new Set(ROSTER[ROS.mode].map((x) => x.t))].sort((a, b) => { const ia = ROS_PRIO.indexOf(a), ib = ROS_PRIO.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
   const ts = el('select'); ts.appendChild(el('option', { value: '' }, 'All terminals')); for (const t of terms) { const o = el('option', { value: t }, ROSTER.pretty[t] || t); if (t === ROS.term) o.selected = true; ts.appendChild(o); }
   ts.addEventListener('change', () => { ROS.term = ts.value; ROS.limit = 48; renderTab(); }); ctl.appendChild(el('label', null, 'Terminal')).appendChild(ts);
-  const so = el('select'); for (const [v, l] of [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['net', 'Highest closed net $ first'], ['loss', 'Lowest closed net $ first'], ['eff', 'Net ÷ max drawdown: highest first'], ['ddLow', 'Max drawdown: lowest first'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']]) { const o = el('option', { value: v }, l); if (v === ROS.sort) o.selected = true; so.appendChild(o); }
+  const so = el('select'); for (const [v, l] of [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['net', 'Highest closed net $ first'], ['loss', 'Lowest closed net $ first'], ['eff', 'Net ÷ max drawdown: highest first'], ['ddLow', 'Max drawdown: lowest first'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['lastNew', 'Last trade: newest first'], ['lastOld', 'Last trade: oldest first (find the dead ones)'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']]) { const o = el('option', { value: v }, l); if (v === ROS.sort) o.selected = true; so.appendChild(o); }
   so.addEventListener('change', () => { ROS.sort = so.value; renderTab(); }); ctl.appendChild(el('label', null, 'Sort by')).appendChild(so);
   { const lx = el('input', { type: 'number', min: '1', step: '50', value: String(rosLossX()), style: 'width:90px', title: 'Loss threshold in dollars for "Trades to reach the loss": how many closed trades, in time order inside the selected dates, it took for the running net to fall to this loss' }); lx.addEventListener('change', () => { ROS.lossX = parseFloat(lx.value) || 1000; try { localStorage.setItem('mt4dash-roslossx', String(ROS.lossX)); } catch (e) { /* storage unavailable */ } renderTab(); }); ctl.appendChild(el('label', null, 'Loss threshold $')).appendChild(lx); }
   { const px = el('input', { type: 'number', min: '1', step: '50', value: String(rosProfX()), style: 'width:90px', title: 'Profit target in dollars for "Trades to reach the profit": how many closed trades, in time order inside the selected dates, it took for the running net (profit + commission + swap) to rise to this profit' }); px.addEventListener('change', () => { ROS.profX = parseFloat(px.value) || 1000; try { localStorage.setItem('mt4dash-rosprofx', String(ROS.profX)); } catch (e) { /* storage unavailable */ } renderTab(); }); ctl.appendChild(el('label', null, 'Profit target $')).appendChild(px); }
-  const fo = el('select'); for (const [v, l] of [['', 'All'], ['trades', 'With trades in the period'], ['win', 'In profit'], ['lose', 'At a loss'], ['idle', 'No trades in the period']]) { const o = el('option', { value: v }, l); if (v === ROS.only) o.selected = true; fo.appendChild(o); }
+  const fo = el('select'); for (const [v, l] of [['', 'All'], ['trades', 'With trades in the period'], ['win', 'In profit'], ['lose', 'At a loss'], ['idle', 'No trades in the period'], ['alive', 'Trading now (last trade within its usual rhythm)'], ['quiet', 'Quiet or silent (no trade lately)'], ['nolast', 'No trade at all in the loaded data']]) { const o = el('option', { value: v }, l); if (v === ROS.only) o.selected = true; fo.appendChild(o); }
   fo.addEventListener('change', () => { ROS.only = fo.value; ROS.limit = 48; renderTab(); }); ctl.appendChild(el('label', null, 'Show')).appendChild(fo);
   { const xb = el('button', { type: 'button', class: 'btn small', title: 'Save the list below as an Excel file: all rows (not only the cards on screen), same filters, same order as the sort chosen here' }, '⬇ Export Excel');
     xb.addEventListener('click', () => rosterXlsx(ROS_ROWS)); ctl.appendChild(xb); }
@@ -5605,7 +5690,7 @@ function renderRoster(host, T) {
     return rts.map((o) => rosRouteEntry(e, o));
   };
   let rows = ROSTER[ROS.mode].filter(rosMatch).flatMap(expand)
-    .map((e) => { const arr = e._arr ? e._arr : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const needCov = !!(ROS.flt.cov || {}).on; const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX()); return { e, arr, net, n: arr.length, last, tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: e._arr ? rosMinOpen(arr) : FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null, covM: needCov && sx && e.r === 'FADER' ? rosMissing(e, arr) : null }; });
+    .map((e) => { const arr = e._arr ? e._arr : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const needCov = !!(ROS.flt.cov || {}).on; const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX()); return { e, arr, net, n: arr.length, last, live: rosLive(e.a, e.m), tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: e._arr ? rosMinOpen(arr) : FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null, covM: needCov && sx && e.r === 'FADER' ? rosMissing(e, arr) : null }; });
   const active = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== ''));
   if (active.length) rows = rows.filter((r) => {
     if (!r.n) return false; const sx = r.sx;
@@ -5613,16 +5698,18 @@ function renderRoster(host, T) {
     for (const [k] of active) { const x = v[k], f = ROS.flt[k]; if (Number.isNaN(x) || x === undefined) return false; if (f.min !== '' && x < parseFloat(f.min)) return false; if (f.max !== '' && x > parseFloat(f.max)) return false; }
     return true;
   });
-  if (ROS.only === 'trades') rows = rows.filter((r) => r.n); else if (ROS.only === 'win') rows = rows.filter((r) => r.n && r.net > 0); else if (ROS.only === 'lose') rows = rows.filter((r) => r.n && r.net < 0); else if (ROS.only === 'idle') rows = rows.filter((r) => !r.n);
+  if (ROS.only === 'trades') rows = rows.filter((r) => r.n); else if (ROS.only === 'win') rows = rows.filter((r) => r.n && r.net > 0); else if (ROS.only === 'lose') rows = rows.filter((r) => r.n && r.net < 0); else if (ROS.only === 'idle') rows = rows.filter((r) => !r.n); else if (ROS.only === 'alive') rows = rows.filter((r) => r.live.level === 'ok'); else if (ROS.only === 'quiet') rows = rows.filter((r) => r.live.level === 'warn' || r.live.level === 'bad'); else if (ROS.only === 'nolast') rows = rows.filter((r) => r.live.level === 'none');
   const dsort = (dir) => (a, b) => (Number.isFinite(b.first) ? 1 : 0) - (Number.isFinite(a.first) ? 1 : 0) || dir * ((a.first || 0) - (b.first || 0));
   const psort = (dir) => (a, b) => (Number.isFinite(b.payoff) ? 1 : 0) - (Number.isFinite(a.payoff) ? 1 : 0) || dir * ((a.payoff || 0) - (b.payoff || 0));
   const finiteFirst = (a, b) => (Number.isFinite(b.eff) ? 1 : 0) - (Number.isFinite(a.eff) ? 1 : 0);
-  const cmp = { eff: (a, b) => finiteFirst(a, b) || b.eff - a.eff, ddLow: (a, b) => (Number.isFinite(b.dd) ? 1 : 0) - (Number.isFinite(a.dd) ? 1 : 0) || a.dd - b.dd, payoff: psort(-1), payoffLow: psort(1), added: dsort(-1), oldest: dsort(1), net: (a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0) || b.net - a.net, loss: (a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0) || a.net - b.net, n: (a, b) => b.n - a.n, tpLow: (a, b) => (Number.isFinite(b.tpN) ? 1 : 0) - (Number.isFinite(a.tpN) ? 1 : 0) || a.tpN - b.tpN, tlLow: (a, b) => (Number.isFinite(b.tlN) ? 1 : 0) - (Number.isFinite(a.tlN) ? 1 : 0) || a.tlN - b.tlN, last: (a, b) => b.last - a.last, magic: (a, b) => String(a.e.m).localeCompare(String(b.e.m), 'en', { numeric: true }), term: (a, b) => { const ia = ROS_PRIO.indexOf(a.e.t), ib = ROS_PRIO.indexOf(b.e.t); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.e.t.localeCompare(b.e.t); } }[ROS.sort];
+  const lastKnown = (a, b) => (Number.isFinite(b.live.last) ? 1 : 0) - (Number.isFinite(a.live.last) ? 1 : 0);
+  const cmp = { lastNew: (a, b) => lastKnown(a, b) || b.live.last - a.live.last, lastOld: (a, b) => lastKnown(a, b) || a.live.last - b.live.last, eff: (a, b) => finiteFirst(a, b) || b.eff - a.eff, ddLow: (a, b) => (Number.isFinite(b.dd) ? 1 : 0) - (Number.isFinite(a.dd) ? 1 : 0) || a.dd - b.dd, payoff: psort(-1), payoffLow: psort(1), added: dsort(-1), oldest: dsort(1), net: (a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0) || b.net - a.net, loss: (a, b) => (b.n ? 1 : 0) - (a.n ? 1 : 0) || a.net - b.net, n: (a, b) => b.n - a.n, tpLow: (a, b) => (Number.isFinite(b.tpN) ? 1 : 0) - (Number.isFinite(a.tpN) ? 1 : 0) || a.tpN - b.tpN, tlLow: (a, b) => (Number.isFinite(b.tlN) ? 1 : 0) - (Number.isFinite(a.tlN) ? 1 : 0) || a.tlN - b.tlN, last: (a, b) => b.last - a.last, magic: (a, b) => String(a.e.m).localeCompare(String(b.e.m), 'en', { numeric: true }), term: (a, b) => { const ia = ROS_PRIO.indexOf(a.e.t), ib = ROS_PRIO.indexOf(b.e.t); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.e.t.localeCompare(b.e.t); } }[ROS.sort];
   rows.sort(cmp); ROS_ROWS = rows;
   const withT = rows.filter((r) => r.n), tot = withT.reduce((a, r) => a + r.net, 0), win = withT.filter((r) => r.net > 0).length;
   host.appendChild(el('p', { class: 'sub' }, help[ROS.mode] + ' Roster updated ' + ROSTER.updated + '. The filters above the tabs (period, account, symbol…) apply to the results.'));
   if (multi) { const got = new Set(rows.map((r) => r.e.m)); const miss = [...wanted].filter((m) => !got.has(m)); host.appendChild(el('p', { class: 'ros-sum' }, wanted.size + ' magic numbers entered · ' + (wanted.size - miss.length) + ' found in this list' + (miss.length ? ' · not found here: ' + miss.join(', ') + ' (try another switch above or Not in roster)' : ''))); }
   host.appendChild(el('p', { class: 'ros-sum' }, rows.length + ' listed · ' + withT.length + ' with trades in the period · ' + win + ' in profit, ' + (withT.length - win) + ' at a loss · together ' + money(tot)));
+  if (ROS.mode !== 'history') { const lc = { ok: 0, warn: 0, bad: 0, none: 0 }; for (const r of rows) lc[r.live.level]++; host.appendChild(el('p', { class: 'ros-sum', title: 'Last trade of each magic in everything loaded (dates do not apply), weekends left out. Trading = within about 3 usual gaps (at least 4 h), Quiet = within 10 usual gaps (at least 24 h), Silent = longer.' }, 'Last trade: ' + lc.ok + ' trading · ' + lc.warn + ' quiet · ' + lc.bad + ' silent · ' + lc.none + ' no trade in the loaded data. Use Sort by → Last trade: oldest first, or Show → Quiet or silent.')); }
   const grid = el('div', { class: 'ros-grid' }); host.appendChild(grid);
   const cap = ROS.mode === 'history' ? ROS.limit : rows.length;   // masters, faders and copy routes are shown in full; only the 565 history entries are paged
   for (const r of rows.slice(0, cap)) grid.appendChild(rosterCard(r.e, r.arr, CB ? CB.get(r.e.a + '|' + r.e.m) || null : null, ROS.mode, r.first));
