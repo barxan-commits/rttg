@@ -2376,14 +2376,15 @@ const minOf = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (
 const maxOf = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; };
 // enrich(row) may return extra fields per row without copying the row; the file is built in chunks (a 400,000 row export must not build one giant string array)
 function exportCSV(cols, rows, name, enrich) {
+  const isT = (c) => c.f === fmtTime || c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key);   // every time column: broker server time, to the second
   const plain = (c, v) => {
     if (v === null || v === undefined) return '';
-    if (c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key)) return Number.isFinite(v) ? fmtTimeS(v) : v;   // broker server time, to the second
+    if (isT(c)) return Number.isFinite(v) ? fmtTimeS(v) : v;
     if (typeof v === 'number') return Number.isFinite(v) ? +v.toFixed(6) : (v === Infinity ? 'inf' : '');
     return v;
   };
   const pv = provenance(), tail = [csvCell(pv.generation), csvCell(pv.archive), csvCell(pv.build)].join(',');   // the data set behind every exported row
-  const parts = [cols.map((c) => csvCell(c.label + (c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key) ? ' (server time)' : ''))).join(',') + ',Data generation,Archive mode,Dashboard build']; let buf = [];
+  const parts = [cols.map((c) => csvCell(c.label + (isT(c) ? ' (server time)' : ''))).join(',') + ',Data generation,Archive mode,Dashboard build']; let buf = [];
   for (const r of rows) {
     const e = enrich ? enrich(r) : null;
     buf.push(cols.map((c) => csvCell(plain(c, e && c.key in e ? e[c.key] : r[c.key]))).join(',') + ',' + tail);
