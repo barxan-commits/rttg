@@ -1,7 +1,10 @@
 """Independent ticket ledger v2 for fader routes: every bucket with its tickets, coverage, closed drawdown, baskets, days.
 Does NOT share code with the dashboard. Written from the Friday handoff definitions.
 
-Usage: python3 -I ledger2.py <feed_dir> <roster_json> <out_json> [cutoff 'YYYY.MM.DD HH:MM:SS'] [from 'YYYY.MM.DD HH:MM:SS']
+Usage: python3 -I ledger2.py <feed_dir> <roster_json> <out_json> [cutoff 'YYYY.MM.DD HH:MM:SS'] [from 'YYYY.MM.DD HH:MM:SS'] [member_from] [member_to]
+  cutoff / from  = the SELECTED dates: a master trade counts only if it closed by the cutoff; a master opened before `from` is "pre-window"
+  member_from / member_to = limit which orders of the route are counted (default: from / cutoff). The Compare panel of two routes of different accounts counts the
+                  orders inside the COMMON window of the two accounts while the selected dates stay open-ended; run the ledger with the window here to check it.
 
 Definitions
   copy      = a trade whose comment (without a trailing [tp]/[sl]/[so]) ends with  [+]#[letters]<6+ digits>
@@ -24,6 +27,8 @@ from pathlib import Path
 feed, roster_file, out_file = sys.argv[1], sys.argv[2], sys.argv[3]
 CUT = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None
 FROM = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else None
+MFROM = sys.argv[6] if len(sys.argv) > 6 and sys.argv[6] else FROM
+MCUT = sys.argv[7] if len(sys.argv) > 7 and sys.argv[7] else CUT
 P_ = lambda s: datetime.strptime(s, '%Y.%m.%d %H:%M:%S')
 
 REF = re.compile(r'^(?P<front>.*?)\s*(?P<plus>\+)?#(?P<tag>[A-Za-z]*)(?P<tk>\d{6,})$')
@@ -85,6 +90,8 @@ for t in T.values():
 
 def cut_ok(ts):
     return CUT is None or ts <= CUT
+def member_ok(ts):
+    return (MFROM is None or ts >= MFROM) and (MCUT is None or ts <= MCUT)
 
 def link(child, ref):
     tk = ref['tk']
@@ -126,9 +133,7 @@ members = []
 for key, t in T.items():
     if (t['acct'], t['magic']) not in fader_set:
         continue
-    if FROM and t['close'] < FROM:
-        continue
-    if not cut_ok(t['close']):
+    if not member_ok(t['close']):
         continue
     ref = parse_ref(t['comment'])
     if not ref:
@@ -155,7 +160,13 @@ for m in masters:
 def tick_list(cs):
     return sorted(c['child'][1] for c in cs)
 
-out = {'cutoff': CUT, 'from': FROM, 'routes': {}}
+acct_win = {}
+for t in T.values():
+    w = acct_win.setdefault(t['acct'], {'lo': t['open'] or t['close'], 'hi': t['close']})
+    o = t['open'] or t['close']
+    if o < w['lo']: w['lo'] = o
+    if t['close'] > w['hi']: w['hi'] = t['close']
+out = {'cutoff': CUT, 'from': FROM, 'member_from': MFROM, 'member_to': MCUT, 'accounts': acct_win, 'routes': {}}
 for rk, R in routes.items():
     a, m, sa, sm = rk
     row = {k: 0 for k in ('n', 'first_n', 'rep_n', 'pw_n', 'xm_n', 'pwonly_n', 'xo_n', 'await_n', 'pre_n', 'unres_n', 'other_n')}

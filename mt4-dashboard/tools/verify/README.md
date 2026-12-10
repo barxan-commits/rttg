@@ -7,7 +7,11 @@ Everything here reads data and the dashboard page only. Nothing publishes or cha
 1. `ledger2.py` — independent ticket ledger written from the handoff definitions (shares no code with the dashboard; only the
    roster JSON is shared input). One entry per route: every bucket with its tickets, coverage, closed drawdown, baskets, days.
 
-       python3 -I ledger2.py <feed_dir> roster_src.json out/ledger2.json ["YYYY.MM.DD HH:MM:SS" cutoff] ["YYYY.MM.DD HH:MM:SS" from]
+       python3 -I ledger2.py <feed_dir> roster_src.json out/ledger2.json ["YYYY.MM.DD HH:MM:SS" cutoff] ["YYYY.MM.DD HH:MM:SS" from] [member_from] [member_to]
+
+   Per route it also carries the closed drawdown of the matched first copies (`dd`, `net_dd`) AND of every closed order of the route (`dd_all`, `net_dd_all`);
+   `accounts` holds the first open / last close of each account's loaded trades (the data window the Compare panel intersects). `member_from` / `member_to`
+   limit which orders are counted without changing the selected dates (used for the cross-account Compare check).
 
    `<feed_dir>` holds `trades_<account>_<yyyy-MM>[_pN].csv.gz` files exactly as in the `_DASHBOARD` folder.
 
@@ -27,6 +31,32 @@ Everything here reads data and the dashboard page only. Nothing publishes or cha
    and `failures.txt` (every mismatching value, and the mismatching tickets where the workbook's Tickets sheet is involved).
    Cash is compared to one cent, counts and ticket sets exactly; a blank capture must carry the same reason on every surface.
 
+   The check is strict: a required column / tile / row / workbook header (closed DD and net ÷ closed DD, matched first copies AND all orders) that is **missing**
+   is a FAIL, an eligible route (roster fader with orders and an assigned master) that is in no Compare pair is a FAIL, a Compare pair that **threw** fails both of its
+   routes, a route that is populated on the Roster or in the workbook but unknown to the ledger is a FAIL row, and the exit code is 1 on any failure.
+
+4. `rank_collect.mjs` + `rank_check.py` — the ranking regression: every named sort (net ÷ closed DD, net, closed DD; each for matched first copies and for all
+   orders) on the screen AND in the saved workbook against the ledger's unrounded values (unknown last), both T15 routes (7691 / 7692 → master 2604172) in every
+   sort with the six values read back from Excel, a threshold on each population keeping exactly the routes the ledger says, and the Compare rows.
+
+       node rank_collect.mjs <feed_dir> <index.html> <out_dir> <ledger2.json> [routeA routeB]
+       python3 -I rank_check.py <out_dir> <ledger2.json>
+
+5. `cross_collect.mjs` + `cross_compare_check.py` — Compare of routes of two DIFFERENT accounts on their common window: the window is derived from the data files,
+   the ledger is re-run limited to it, and every row of the panel is compared (whole-period rows against the whole-period ledger).
+
+       node cross_collect.mjs <feed_dir> <index.html> <out_dir>
+       python3 -I cross_compare_check.py <out_dir> <feed_dir> roster_src.json
+
+6. `refresh_test.mjs` — interrupted / failed refreshes keep the last verified generation with its original source (Google Drive stub and offline folder-handle stub):
+   manifest gone from the final listing, final listing throws, manifest changed during the read, data file rewritten during the read, count mismatch, unreadable
+   and invalid manifest; plus recovery, a first load with nothing complete on screen, and the manual import mode. Asserts the completion flag, generation id /
+   digest / manifest, the internal source, the reason on screen (banner, header, Files tab), the CSV and workbook provenance, the refresh signature and the retry.
+
+       node refresh_test.mjs <feed_dir> <index.html>
+
+`run_all.sh <feed_dir> <index.html> roster_src.json <work_dir>` runs the four release cases, the ranking, cross-account and refresh checks and the regressions below.
+
 ## Regression cases (run with `dash_eval.mjs <feed_dir> <index.html> <case.js> [file-regex]`)
 
 | script | what it proves |
@@ -40,6 +70,6 @@ Everything here reads data and the dashboard page only. Nothing publishes or cha
 | `identity_test.js` | account + magic is the default strategy identity; fleet aggregates are labelled; Compare shows sample counts per unit |
 | `fa_check.js`, `variants_sort.js` | Fader analysis labels / master dollars once; unknown sorts last; net ÷ DD never mixes with dollars |
 | `equity_test.mjs` | peak then trough inside one 5-minute slot, trough then peak, compressed feed flagged as lower bound |
-| `loader_test.mjs` | stubbed Drive: pinned generation, archive mode, incomplete reads kept behind the last complete generation, retry without a metadata change, file-order independence |
+| `loader_test.mjs` | exploratory (prints observations): stubbed Drive, pinned generation, archive mode, incomplete reads kept behind the last complete generation, retry without a metadata change, file-order independence. The asserting version of the failure cases is `refresh_test.mjs` |
 | `alive_test.js` (run with `dash_eval2.mjs`, which also feeds `health_events.csv.gz`, `status_all.txt`, `sync_all.txt`, `open_now.csv.gz`) | Last trade / alive verdict per fader, heartbeat attribution through order tickets, sort and filter on it |
 | `smoke_tabs.mjs` | every tab and roster mode renders without a page error |
