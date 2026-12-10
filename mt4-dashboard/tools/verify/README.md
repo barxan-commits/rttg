@@ -92,3 +92,39 @@ artifact and the connector.
 The ledger (`ledger2.py <gen>/files roster.json out.json`) reads the same folder: trades and `archive_trades_` copies with the duplicate-ticket rule, `open_now.csv.gz` (a master trade that is
 still open is "awaiting master close" and a master for coverage; open copies of a route count as copied), `equity_` / `archive_equity_` snapshots for the account windows, cut tickets only through the
 roster source magics of the same account. Floating drawdown per route is not recorded: every card, the workbook column and the Compare panel must say so (`release_table.py` fails otherwise).
+
+## Candidate with observed copies (configured + observed routes on every surface)
+
+The candidate that shows observed copy groups (faders that are not in the roster file) and the closed orders of configured faders without a recognised link changes which routes are listed, not
+how they are matched. The checks therefore require **the union of observed and configured routes with orders on every surface** and have no Feed-only / Roster-only exemptions any more:
+
+* `release_table.py` — every ledger route with orders must be on the Feed, on a Roster card and in the saved workbook (Compare when it has orders and an assigned source); a missing route, a route
+  listed twice (Feed rows, Roster cards and workbook rows are counted, not just keyed) and a route that is not in the ledger and not a configured idle route (roster fader + one of its own source masters) are
+  FAILs per surface even where the grand totals balance; the grand totals (orders, net) of Feed, Roster cards and workbook are compared with the ledger as well. Observed routes must say so: card name
+  "Observed copy …", settings chip "unknown (not in the roster)", workbook Label / Status / blank "Source masters (roster)", and the Compare rows of the settings section blank / "not established" /
+  "not stated" — a default is never presented as an observation. A route with no recognised copy order carries "unverified: no recognised copy orders" (all orders unrecognised) or
+  "unassigned (no master link)". The release table has a `kind` column (configured / configured, unassigned / observed / observed, unassigned).
+* `staging_run_release.sh <page> <gen> <out_root> <roster.json> base cut from narrow` — ledger + collection + table for the whole data, a cutoff (a master closing after it leaves its copies "awaiting
+  master close"), a from-date and a window in which most routes have no order (idle rows: configured routes only, on the Roster and in the workbook, never on the Feed).
+* `make_observed_variant.py` — the same page and roster file with chosen roster faders removed, so that the dashboard treats them as observed (used for an observed multi-master route, an observed T15 pair and an
+  observed missing-source row; none of these exists as an observed route in the real data).
+* `staging_switch.mjs` + `switch_check.py` — one open page, the stand-in connector pointed at the next generation and the page's own "Refresh from Drive" pressed: the route sets of Feed, Roster cards and the
+  page's observed entries must equal the ledger of each generation, observed rows of a route that has no orders any more must be gone (also from the workbook), and a Compare selection made before the switch must
+  neither throw nor show numbers for a vanished route. `make_gen_minus_account.py` derives such a generation from a real one (same files minus one account, new manifest).
+* `legacy_analysis.py` — checks the reviewer's list of underscore-suffix copier candidates (`<PREFIX>_<ticket>` comments) against the trade files: ticket unique, account / magic, symbol, side, parent opened first,
+  delay, parents used twice, whether the parent is itself a recognised copy; lists the remaining orders of the unassigned groups individually. It documents evidence only; no link is created.
+* `staging_edge.mjs` — edge cases on a generation read by the page itself: no NaN / undefined / [object / Infinity on any Feed row, Roster card (details opened, tooltips included) or Compare panel (roster text that itself says
+  "undefined" is counted and reported, not hidden); empty threshold filters keep every route, an impossible bound keeps none and nothing throws; Compare on a route without orders, on two such routes, on routes without a source,
+  on an observed route next to a configured one; observed cards never say "Settings: saved", "roster says" or an EA version; accounts with orders and no equity snapshot render. `make_gen_minus_account.py <src> <dst> equity_<account> …`
+  derives a generation without one account's equity snapshots for that case.
+* `diff_surfaces.py <out_dir_build1> <out_dir_build2>` — differential of two builds on the same generation: every Feed cell, Roster tile / tooltip / chip / row, Compare row and every cell of the all-route and per-account workbooks.
+  A NUMBER difference fails; wording differences are listed (used to prove that a label patch changes no number).
+* `exceptions_report.py` — per-route account of a list of exception groups against the ledgers of several generations and the surfaces of the generation checked (substitutions, new / vanished routes, amounts that moved, labels shown).
+* `make_gen_publication_window.py` / `make_gen_renamed.py` — the folder during and after the publication of the next generation when its trade files carry generation-specific names (suffix `trades_<a>_<ym>.<tag>.csv.gz` or
+  prefix `<tag>_trades_<a>_<ym>.csv.gz`): before the manifest switch the page must keep reading the current generation; after it the page must read the new one. Results of this run are in the staging report.
+* `probe_state.mjs <page> <gen_dir> <seconds>` — opens the page on a stand-in generation and prints what it says after a fixed time even when it never becomes complete (provenance, refresh text, problems, file kinds).
+
+Result of the generation-name experiment (trades files only, generation of 2026-12-10T13:42:03Z, page build c): with the next generation's changed trade files next to the current one under names with the tag BEFORE the extension
+(`trades_<a>_<ym>.<tag>.csv.gz`) and the current manifest, the page reads the current generation complete and ignores the unlisted files (it lists them as orphans); after the manifest switch (manifest lists the tagged names)
+it reads the new generation complete with the same digest. With the tag as a PREFIX (`<tag>_trades_<a>_<ym>.csv.gz`) the page does not recognise the files as trade files: before the switch it ignores them, after the switch the count check
+fails closed (manifest 673,876 vs 656,429 market rows read) and, with no earlier complete generation, the figures are shown as NOT complete.

@@ -41,21 +41,24 @@ out.feed = await p.evaluate(() => {
 console.log('feed rows', Object.keys(out.feed.rows).length, 'of', out.feed.total, 'in', out.feed.pages, 'pages · duplicate keys', out.feed.dupKeys); tick('feed', t0);
 
 // ---------------- B. Roster -> Faders (one row per fader <-> master)
+// Every card is read, and so is the card COUNT and any route key that appears on more than one card (the dictionary below would hide a duplicate): release_table.py fails a duplicate.
 t0 = Date.now();
-out.roster = await p.evaluate(() => {
+const ros = await p.evaluate(() => {
   state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = ''; ROS.only = ''; ROS.flt = {}; ROS.limit = 100000; ROS.cmp = []; renderTab();
-  const cards = {}; const want = /^(Loss captured|Matched trades|Missing copies)/;
-  for (const c of document.querySelectorAll('.ros-card[data-route]')) {
-    const o = { tiles: {}, tips: {}, rows: [] };
-    for (const t of c.querySelectorAll('.ros-tile')) { const l = t.querySelector('.label').textContent.trim(); o.tiles[l] = t.querySelector('.value').textContent.trim(); o.tips[l] = t.title || ''; }
+  const cards = {}; const dups = []; const want = /^(Loss captured|Matched trades|Missing copies)/; const all = [...document.querySelectorAll('.ros-card[data-route]')];
+  const txt = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  for (const c of all) {
+    const o = { tiles: {}, tips: {}, cls: {}, rows: [], name: txt(c.querySelector('.ros-name')), chips: [...c.querySelectorAll('.ros-chip')].map(txt) };
+    for (const t of c.querySelectorAll('.ros-tile')) { const l = t.querySelector('.label').textContent.trim(); o.tiles[l] = t.querySelector('.value').textContent.trim(); o.tips[l] = t.title || ''; o.cls[l] = t.className + ' | ' + t.querySelector('.value').className; }
     const det = c.querySelector('details.ros-det');
     if (det) { det.open = true; det.dispatchEvent(new Event('toggle')); for (const d of det.querySelectorAll('details')) { const sm = d.querySelector('summary'); if (sm && want.test(sm.textContent)) { d.open = true; d.dispatchEvent(new Event('toggle')); } } }
     for (const tr of c.querySelectorAll('details.ros-det tr')) { const cells = [...tr.children].map((x) => x.textContent.replace(/\s+/g, ' ').trim()); if (cells.length >= 2 && cells[0]) o.rows.push([cells[0], cells.slice(1)]); }
-    cards[c.getAttribute('data-route')] = o;
+    const k = c.getAttribute('data-route'); if (cards[k]) dups.push(k); cards[k] = o;
   }
-  return cards;
+  return { cards, meta: { count: all.length, unique: Object.keys(cards).length, dups } };
 });
-console.log('roster cards', Object.keys(out.roster).length); tick('roster', t0);
+out.roster = ros.cards; out.rosterMeta = ros.meta;
+console.log('roster cards', ros.meta.count, 'unique', ros.meta.unique, 'duplicates', ros.meta.dups.length); tick('roster', t0);
 
 // ---------------- C. Compare: pairs of routes of the same receiver account
 t0 = Date.now();
@@ -64,6 +67,11 @@ const pairs = await p.evaluate(() => {
   for (const r of FD_ROWS) { if (!r.sa || r.sa === 'unassigned' || r.sa === 'all routes' || !(r.n > 0) || !rosFind(r.key)) continue; const k = r.account; let a = by.get(k); if (!a) by.set(k, a = []); a.push(r); }
   const pr = [];
   for (const [acc, rs] of by) { rs.sort((x, y) => y.n - x.n || (x.key < y.key ? -1 : 1)); for (let i = 0; i < rs.length; i += 2) { const a = rs[i], bb = rs[i + 1] || rs[0]; if (a.key !== bb.key) pr.push([a.key, bb.key]); } }
+  // routes WITHOUT a source (the missing-source rows): not eligible for the comparison rules, but the panel can still be opened on them (the Compare button is on every card), so every one of
+  // them is put side by side with another route of its account (an eligible one when there is one) and must show its own numbers and no matched figure
+  const un = new Map();
+  for (const r of FD_ROWS) { if (r.sa !== 'unassigned' || !(r.n > 0) || !rosFind(r.key)) continue; let a = un.get(r.account); if (!a) un.set(r.account, a = []); a.push(r); }
+  for (const [acc, rs] of un) { rs.sort((x, y) => y.n - x.n || (x.key < y.key ? -1 : 1)); const elig = (by.get(acc) || [])[0]; for (let i = 0; i < rs.length; i += 2) { const a = rs[i], bb = rs[i + 1] || elig; if (bb && a.key !== bb.key) pr.push([a.key, bb.key]); } }
   return pr;
 });
 console.log('compare pairs to build', pairs.length);

@@ -8,6 +8,13 @@ Strict by design (a value that is not on a surface is a FAIL, never a silent ski
   * every eligible route (a roster fader with orders and an assigned master) must be in at least one Compare pair that did not throw; a pair that threw fails both routes
   * a route that is POPULATED on the Roster cards or in the saved workbook but unknown to the independent ledger is a FAIL row
   * the run is only PASS when no route failed and no global requirement failed
+
+Route sets (the build that shows observed copies and configured faders with closed orders on every surface): there are NO Feed-only or Roster-only exemptions any more.
+  * every ledger route with orders (observed or configured, assigned or unassigned) must be on the Feed, on a Roster card, in the saved workbook, and in a Compare pair when it
+    is eligible (orders and an assigned source); a missing route, a route listed twice, and a route that is not in the ledger and is not a configured idle route are all FAILs,
+    on each surface separately, even where the grand totals balance
+  * a Roster card / workbook row without orders is only valid as a configured idle route (roster fader, master from its own source list)
+  * observed routes (fader magic not in the roster file) must say so: name, status, settings and Compare rows show "unknown", never a default presented as an observation
 """
 import csv, json, re, sys
 from decimal import Decimal as D
@@ -22,6 +29,17 @@ S = json.load(open(out_dir + '/surfaces.json'))
 L = json.load(open(ledger_file))['routes']
 roster = json.load(open(roster_file, encoding='utf-8'))
 roster_faders = {(e['a'], str(e['m'])) for e in roster['faders']}
+rf_src = {}
+for e in roster['faders']:
+    rf_src.setdefault((e['a'], str(e['m'])), set()).update(x.strip() for x in str(e.get('src') or '').split(',') if x.strip())
+def valid_idle(k):
+    """a route without orders may be listed on the Roster / in the workbook only as a configured route: roster fader + one of its own source masters (or no source at all)"""
+    p = k.split('|')
+    if len(p) == 2: return (p[0], p[1]) in roster_faders and not rf_src.get((p[0], p[1]))
+    return len(p) == 4 and (p[0], p[1]) in roster_faders and p[3] in rf_src.get((p[0], p[1]), set())
+def kind_of(k):
+    p = k.split('|'); cfg = (p[0], p[1]) in roster_faders
+    return ('configured' if cfg else 'observed') + (', unassigned' if len(p) == 4 and p[2] == '' else '')
 
 def num(s):
     if s is None: return None
@@ -195,8 +213,9 @@ BUCKET_LABEL = {'First copy (matched)': 'first', 'Repeated base copy': 'rep', 'P
 wb = read(out_dir + '/workbook.xlsx')
 sheet = [k for k in wb if k.startswith('Roster')][0]
 RS = wb[sheet]; H = {h: i for i, h in enumerate(RS[0])}
-XR = {}
+XR = {}; XR_DUP = []
 for row in RS[1:]:
+    if row[H['Route key']] in XR: XR_DUP.append(row[H['Route key']])
     XR[row[H['Route key']]] = row
 TS = wb.get('Tickets'); TH = {h: i for i, h in enumerate(TS[0])} if TS else {}
 XT = {}; XT_SRC = {}
@@ -270,7 +289,7 @@ for pk, v in S['compare'].items():
         continue
     for i, k in enumerate(v['keys']): cmp_by_route.setdefault(k, []).append((pk, v, i))
 def k_in_feed(k): return k in S['feed']['rows']
-table = []; fails = []; NONCOPY_FEED = []
+table = []; fails = []
 GLOBAL = []     # requirements of the run as a whole: any entry makes the run a FAIL
 if not S['feed']['rows']: GLOBAL.append('Feed / Faders: no rows were read')
 if not S['roster']: GLOBAL.append('Roster -> Faders: no route cards were read')
@@ -285,15 +304,98 @@ def xlsx_populated(k):
 keys = sorted(set(L) | set(S['feed']['rows']))
 extra_keys = sorted(k for k in (set(S['roster']) | set(XR)) if k not in L and k not in S['feed']['rows'] and (roster_populated(k) or xlsx_populated(k)))   # populated on a surface, unknown to the ledger
 keys = sorted(set(keys) | set(extra_keys))
+# ---- route sets: Feed, Roster cards and workbook rows must be EXACTLY the ledger's routes with orders (a configured route without orders is valid only on the Roster / in the workbook)
+EXP = {k for k, r_ in L.items() if r_['n'] > 0}
+_feed_keys, _card_keys, _xl_keys = set(S['feed']['rows']), set(S['roster']), set(XR)
+def _first(ks): return ', '.join(k.replace('|', '/') for k in sorted(ks)[:3])
+SETS = {}
+if only is None:
+    fd = S['feed']; rm = S.get('rosterMeta')
+    miss = EXP - _feed_keys; unexp = _feed_keys - EXP; SETS['feed'] = (len(miss), len(unexp))
+    if miss: GLOBAL.append('Feed / Faders: %d route(s) with orders are missing (first: %s)' % (len(miss), _first(miss)))
+    if unexp: GLOBAL.append('Feed / Faders: %d unexpected route(s), not in the ledger (first: %s)' % (len(unexp), _first(unexp)))
+    if fd.get('dupKeys') is None: GLOBAL.append('Feed / Faders: the collector did not count duplicate rows')
+    elif fd['dupKeys']: GLOBAL.append('Feed / Faders: %d route row(s) are listed more than once' % fd['dupKeys'])
+    if fd.get('total') is not None and not (fd['total'] == fd.get('shown') == len(fd['rows'])): GLOBAL.append('Feed / Faders: table rows %s, rows read %s and distinct routes %d differ' % (fd.get('total'), fd.get('shown'), len(fd['rows'])))
+    miss = EXP - _card_keys; unexp = {k for k in _card_keys - EXP if not valid_idle(k) or roster_populated(k)}; SETS['roster'] = (len(miss), len(unexp))
+    if rm is None: GLOBAL.append('Roster -> Faders: the collector did not count the cards (cannot rule out a duplicate)')
+    elif rm['count'] != rm['unique'] or rm['dups']: GLOBAL.append('Roster -> Faders: %d card(s) for %d distinct route(s); duplicated: %s' % (rm['count'], rm['unique'], _first(rm['dups'])))
+    if miss: GLOBAL.append('Roster -> Faders: %d route(s) with orders have no card (first: %s)' % (len(miss), _first(miss)))
+    if unexp: GLOBAL.append('Roster -> Faders: %d unexpected card(s): not a ledger route and not a configured idle route (first: %s)' % (len(unexp), _first(unexp)))
+    miss = EXP - _xl_keys; unexp = {k for k in _xl_keys - EXP if not valid_idle(k) or xlsx_populated(k)}; SETS['excel'] = (len(miss), len(unexp))
+    if XR_DUP: GLOBAL.append('saved workbook: %d route row(s) are listed more than once (first: %s)' % (len(XR_DUP), _first(set(XR_DUP))))
+    if miss: GLOBAL.append('saved workbook: %d route(s) with orders have no row (first: %s)' % (len(miss), _first(miss)))
+    if unexp: GLOBAL.append('saved workbook: %d unexpected row(s): not a ledger route and not a configured idle route (first: %s)' % (len(unexp), _first(unexp)))
+    if _xl_keys != _card_keys: GLOBAL.append('saved workbook and Roster cards list different routes (only workbook %d, only cards %d; first: %s / %s)' % (len(_xl_keys - _card_keys), len(_card_keys - _xl_keys), _first(_xl_keys - _card_keys), _first(_card_keys - _xl_keys)))
+    for acct_, ch_ in sorted((S.get('chunks') or {}).items()):
+        n_cards = sum(1 for k in _card_keys if k.split('|')[0] == acct_)
+        if ch_.get('foreign') or ch_.get('routes') != n_cards: GLOBAL.append('per-account workbook %s: %s route(s) exported for %d card(s), %s foreign' % (acct_, ch_.get('routes'), n_cards, ch_.get('foreign')))
+    # grand totals (a surface that balances in total but lists a wrong route set already failed above)
+    t_n = sum(r_['n'] for r_ in L.values()); t_net = sum(D(r_['net_all']) for r_ in L.values())
+    f_n = sum(int(num(rw.get('Orders')) or 0) for rw in fd['rows'].values()); f_net = sum(num(rw.get('Total fader net $')) or 0 for rw in fd['rows'].values())
+    x_n = sum(int(rw[H['Orders']] or 0) for rw in XR.values() if 'Orders' in H); x_net = sum(float(rw[H['Net $ (all orders)']] or 0) for rw in XR.values() if 'Net $ (all orders)' in H)
+    c_net = sum(num(cd['tiles'].get('Net · all orders')) or 0 for cd in S['roster'].values())
+    TOTALS = {'ledger': (t_n, float(t_net)), 'feed': (f_n, f_net), 'roster cards': (None, c_net), 'workbook': (x_n, x_net)}
+    if f_n != t_n: GLOBAL.append('grand total of orders: Feed %d vs ledger %d' % (f_n, t_n))
+    if x_n != t_n: GLOBAL.append('grand total of orders: workbook %d vs ledger %d' % (x_n, t_n))
+    if abs(f_net - float(t_net)) > 0.0051 * max(1, len(fd['rows'])): GLOBAL.append('grand total net: Feed %.2f vs ledger %.2f' % (f_net, float(t_net)))
+    if abs(x_net - float(t_net)) > 0.01 + 1e-6 * max(1, len(XR)): GLOBAL.append('grand total net: workbook %.2f vs ledger %.2f' % (x_net, float(t_net)))
+    if abs(c_net - float(t_net)) > 0.0051 * max(1, len(S['roster'])): GLOBAL.append('grand total net: Roster cards %.2f vs ledger %.2f' % (c_net, float(t_net)))
 if only is not None: keys = [k for k in keys if k in only]
 elig_by_acct = {}
 for k, rr in L.items():
     a_, m_ = k.split('|')[:2]
-    if rr['n'] > 0 and k.split('|')[2] != '' and (a_, m_) in roster_faders: elig_by_acct.setdefault(a_, []).append(k)
+    if rr['n'] > 0 and k.split('|')[2] != '': elig_by_acct.setdefault(a_, []).append(k)
+# ------------------------------------------------------------------ observed / unassigned wording (a default must never be presented as an observation)
+OBS_CMP_BLANK = ['Key settings', 'Account', 'Configuration', 'Deployment check', 'Trade selection', 'Close handling', 'Wait on close', 'Source protection', 'Daily guard', 'Extra copies', 'Entry age', 'Rollover']
+def check_labels_roster(rk, r, card, observed):
+    c = Chk(); name = card.get('name') or ''; chips = ' | '.join(card.get('chips') or []); p = rk.split('|'); unassigned = len(p) == 4 and p[2] == ''
+    if observed:
+        c.text('observed card name', name.startswith('Observed copy'), 'card name %r' % name[:100])
+        c.text('observed card settings chip', 'Settings: unknown (not in the roster)' in chips, 'chips %r' % chips[:200])
+        c.text('observed card must not claim saved settings', 'Settings: saved' not in chips and 'Settings: not available' not in chips, 'chips %r' % chips[:200])
+        for lab in ('Lot ratio (extras)', 'Extra orders'):
+            cl = (card.get('cls') or {}).get(lab)
+            if cl is not None: c.text('observed card tile "%s" must not be flagged as a breach of a roster setting' % lab, 'neg' not in cl, 'class %r' % cl)
+    else:
+        c.text('configured card keeps its saved-settings chip', 'Settings: saved' in chips or 'Settings: not available' in chips, 'chips %r' % chips[:200])
+        c.text('configured card is not called observed', 'Observed copy' not in name, 'card name %r' % name[:100])
+    if unassigned:
+        want = 'unverified: no recognised copy orders' if b_n(r, 'other') == r['n'] else 'unassigned (no master link)'
+        c.text('unassigned route label', ('\u2190 ' + want) in name, 'card name %r, ledger says %r' % (name[-90:], want))
+    elif len(p) == 4:
+        c.text('master label', ('\u2190 master ' + p[3]) in name and (p[2] == p[0] or ('(account ' + p[2] + ')') in name), 'card name %r' % name[-90:])
+    return c
+def check_labels_xlsx(rk, r, observed):
+    c = Chk(); row = XR[rk]; g = lambda h: row[H[h]] if h in H and H[h] < len(row) else None; p = rk.split('|')
+    if len(p) == 4:
+        c.text('workbook identity columns', (tk(g('Receiver account')), tk(g('Fader / magic')), tk(g('Source account')), tk(g('Master magic'))) == tuple(p), 'workbook identity %r vs route key %r' % ((g('Receiver account'), g('Fader / magic'), g('Source account'), g('Master magic')), p))
+    if observed:
+        c.text('observed row: label', g('Label') == 'Observed copy', 'Label %r' % g('Label'))
+        c.text('observed row: status', g('Status') == 'Observed from trades', 'Status %r' % g('Status'))
+        c.text('observed row: no roster source masters', g('Source masters (roster)') in (None, ''), 'Source masters (roster) %r' % g('Source masters (roster)'))
+        c.text('observed row: what it does', str(g('What it does') or '').startswith('Copy evidence from the feed. Settings and deployment unknown'), 'What it does %r' % g('What it does'))
+    else:
+        c.text('configured row is not labelled observed', g('Label') != 'Observed copy' and g('Status') != 'Observed from trades', 'Label %r Status %r' % (g('Label'), g('Status')))
+    return c
+def check_compare_observed(rows, i):
+    c = Chk(); g = lambda lab: (rows.get(lab) or [None, None])[i]
+    for lab in OBS_CMP_BLANK:
+        v = g(lab)
+        if v is not None: c.text('Compare row "%s" of an observed route is blank' % lab, v in ('\u2013', '-', ''), 'shows %r' % v)
+    for lab, test in (('EA version', lambda v: v.startswith('not established')), ('Status', lambda v: v == 'Observed from trades'), ('What it does', lambda v: v.startswith('Copy evidence from the feed. Settings and deployment unknown')),
+                      ('Master profit cap (source master)', lambda v: v.startswith('not stated')), ("Fader's independent guards", lambda v: v.startswith('not stated')), ('Copy scope', lambda v: v.startswith('not stated')),
+                      ('Extra (+#) orders (orders \u00b7 profit)', lambda v: 'roster says' not in v), ('Observed equity drawdown (incl. floating, period)', lambda v: v.startswith('not recorded per magic'))):
+        v = g(lab)
+        if v is not None: c.text('Compare row "%s" of an observed route says unknown / not stated' % lab, test(str(v)), 'shows %r' % v)
+    return c
+def merge(c, d):
+    c.bad += d.bad; c.n += d.n; return c
+
 for rk in keys:
     a, m = rk.split('|')[:2]
-    r = L.get(rk); inr = (a, m) in roster_faders
-    res = {'route': rk}; maxd = 0.0; tdiff = 0; allbad = []
+    r = L.get(rk); observed = (a, m) not in roster_faders
+    res = {'route': rk, 'kind': kind_of(rk)}; maxd = 0.0; tdiff = 0; allbad = []
     def put(surface, chk, note=''):
         global maxd
         if chk is None: res[surface] = 'n/a'; res[surface + '_note'] = note; return
@@ -304,30 +406,31 @@ for rk in keys:
         where = [w for w, f in (('Feed', k_in_feed(rk)), ('Roster card', roster_populated(rk)), ('saved workbook', xlsx_populated(rk))) if f]
         allbad.append('route is populated on %s but is not in the independent ledger' % (' / '.join(where) or 'a surface'))
     else:
+        # no exemption: the route must be on every surface (Compare: when eligible), observed or configured, assigned or not
         row = S['feed']['rows'].get(rk)
-        noncopy_only = r['n'] > 0 and rk.split('|')[2] == '' and b_n(r, 'other') == r['n']
         if row: put('feed', check_feed(rk, r, row))
-        elif noncopy_only: res['feed'] = 'n/a'; res['feed_note'] = 'no copy order (all %d orders are "not recognised as a copy"): the Feed lists routes by their copy orders' % r['n']; NONCOPY_FEED.append(rk)
-        else: res['feed'] = 'FAIL(missing)'; allbad.append('[feed] route not shown in Feed/Faders')
-        if not inr: res['roster'] = res['excel'] = res['compare'] = 'n/a'; res['note'] = 'not a roster fader: Feed only'
-        else:
-            card = S['roster'].get(rk)
-            put('roster', check_roster(rk, r, card)) if card else (res.__setitem__('roster', 'FAIL(missing)'), allbad.append('[roster] route has no card in Roster -> Faders'))
-            eligible = r['n'] > 0 and rk.split('|')[2] != ''
-            if cmp_by_route.get(rk) or cmp_err.get(rk):
-                cs = [check_compare_side(rk, r, v['rows'], i) for (pk, v, i) in cmp_by_route.get(rk, [])]
-                for pk, e in cmp_err.get(rk, []):
-                    ce = Chk(); ce.n += 1; ce.bad.append('the Compare panel threw for pair %s: %s' % (pk.replace('|', '/'), str(e)[:120])); cs.append(ce)
-                worst = max(cs, key=lambda x: len(x.bad)); put('compare', worst)
-                res['compare_pairs'] = len(cs)
-            elif eligible and len(elig_by_acct.get(a, [])) <= 1:
-                res['compare'] = 'n/a'; res['compare_note'] = 'only eligible route of its receiver account: no same-account pair exists (cross-account pairs are checked by cross_compare_check.py)'
-            elif eligible:
-                res['compare'] = 'FAIL(no pair)'; allbad.append('[compare] an eligible route (roster fader with orders and an assigned master) is in no Compare pair')
-            else: res['compare'] = 'n/a'; res['compare_note'] = 'not eligible for Compare (no orders or no assigned master)'
-            if rk in XR:
-                cx, td = check_xlsx(rk, r); tdiff += td; put('excel', cx)
-            else: res['excel'] = 'FAIL(missing)'; allbad.append('[excel] route not in the saved workbook')
+        else: res['feed'] = 'FAIL(missing)'; allbad.append('[feed] route with %d orders is not shown in Feed/Faders' % r['n'])
+        card = S['roster'].get(rk)
+        if card: put('roster', merge(check_roster(rk, r, card), check_labels_roster(rk, r, card, observed)))
+        else: res['roster'] = 'FAIL(missing)'; allbad.append('[roster] route with %d orders has no card in Roster -> Faders' % r['n'])
+        eligible = r['n'] > 0 and rk.split('|')[2] != ''
+        if cmp_by_route.get(rk) or cmp_err.get(rk):
+            cs = []
+            for (pk, v, i) in cmp_by_route.get(rk, []):
+                ck = check_compare_side(rk, r, v['rows'], i)
+                cs.append(merge(ck, check_compare_observed(v['rows'], i)) if observed else ck)
+            for pk, e in cmp_err.get(rk, []):
+                ce = Chk(); ce.n += 1; ce.bad.append('the Compare panel threw for pair %s: %s' % (pk.replace('|', '/'), str(e)[:120])); cs.append(ce)
+            worst = max(cs, key=lambda x: len(x.bad)); put('compare', worst)
+            res['compare_pairs'] = len(cs)
+        elif eligible and len(elig_by_acct.get(a, [])) <= 1:
+            res['compare'] = 'n/a'; res['compare_note'] = 'only eligible route of its receiver account: no same-account pair exists (cross-account pairs are checked by cross_compare_check.py)'
+        elif eligible:
+            res['compare'] = 'FAIL(no pair)'; allbad.append('[compare] an eligible route (orders and an assigned master) is in no Compare pair')
+        else: res['compare'] = 'n/a'; res['compare_note'] = 'not eligible for Compare (no orders or no assigned master): the panel is not offered for it'
+        if rk in XR:
+            cx, td = check_xlsx(rk, r); tdiff += td; put('excel', merge(cx, check_labels_xlsx(rk, r, observed)))
+        else: res['excel'] = 'FAIL(missing)'; allbad.append('[excel] route with %d orders is not in the saved workbook' % r['n'])
     res['maxdiff'] = round(maxd, 2); res['ticketdiff'] = tdiff
     surf = [res.get(s) for s in ('feed', 'roster', 'compare', 'excel')]
     res['result'] = 'FAIL' if any(x and x.startswith('FAIL') for x in surf) else 'PASS'
@@ -335,14 +438,14 @@ for rk in keys:
     if res['result'] == 'FAIL': fails.append(res)
 
 with open(out_dir + '/release_table.csv', 'w', newline='') as fh:
-    w = csv.writer(fh); w.writerow(['route', 'feed', 'roster', 'compare', 'excel', 'largest dollar difference', 'ticket differences', 'result'])
-    for t in table: w.writerow([t['route'], t.get('feed'), t.get('roster'), t.get('compare'), t.get('excel'), t['maxdiff'], t['ticketdiff'], t['result']])
+    w = csv.writer(fh); w.writerow(['route', 'kind', 'feed', 'roster', 'compare', 'excel', 'largest dollar difference', 'ticket differences', 'result'])
+    for t in table: w.writerow([t['route'], t.get('kind'), t.get('feed'), t.get('roster'), t.get('compare'), t.get('excel'), t['maxdiff'], t['ticketdiff'], t['result']])
 with open(out_dir + '/release_table.md', 'w') as fh:
-    fh.write('| route | feed | roster | compare | Excel | largest $ difference | ticket differences | result |\n|---|---|---|---|---|---:|---:|---|\n')
+    fh.write('| route | kind | feed | roster | compare | Excel | largest $ difference | ticket differences | result |\n|---|---|---|---|---|---|---:|---:|---|\n')
     def pretty(k):   # receiver/fader <- source/master (the pipe-separated key stays in the CSV)
         a = k.split('|')
         return '%s / %s ← %s / %s' % (a[0], a[1], a[2] or 'unassigned', a[3] or '—') if len(a) == 4 else k
-    for t in table: fh.write('| %s | %s | %s | %s | %s | %.2f | %d | %s |\n' % (pretty(t['route']), t.get('feed'), t.get('roster'), t.get('compare'), t.get('excel'), t['maxdiff'], t['ticketdiff'], t['result']))
+    for t in table: fh.write('| %s | %s | %s | %s | %s | %s | %.2f | %d | %s |\n' % (pretty(t['route']), t.get('kind'), t.get('feed'), t.get('roster'), t.get('compare'), t.get('excel'), t['maxdiff'], t['ticketdiff'], t['result']))
 with open(out_dir + '/failures.txt', 'w') as fh:
     for t in fails:
         fh.write('%s  (%s)\n' % (t['route'], ' '.join('%s=%s' % (s, t.get(s)) for s in ('feed', 'roster', 'compare', 'excel'))))
@@ -354,13 +457,15 @@ print('routes', len(table), 'PASS', len(table) - len(fails), 'FAIL', len(fails),
 for g_ in GLOBAL: print('GLOBAL FAIL', g_)
 for s in ('feed', 'roster', 'compare', 'excel'): print('  %-8s PASS %d  FAIL %d  n/a %d' % (s, cnt(s, 'PASS'), cnt(s, 'FAIL'), cnt(s, 'n/a')))
 print('largest dollar difference over all routes: %.2f' % max([t['maxdiff'] for t in table] or [0]))
-_feed = set(S['feed']['rows']); _rp = {k for k in S['roster'] if roster_populated(k)}; _xp = {k for k in XR if xlsx_populated(k)}
+_rp = {k for k in S['roster'] if roster_populated(k)}; _xp = {k for k in XR if xlsx_populated(k)}
 _lo = lambda ks: (len(ks), sum(L[k]['n'] for k in ks if k in L), round(sum(float(L[k]['net_all']) for k in ks if k in L), 2))
-print('ROUTE SETS  ledger %d routes (%d orders, net %.2f)' % (len(L), sum(r['n'] for r in L.values()), sum(float(r['net_all']) for r in L.values())))
-print('  Feed %d routes · Roster Faders %d route rows (%d with orders, %d without) · workbook %d rows (%d with orders)' % (len(_feed), len(S['roster']), len(_rp), len(S['roster']) - len(_rp), len(XR), len(_xp)))
-print('  Roster rows == workbook rows: %s · Roster routes with orders == workbook routes with orders: %s' % (set(S['roster']) == set(XR), _rp == _xp))
-print('  on Feed and Roster: %d · Feed only (fader magic not in the roster file): %d routes, %d orders, net %.2f · Roster/workbook only (no copy order, so no Feed row): %d routes, %d orders, net %.2f' % ((len(_feed & _rp),) + (_lo(_feed - _rp)[0], _lo(_feed - _rp)[1], _lo(_feed - _rp)[2]) + (_lo(_rp - _feed)[0], _lo(_rp - _feed)[1], _lo(_rp - _feed)[2])))
-print('  routes populated on a surface but unknown to the ledger: %d' % len((_feed | _rp | _xp) - set(L)))
+print('ROUTE SETS  ledger %d routes with orders (%d orders, net %.2f)' % (len(L), sum(r['n'] for r in L.values()), sum(float(r['net_all']) for r in L.values())))
+for kd in ('configured', 'configured, unassigned', 'observed', 'observed, unassigned'):
+    ks = {k for k in L if kind_of(k) == kd}; print('  %-24s %4d routes, %6d orders, net %10.2f   Feed %d · Roster card with orders %d · workbook row with orders %d' % (kd, _lo(ks)[0], _lo(ks)[1], _lo(ks)[2], len(ks & _feed_keys), len(ks & _rp), len(ks & _xp)))
+print('  Feed %d rows · Roster %d cards (%d with orders, %d idle configured routes; %s cards counted, duplicates %s) · workbook %d rows (%d with orders, %d idle; duplicate rows %d)' % (len(_feed_keys), len(S['roster']), len(_rp), len(S['roster']) - len(_rp), (S.get('rosterMeta') or {}).get('count'), len((S.get('rosterMeta') or {}).get('dups', [])), len(XR), len(_xp), len(XR) - len(_xp), len(XR_DUP)))
+print('  missing / unexpected per surface (Feed, Roster, workbook): %s · Feed == Roster-with-orders == workbook-with-orders == ledger: %s' % (SETS or 'not checked (route subset)', _feed_keys == _rp == _xp == EXP))
+if only is None: print('  grand totals (orders, net): ' + ' · '.join('%s %s' % (k_, v_) for k_, v_ in TOTALS.items()))
+print('  routes populated on a surface but unknown to the ledger: %d' % len((_feed_keys | _rp | _xp) - set(L)))
 print('workbook of all routes: Roster rows %d · Info: routes %s · child orders %s · Tickets sheet: %s' % (len(RS) - 1, INFO.get('Routes in the Roster sheet'), INFO.get('Child orders behind them'), str(INFO.get('Tickets sheet'))[:120]))
 print('per-account workbooks read: %d · routes with tickets read back: %d of %d with orders · notes: %s' % (len(CHUNKS), len(XT), sum(1 for r in L.values() if r['n'] > 0), CHUNK_NOTES[:3] or 'none'))
 for t in fails[:12]:

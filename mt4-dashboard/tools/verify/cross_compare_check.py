@@ -45,12 +45,11 @@ EMPTY = {'n': 0, 'net_all': '0', 'matched_parents': 0, 'master_net': '0', 'first
 
 base = ledger()
 print('data windows (from the files):', {a: (w['lo'], w['hi']) for a, w in base['accounts'].items()})
-# every account that has an eligible route (roster fader with orders and an assigned master) must be in a pair with every other such account
-rf = {(e['a'], str(e['m'])) for e in json.load(open(roster, encoding='utf-8'))['faders']}
+# every account that has an eligible route (a route with orders and an assigned master: configured in the roster OR observed from its copy orders) must be in a pair with every other such account
 elig = {}
 for k, r in base['routes'].items():
     a, m, sa, sm = k.split('|')
-    if r['n'] > 0 and sa != '' and (a, m) in rf: elig.setdefault(a, []).append((r['n'], k))
+    if r['n'] > 0 and sa != '': elig.setdefault(a, []).append((r['n'], k))
 want = len(elig) * (len(elig) - 1) // 2
 SAMPLED = 'accountsWithEligibleRoutes' in S      # staging_cross.mjs: a chosen spread of pairs, not every pair (one independent ledger run per pair)
 if SAMPLED:

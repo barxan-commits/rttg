@@ -12,8 +12,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 
 export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log }) {
   mkdirSync(out, { recursive: true });
-  const plan = JSON.parse(readFileSync(gen + '/connector_listing.json', 'utf8'));
-  const byId = new Map(plan.records.map((r) => [r.id, r]));
+  let genDir = gen, plan = JSON.parse(readFileSync(gen + '/connector_listing.json', 'utf8'));
+  let byId = new Map(plan.records.map((r) => [r.id, r]));
+  // the stand-in can be pointed at another generation while the page stays open (S.switchGen): a Drive folder that has moved on to the next build
+  const switchGen = (g2) => { genDir = g2; plan = JSON.parse(readFileSync(g2 + '/connector_listing.json', 'utf8')); byId = new Map(plan.records.map((r) => [r.id, r])); log('stand-in connector now serves ' + g2); };
   const calls = { search: [], download: [], errors: [] };
   const toolError = (m, code) => Object.assign(new Error(m), { code: code || 'tool_error' });
   const serve = (tool, input) => {
@@ -36,7 +38,7 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
     if (tool === 'download_file_content') {
       const r = byId.get(String(input.fileId || '')); calls.download.push({ id: input.fileId, title: r ? r.title : null });
       if (!r) throw toolError('file not found: ' + input.fileId);
-      return { id: r.id, title: r.title, mimeType: r.mimeType, content: readFileSync(gen + '/files/' + r.title).toString('base64') };
+      return { id: r.id, title: r.title, mimeType: r.mimeType, content: readFileSync(genDir + '/files/' + r.title).toString('base64') };
     }
     throw toolError('this stand-in does not offer the tool ' + tool);
   };
@@ -93,5 +95,5 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
   const nextSave = () => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('the page saved no file within 10 minutes')), 600000); waiters.push((rec) => { clearTimeout(t); res(rec); }); });
   const excel = async (path, selector = '.controls .btn:has-text("Export Excel")') => { const w = nextSave(); await page.click(selector); const rec = await w; writeFileSync(path, rec.bytes); return rec.filename; };
   log('staged page ready in ' + (loadMs / 1000).toFixed(1) + ' s: ' + meta.provenance.generation + ' · complete ' + meta.complete + ' · ' + meta.trades + ' trades · ' + meta.files + ' files');
-  return { browser, ctx, page, meta, calls, errs, saved, excel, close: () => browser.close() };
+  return { browser, ctx, page, meta, calls, errs, saved, excel, switchGen, close: () => browser.close() };
 }
