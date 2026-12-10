@@ -3283,9 +3283,43 @@ function openFiltered() {
   return DB.open.filter((p) => dimOk('account', p.account) && (!state.campaign || p.campaign === state.campaign) && dimOk('magic', p.magic) && !EXCSET.has(p.magic)
     && (!state.symbol || p.symbol === state.symbol) && (!state.side || p.type === state.side) && faderOk(p) && dimOk('comment', commentOf(p)));
 }
+// What the data says about the open positions of each account, kept apart: rows in the open-positions file, zero positions OBSERVED by the collector status, a status that
+// disagrees with the file (inventory missing or stale), or no evidence at all. A header-only open file has no row to recover an account or a time from, so the status line
+// "Current OrdersTotal: 0" (with its own Updated time) is the only proof of zero.
+let OPEN_EV = null, OPEN_EV_KEY = '';
+function openEvidence() {
+  const key = GEN_KEY(); if (OPEN_EV && OPEN_EV_KEY === key) return OPEN_EV;
+  const rowsBy = new Map(); for (const o of DB.open) rowsBy.set(o.account, (rowsBy.get(o.account) || 0) + 1);
+  const of = DB.files.filter((f) => f.kind === 'open'); const out = { accounts: new Map(), fileReceived: of.length > 0, fileRows: of.reduce((a, f) => a + f.rows, 0), fileNames: of.map((f) => f.name) };
+  for (const a of DB.accounts.keys()) {
+    const st = DB.status.get(a), meta = DB.openMeta.get(a), n = rowsBy.get(a) || 0; const ot = st ? parseFloat(st['current orderstotal']) : NaN;
+    let state, at = NaN, note;
+    if (n) { state = 'rows'; at = meta ? meta.lastSeen : NaN; note = n + ' open position' + (n === 1 ? '' : 's') + ' in the open-positions file (snapshot ' + (Number.isFinite(at) ? fmtTime(at) : '?') + ')'; }
+    else if (st && Number.isFinite(ot) && Number.isFinite(st.updatedMs)) {
+      at = st.updatedMs;
+      if (ot === 0) { state = 'zero'; note = 'zero open positions OBSERVED: the collector status of ' + fmtTime(at) + ' reports 0 orders'; }
+      else { state = 'unclear'; note = 'the collector status of ' + fmtTime(at) + ' reports ' + ot + ' order' + (ot === 1 ? '' : 's') + ' (positions and pending orders) but the open-positions file has no row for this account: only pending orders, or the inventory is missing / stale'; }
+    } else { state = 'unknown'; note = 'no open rows and no collector status with an order count: nothing was observed for this account'; }
+    out.accounts.set(a, { account: a, state, at, rows: n, ordersTotal: ot, note });
+  }
+  OPEN_EV = out; OPEN_EV_KEY = key; return out;
+}
+function renderOpenEvidence(host, open) {
+  const ev = openEvidence(); const c = { rows: 0, zero: 0, unclear: 0, unknown: 0 }; for (const x of ev.accounts.values()) c[x.state]++;
+  host.appendChild(el('p', { class: 'sub' }, 'Open-positions file: ' + (ev.fileReceived ? 'received (' + ev.fileRows.toLocaleString('en-US') + ' rows' + (ev.fileRows ? '' : ', no position rows at all') + ')' : 'NOT received') + ' · accounts with positions ' + c.rows + ' · zero positions observed (collector status) ' + c.zero + ' · status and file disagree ' + c.unclear + ' · no evidence ' + c.unknown + '. A missing or stale inventory is not the same as zero positions.'));
+  if (open) return;
+  const rows = [...ev.accounts.values()].map((x) => Object.assign({ key: x.account, terminal: (DB.accounts.get(x.account) || {}).terminal || '' }, x));
+  const lab = { rows: 'positions in the file', zero: 'zero observed', unclear: 'status and file disagree', unknown: 'no evidence' };
+  table(host, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'state', label: 'Evidence', f: (v) => lab[v] || v }, { key: 'rows', label: 'Open rows', num: true }, { key: 'ordersTotal', label: 'Status: orders total', num: true, f: (v) => (Number.isFinite(v) ? v : '–') }, { key: 'at', label: 'Observed (server time)', f: fmtTime }, { key: 'note', label: 'What it means' }],
+    rows, { tabId: 'openEvidence', defKey: 'state', defDir: 'desc', exportName: 'open_positions_evidence_per_account' });
+}
 function renderOpen(host) {
   const P = openFiltered();
-  if (!DB.open.length) { host.appendChild(el('p', { class: 'muted' }, 'No *_open_now.csv files were loaded.')); return; }
+  if (!DB.open.length) {
+    const ev = openEvidence();
+    host.appendChild(el('p', { class: 'muted' }, ev.fileReceived ? 'The open-positions file was received and holds no position rows. That is not proof of zero positions on every account: see the evidence per account below.' : 'No open-positions file (open_now.csv.gz / *_open_now.csv) was loaded, so nothing is known about open positions.'));
+    renderOpenEvidence(host, false); return;
+  }
   // one row per open ticket with everything the open-positions files hold; the grouped table below has its own, differently named export
   const openAllCols = [
     { key: 'account', label: 'Account' }, { key: 'terminal', label: 'Terminal' }, { key: 'machine', label: 'Machine' }, { key: 'campaign', label: 'Campaign' }, { key: 'ticket', label: 'Ticket' }, { key: 'symbol', label: 'Symbol' },
@@ -3309,6 +3343,7 @@ function renderOpen(host) {
   openHead.appendChild(exportAllButton(openHead, openAllCols, () => P, openFileName, openEnrich, 'Export open positions CSV (one row per ticket)'));
   openHead.appendChild(el('span', { class: 'muted' }, 'SL, TP and P/L are as of each terminal\'s last snapshot (see the "Snapshot freshness" column in the file); they confirm protection only while the snapshot is fresh.'));
   host.appendChild(openHead);
+  renderOpenEvidence(host, true);
   host.appendChild(el('h2', null, 'Open exposure by magic'));
   const withPnl = P.filter((p) => Number.isFinite(p.pnl)).length;
   host.appendChild(el('p', { class: 'sub' }, withPnl === P.length && P.length ? 'Floating P/L = profit + swap + commission of each open position, as written by the collector.'
@@ -3443,6 +3478,7 @@ const AUDIT_STEPS = [
   { id: 'masters', title: '6. Master side', what: 'For each master that was copied: the faders found in the data against the faders the roster lists for it.' },
   { id: 'open', title: '7. Open positions', what: 'No open position is also a closed trade; open magic numbers are in the roster; the open list is recent.' },
   { id: 'totals', title: '8. Totals per account', what: 'Trades, net result, first / last trade and equity snapshots per account, to compare with MT4 or the broker statement.' },
+  { id: 'recon', title: '9. Reconciliation: feed, grouping, route, export', what: 'The same dollars must come out of every path: the feed total against each grouping used by the tabs (account, magic, comment, symbol, exit, hour, weekday); every route of every fader against its orders (each order in exactly one bucket, the buckets adding up, the routes of a fader adding up to the fader) and against the Tickets sheet of the Excel export. Reports the actual dollar difference and the affected tickets. No filters, no dates.' },
 ];
 const tick = () => new Promise((r) => setTimeout(r, 0));
 function auditAccName(a) { const x = DB.accounts.get(a) || {}; return (x.terminal ? x.terminal + ' · ' : '') + a; }
@@ -3457,7 +3493,7 @@ async function runAudit(onStep) {
   const byAM = new Map(); for (const t of trades) { const k = t.account + '|' + t.magic; let a = byAM.get(k); if (!a) byAM.set(k, a = []); a.push(t); }
   const dataAccounts = new Set(trades.map((t) => t.account));
   const F = (level, acct, magic, msg, detail) => ({ level, acct: acct || '', magic: magic || '', msg, detail: detail || '' });
-  const step = async (def, fn) => { const f = []; if (onStep) onStep(def, 'run'); await tick(); try { fn(f); } catch (e) { f.push(F('fail', '', '', 'The check itself crashed: ' + e.message)); } const worst = f.some((x) => x.level === 'fail') ? 'fail' : f.some((x) => x.level === 'warn') ? 'warn' : 'pass'; res.steps.push({ id: def.id, title: def.title, what: def.what, status: worst, findings: f }); if (onStep) onStep(def, worst); await tick(); };
+  const step = async (def, fn) => { const f = []; if (onStep) onStep(def, 'run'); await tick(); try { await fn(f); } catch (e) { f.push(F('fail', '', '', 'The check itself crashed: ' + e.message)); } const worst = f.some((x) => x.level === 'fail') ? 'fail' : f.some((x) => x.level === 'warn') ? 'warn' : 'pass'; res.steps.push({ id: def.id, title: def.title, what: def.what, status: worst, findings: f }); if (onStep) onStep(def, worst); await tick(); };
 
   await step(AUDIT_STEPS[0], (f) => {
     const tf = DB.files.filter((x) => x.kind === 'trades');
@@ -3593,7 +3629,7 @@ async function runAudit(onStep) {
   });
 
   await step(AUDIT_STEPS[6], (f) => {
-    if (!DB.open.length) { f.push(F('info', '', '', 'No open positions loaded')); return; }
+    if (!DB.open.length) { const ev = openEvidence(); f.push(F(ev.fileReceived ? 'info' : 'warn', '', '', ev.fileReceived ? 'The open-positions file was received with no position rows: zero positions are only proven for accounts whose collector status reports 0 orders (see the Open tab)' : 'No open-positions file was loaded: open positions are unknown, not zero')); return; }
     const closedKeys = new Set(trades.map((t) => t.account + '|' + t.ticket));
     let both = 0; const bothEx = []; for (const o of DB.open) if (closedKeys.has(o.account + '|' + o.ticket)) { both++; if (bothEx.length < 5) bothEx.push(o.account + ' #' + o.ticket); }
     if (both) f.push(F('fail', '', '', both + ' open positions are also in the closed trades (stale open file or duplicate)', bothEx.join(', ')));
@@ -3602,6 +3638,9 @@ async function runAudit(onStep) {
     for (const [k, n] of om) { const [a, m] = k.split('|'); if (m !== '0' && ROSTER && !rM.has(k) && !rF.has(k) && roster.some((e) => e.a === a)) f.push(F('warn', a, m, n + ' open positions of a magic that is not in the roster')); }
     for (const [a, meta] of DB.openMeta) { const age = (NOW - meta.lastSeen) / HRS; const snl = (DB.snaps.get(a) || []); const ref = snl.length ? snl[snl.length - 1].t : NOW; if (Number.isFinite(meta.lastSeen) && (ref - meta.lastSeen) / HRS > 6) { const dead = AUDIT_RETIRED.has(a) || trades.length && (trades[trades.length - 1].closeTime - ref) / HRS > 24 * 30; f.push(F(dead ? 'info' : 'warn', a, '', 'Open-positions file is ' + Math.round((ref - meta.lastSeen) / HRS) + ' h older than the latest equity snapshot' + (dead ? ' (inactive terminal)' : ''))); } }
     f.push(F('info', '', '', DB.open.length + ' open positions on ' + DB.openMeta.size + ' accounts'));
+    { const ev = openEvidence(), all = [...ev.accounts.values()]; const cnt = { rows: 0, zero: 0, unclear: 0, unknown: 0 }; for (const x of all) cnt[x.state]++;
+      for (const x of all) if (x.state === 'unclear' && !AUDIT_RETIRED.has(x.account)) f.push(F('warn', x.account, '', x.note));
+      f.push(F('info', '', '', 'Open-positions evidence: ' + cnt.rows + ' accounts with positions · ' + cnt.zero + ' with zero positions observed (collector status) · ' + cnt.unclear + ' where status and file disagree · ' + cnt.unknown + ' with no evidence')); }
   });
 
   await step(AUDIT_STEPS[7], (f) => {
@@ -3610,6 +3649,51 @@ async function runAudit(onStep) {
       const sn = DB.snaps.get(a) || []; const lastSn = sn.length ? sn[sn.length - 1] : null;
       f.push(F('info', a, '', o.n.toLocaleString('en-US') + ' trades · net ' + money(o.net) + ' · ' + fmtTime(o.first) + ' → ' + fmtTime(o.last), (lastSn ? 'last balance ' + money(lastSn.balance) + ' · equity ' + money(lastSn.equity) + ' · ' + sn.length + ' snapshots' : 'no equity snapshots') + ' · ' + auditAccName(a)));
     }
+  });
+
+  await step(AUDIT_STEPS[8], async (f) => {
+    const cents = (v) => Math.round(v * 100), fmtC = (c) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const feedC = trades.reduce((a, t) => a + cents(t.net), 0);
+    f.push(F('info', '', '', 'Feed: ' + trades.length.toLocaleString('en-US') + ' closed trades, net $' + fmtC(feedC) + ' (sum of every trade in cents) · generation ' + (DB.gen.digest || '').slice(0, 8) + ' · ' + archLabel()));
+    // 1. feed against every grouping the tabs use (the tabs sum stats(group).net)
+    const groupings = [['account', (t) => t.account], ['magic', (t) => t.magic], ['account + magic', (t) => t.account + '|' + t.magic], ['comment (base)', (t) => t.base], ['symbol', (t) => t.symbol], ['exit reason', (t) => t.exit],
+      ['open hour', (t) => new Date(t.openTime).getUTCHours()], ['close weekday', (t) => new Date(t.closeTime).getUTCDay()]];
+    for (const [name, fn] of groupings) {
+      const g = groupBy(trades, fn); let sumC = 0, n = 0; for (const arr of g.values()) { sumC += cents(stats(arr).net); n += arr.length; }
+      const d = sumC - feedC;
+      if (n !== trades.length || Math.abs(d) > g.size) f.push(F('fail', '', '', 'Grouping by ' + name + ': ' + g.size + ' groups hold ' + n + ' trades and $' + fmtC(sumC) + ' against the feed\'s ' + trades.length + ' trades and $' + fmtC(feedC) + ' (difference $' + fmtC(d) + ')'));
+      else f.push(F('info', '', '', 'Grouping by ' + name + ': ' + g.size + ' groups, ' + n.toLocaleString('en-US') + ' trades, $' + fmtC(sumC) + (d ? ' (rounding difference ' + d + ' cents over ' + g.size + ' groups)' : ' = the feed to the cent')));
+      await tick();
+    }
+    // 2. every route of every fader: each order in exactly one bucket, buckets = orders, routes = fader, Tickets sheet = orders
+    if (!ROSTER) { f.push(F('info', '', '', 'No roster loaded: route reconciliation skipped')); return; }
+    const keep = { from: state.from, to: state.to }; state.from = null; state.to = null;
+    const netIx = ROS_TICKET_HEADS.indexOf('Child net $');
+    let nF = 0, nR = 0, nOrders = 0, bad = 0, totalC = 0, faderC = 0, loops = 0; const badList = [];
+    try {
+      for (const e of roster.filter((x) => x.kind === 'fader')) {
+        const all = byAM.get(e.a + '|' + e.m); if (!all || !all.length) continue; nF++; const fc = all.reduce((a, t) => a + cents(t.net), 0); faderC += fc; let rc = 0;
+        for (const o of rosRoutes(e, byAM)) {
+          if (!o.arr.length) continue; nR++; nOrders += o.arr.length; const ent = rosRouteEntry(e, o);
+          const R = rosPairs(ent, o.arr, true), arrC = o.arr.reduce((a, t) => a + cents(t.net), 0); rc += arrC; totalC += arrC;
+          const probs = [], seen = new Map(); for (const x of R.ledger) { const k = x.t.account + '|' + x.t.ticket; seen.set(k, (seen.get(k) || 0) + 1); }
+          const missing = o.arr.filter((t) => !seen.has(t.account + '|' + t.ticket)), dup = [...seen].filter(([, c]) => c > 1).map(([k]) => k.split('|')[1]);
+          if (missing.length) probs.push(missing.length + ' order(s) in no bucket: ' + missing.slice(0, 6).map((t) => t.ticket).join(', '));
+          if (dup.length) probs.push(dup.length + ' order(s) in two buckets: ' + dup.slice(0, 6).join(', '));
+          const bd = cents(R.total) - arrC; if (Math.abs(bd) > Math.max(1, o.arr.length / 100)) probs.push('buckets add to $' + fmtC(cents(R.total)) + ' but the orders add to $' + fmtC(arrC) + ' (difference $' + fmtC(bd) + ')');
+          const tr = rosTicketRows(ent, o.arr, R); const trC = tr.reduce((a, r) => a + cents(r[netIx] || 0), 0);
+          if (tr.length !== o.arr.length || Math.abs(trC - arrC) > Math.max(1, o.arr.length / 100)) probs.push('Tickets sheet holds ' + tr.length + ' rows and $' + fmtC(trC) + ' against ' + o.arr.length + ' orders and $' + fmtC(arrC));
+          if (probs.length) { bad++; if (badList.length < 40) badList.push(F('fail', e.a, e.m, 'Route ' + rosKey(ent) + ': ' + probs.join(' · '), 'orders $' + fmtC(arrC) + ' · buckets $' + fmtC(cents(R.total)) + ' · tickets sheet $' + fmtC(trC))); }
+        }
+        if (Math.abs(rc - fc) > Math.max(1, all.length / 100)) { bad++; if (badList.length < 40) badList.push(F('fail', e.a, e.m, 'Fader ' + e.a + ' / ' + e.m + ': its routes add to $' + fmtC(rc) + ' but the fader\'s orders add to $' + fmtC(fc) + ' (difference $' + fmtC(rc - fc) + ')')); }
+        if (++loops % 25 === 0) await tick();
+      }
+    } finally { state.from = keep.from; state.to = keep.to; }
+    for (const x of badList) f.push(x);
+    const faderOrdersC = trades.filter((t) => faderOf(t).is).reduce((a, t) => a + cents(t.net), 0);
+    f.push(F(bad ? 'fail' : 'info', '', '', bad ? bad + ' route / fader reconciliation(s) FAILED (listed above)' : 'Routes: ' + nR.toLocaleString('en-US') + ' routes of ' + nF + ' faders, ' + nOrders.toLocaleString('en-US') + ' orders: every order sits in exactly one bucket, the buckets add up to the orders, the routes add up to their fader, and the Tickets sheet rows add up to the same dollars ($' + fmtC(totalC) + ' over the faders\' orders)'));
+    if (faderC !== totalC) f.push(F('fail', '', '', 'Fader orders add to $' + fmtC(faderC) + ' but all routes add to $' + fmtC(totalC)));
+    f.push(F('info', '', '', 'Orders carrying a master reference (fader copies, whole feed): $' + fmtC(faderOrdersC) + ' · roster faders\' orders: $' + fmtC(faderC) + (faderOrdersC !== faderC ? ' (the difference is copies of magics that are not roster faders)' : '')));
   });
   return res;
 }
@@ -3695,6 +3779,8 @@ function buildHealthRows() {
   const t2a = terminalAccounts();
   const terms = new Set([...t2a.keys(), ...DB.health.map((h) => h.terminal)]);
   const lastClose = new Map(); for (const t of DB.trades) { if (!(t.closeTime <= lastClose.get(t.account))) lastClose.set(t.account, t.closeTime); }
+  // EA attachment evidence: EA instances that wrote lines in the Experts logs of the loaded log days (kept apart from the collector's own health)
+  const eaBy = new Map(); for (const h of DB.health) { if (h.kind !== 'experts' || !h.source) continue; let o = eaBy.get(h.terminal); if (!o) eaBy.set(h.terminal, o = { inst: new Set(), last: -Infinity }); o.inst.add(h.source + '|' + h.chart); if (h.category === '_activity' && h.last > o.last) o.last = h.last; }
   const rows = [];
   for (const term of terms) {
     const acc = t2a.get(term) || '';
@@ -3743,6 +3829,20 @@ function buildHealthRows() {
     else if (r.error) { r.level = 'serious'; r.label = 'Errors'; }
     else if (r.warning) { r.level = 'warning'; r.label = 'Warnings'; }
     else { r.level = 'good'; r.label = 'OK'; }
+    // two separate verdicts: the collector (snapshots, status file, connection, sync) and the EA evidence from the logs; the overall status above is the worse of the two plus the sync state
+    if (r.syncBad) { r.collLevel = 'critical'; r.collLabel = 'Not syncing'; }
+    else if (r.idle) { r.collLevel = 'idle'; r.collLabel = 'Inactive'; }
+    else if (/^no$/i.test(r.connected)) { r.collLevel = 'serious'; r.collLabel = 'Disconnected'; }
+    else if (r.stale) { r.collLevel = 'serious'; r.collLabel = 'Stale'; }
+    else if (r.collectorWarn) { r.collLevel = 'serious'; r.collLabel = 'Collector warning'; }
+    else { r.collLevel = 'good'; r.collLabel = 'OK'; }
+    const ea = eaBy.get(r.terminal); r.eaN = ea ? ea.inst.size : 0; r.eaLast = ea && Number.isFinite(ea.last) ? ea.last : NaN;
+    if (r.idle) { r.eaLevel = 'idle'; r.eaLabel = 'Inactive'; }
+    else if (r.critical) { r.eaLevel = 'critical'; r.eaLabel = 'Critical'; }
+    else if (r.error) { r.eaLevel = 'serious'; r.eaLabel = 'Errors'; }
+    else if (r.warning) { r.eaLevel = 'warning'; r.eaLabel = 'Warnings'; }
+    else if (!r.eaN) { r.eaLevel = 'warning'; r.eaLabel = 'Unverified'; }
+    else { r.eaLevel = 'good'; r.eaLabel = 'EA seen'; }
     r.rank = { critical: 4, serious: 3, warning: 2, good: 1, idle: 0 }[r.level];
     r.todo = healthAdvice(r);
   }
@@ -3789,7 +3889,9 @@ function renderHealth(host) {
   host.appendChild(el('h2', null, 'Terminals'));
   host.appendChild(el('p', { class: 'sub' }, 'Worst problem first. Logs cover the last ' + ((SOURCE.manifest && SOURCE.manifest.logDays) || 'few') + ' days. "Behind" compares each account\'s last snapshot with the newest one (broker server time). "Inactive" means no snapshot and no log line for over a day (retired or switched off); it is not counted as a problem.'));
   table(host, [
-    { key: 'rank', label: 'Status', render: (td, v, r) => td.appendChild(pill(r.level, r.label)) },
+    { key: 'rank', label: 'Overall', render: (td, v, r) => td.appendChild(pill(r.level, r.label)) },
+    { key: 'collLevel', label: 'Collector health', render: (td, v, r) => { td.appendChild(pill(r.collLevel, r.collLabel)); td.title = 'Snapshots, collector status file, broker connection and sync only. Experts-log errors do not change it.'; } },
+    { key: 'eaLevel', label: 'EA attachment (logs)', render: (td, v, r) => { td.appendChild(pill(r.eaLevel, r.eaLabel + (r.eaN ? ' · ' + r.eaN : ''))); td.title = r.eaN ? r.eaN + ' EA instance(s) wrote lines in the loaded Experts-log days; last line ' + (Number.isFinite(r.eaLast) ? fmtTime(r.eaLast) : '?') + '. Evidence from the logs only: it says nothing about the collector.' : 'No Experts-log line from any EA in the loaded log days: attachment is unverified (not proof that nothing is attached).'; } },
     { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'machine', label: 'Machine' },
     { key: 'lag', label: 'Behind', num: true, f: (v) => (Number.isFinite(v) ? (v < 1 ? 'up to date' : fmtDur(v * 60)) : '–') },
     { key: 'lastSnap', label: 'Last snapshot', f: fmtTime }, { key: 'lastTrade', label: 'Last close', f: fmtTime },
@@ -5034,8 +5136,8 @@ function rosRouteBlock(e, r) {
 }
 const ROS_BUCKET_LABEL = { first: 'First copy (matched)', rep: 'Repeated base copy', pw: 'PREWIN (PW) copy of a matched master trade', xm: 'Explicit extra (+#) of a matched master trade', pwOnly: 'PREWIN-only master trade', xo: 'Extra of a master trade without a base copy', pre: 'Master opened before the selected dates', await: 'Awaiting master close', noRef: 'Unresolved: no master ticket in the comment', gone: 'Unresolved: master ticket not in the loaded data', cut: 'Unresolved: cut ticket fits several master trades', other: 'Not recognised as a copy' };
 const ROS_TICKET_HEADS = ['Route key', 'Receiver account', 'Fader magic', 'Child ticket', 'Child class', 'Counted as', 'Link evidence', 'Source account', 'Master magic', 'Master ticket', 'Master status at the cutoff', 'Symbol', 'Child type', 'Child lots', 'Child open (server time)', 'Child close (server time)', 'Child net $', 'Child profit', 'Child commission', 'Child swap', 'Master open (server time)', 'Master close (server time)', 'Master net $', 'Master lots', 'Child comment'];
-function rosTicketRows(e, arr) {
-  const R = rosPairs(e, arr, true), out = [], rk = rosKey(e);
+function rosTicketRows(e, arr, R0) {
+  const R = R0 && R0.ledger ? R0 : rosPairs(e, arr, true), out = [], rk = rosKey(e);
   for (const x of R.ledger) {
     const t = x.t, f = faderOf(t), s0 = x.s, ev = linkEvOf(t);
     const cls = !f.is ? 'not a copy' : f.extra ? 'explicit extra (+#)' : f.pw ? 'PREWIN (PW)' : 'base';
@@ -5282,7 +5384,7 @@ function rosWindow(accs) {
   return { win: f <= t ? [f, t] : null, cov };
 }
 let ROS_ALLAM = null, ROS_ALLAM_KEY = '';
-function rosAllAM() { const k = DB.trades.length; if (ROS_ALLAM && ROS_ALLAM_KEY === k) return ROS_ALLAM; ROS_ALLAM = groupBy(DB.trades, (t) => t.account + '|' + t.magic); ROS_ALLAM_KEY = k; return ROS_ALLAM; }
+function rosAllAM() { const k = GEN_KEY(); if (ROS_ALLAM && ROS_ALLAM_KEY === k) return ROS_ALLAM; ROS_ALLAM = groupBy(DB.trades, (t) => t.account + '|' + t.magic); ROS_ALLAM_KEY = k; return ROS_ALLAM; }
 // why an arm has no trades in the current view: four distinct states
 function rosEmptyWhy(fam, magic) {
   const all = rosAllAM().get(fam.a + '|' + magic) || [];
