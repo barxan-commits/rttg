@@ -1,4 +1,4 @@
-// usage: node staging_cross.mjs <index.html> <gen_dir> <out_dir> [accountA:accountB ...]
+// usage: node staging_cross.mjs <index.html> <gen_dir> <out_dir> [accountA:accountB | routeKeyA~routeKeyB ...]
 // Cross-account Compare on the generation the page itself read from Google Drive (stage_drive.mjs). Every named pair puts the largest eligible route (roster fader with
 // orders and an assigned master) of each account side by side in the Roster Compare panel; without arguments a spread of pairs is chosen from the data: the T15 account
 // (48753031) against the account with the earliest first data, the latest first data, the earliest last data and the most orders, plus pairs between those, and one pair
@@ -18,8 +18,8 @@ const out = await p.evaluate((named) => {
   for (const r of FD_ROWS) { if (!r.sa || r.sa === 'unassigned' || r.sa === 'all routes' || !(r.n > 0) || !rosFind(r.key)) continue; let a = by.get(r.account); if (!a) by.set(r.account, a = []); a.push(r); }
   const accs = [...by.keys()].sort(); const top = (a) => by.get(a).slice().sort((x, y) => y.n - x.n || (x.key < y.key ? -1 : 1))[0];
   const cov = {}; for (const a of accs) cov[a] = rosCoverage([a]);
-  let pairsA = [];
-  if (named.length) pairsA = named.map((s) => s.split(':'));
+  let pairsA = []; const explicit = [];
+  if (named.length) { for (const s of named) { if (s.includes('~')) explicit.push(s.split('~')); else pairsA.push(s.split(':')); } }   // 'accountA:accountB' = the largest route of each; 'keyA~keyB' = those two routes
   else {
     const T15 = '48753031'; const ok = accs.filter((a) => cov[a]);
     const pick = (f) => ok.slice().sort(f)[0];
@@ -30,7 +30,7 @@ const out = await p.evaluate((named) => {
     if (none) cand.push(none);
     const seen = new Set(); for (const [a, b] of cand) { if (!a || !b || a === b || !by.has(a) || !by.has(b)) continue; const k = [a, b].sort().join(':'); if (!seen.has(k)) { seen.add(k); pairsA.push([a, b]); } }
   }
-  const pairs = pairsA.map(([a, b]) => [top(a).key, top(b).key]);
+  const pairs = pairsA.filter(([a, b]) => by.has(a) && by.has(b)).map(([a, b]) => [top(a).key, top(b).key]).concat(explicit.filter(([k1, k2]) => rosFind(k1) && rosFind(k2)));
   state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = pairs.length ? pairs[0][0].split('|')[1] : ''; ROS.limit = 10; ROS.flt = {}; renderTab();   // builds ROS_CTX.byAM
   const res = [];
   for (const [k1, k2] of pairs) {

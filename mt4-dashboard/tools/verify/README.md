@@ -73,3 +73,22 @@ Everything here reads data and the dashboard page only. Nothing publishes or cha
 | `loader_test.mjs` | exploratory (prints observations): stubbed Drive, pinned generation, archive mode, incomplete reads kept behind the last complete generation, retry without a metadata change, file-order independence. The asserting version of the failure cases is `refresh_test.mjs` |
 | `alive_test.js` (run with `dash_eval2.mjs`, which also feeds `health_events.csv.gz`, `status_all.txt`, `sync_all.txt`, `open_now.csv.gz`) | Last trade / alive verdict per fader, heartbeat attribution through order tickets, sort and filter on it |
 | `smoke_tabs.mjs` | every tab and roster mode renders without a page error |
+
+## Staging check on a REAL Google Drive generation (the page reads Drive by itself)
+
+Nothing is pushed into the page. `stage_drive.mjs` opens `index.html` the way claude.ai opens a Drive-connected artifact: a stand-in for `claude.use('mcp')` answers the page's
+own `search_files` / `download_file_content` calls from a folder of files that were downloaded through the real Google Drive connector (`<gen>/connector_listing.json` = the file
+records, `<gen>/files/<title>` = their bytes, manifest and `archive_` files included), and a stand-in for `claude.use('downloads')` saves what the page saves. So the page runs its own
+startup: manifest search -> folder listing -> pinned generation -> downloads -> validation -> load. It exercises the page's Drive loader code, not the claude.ai transport between the
+artifact and the connector.
+
+| step | script | checker |
+|---|---|---|
+| load + generation facts (complete, manifest, digest, history, orphans, calls made) | `staging_load.mjs <index.html> <gen> <out>` | asserts itself (exit 1) |
+| Feed / Roster Faders / Compare / saved Excel for EVERY route (plus one workbook per receiver account, so the Tickets sheet is read back even above 150,000 child orders) | `staging_release.mjs <index.html> <gen> <out>` | `release_table.py <out> <ledger.json> <roster.json>` |
+| every named sort on all route rows, T15 7691 / 7692, thresholds, Excel read-back | `staging_rank.mjs <index.html> <gen> <out> <ledger.json>` | `rank_check.py <out> <ledger.json> <roster.json>` |
+| cross-account Compare on the common window (chosen pairs, or `accountA:accountB`, or `routeKeyA~routeKeyB`) | `staging_cross.mjs <index.html> <gen> <out> [pairs]` | `cross_compare_check.py <out> <gen>/files <roster.json>` |
+
+The ledger (`ledger2.py <gen>/files roster.json out.json`) reads the same folder: trades and `archive_trades_` copies with the duplicate-ticket rule, `open_now.csv.gz` (a master trade that is
+still open is "awaiting master close" and a master for coverage; open copies of a route count as copied), `equity_` / `archive_equity_` snapshots for the account windows, cut tickets only through the
+roster source magics of the same account. Floating drawdown per route is not recorded: every card, the workbook column and the Compare panel must say so (`release_table.py` fails otherwise).

@@ -202,7 +202,7 @@ TS = wb.get('Tickets'); TH = {h: i for i, h in enumerate(TS[0])} if TS else {}
 XT = {}; XT_SRC = {}
 for row in (TS[1:] if TS else []):
     XT.setdefault(row[TH['Route key']], []).append(row); XT_SRC[row[TH['Route key']]] = 'workbook.xlsx'
-INFO = {r[0]: r[1] for r in wb.get('Info', [])[1:] if r and r[0]}
+INFO = {r[0]: (r[1] if len(r) > 1 else None) for r in wb.get('Info', [])[1:] if r and r[0]}
 # the workbook of ALL routes leaves the Tickets sheet out above 150,000 child orders (by design): the run then also saves one workbook per receiver account
 # (workbook_<account>.xlsx); a route's tickets are read back from whichever workbook holds them, never from two
 import glob, os
@@ -210,7 +210,7 @@ CHUNK_NOTES = []; CHUNKS = sorted(glob.glob(out_dir + '/workbook_*.xlsx'))
 for f in CHUNKS:
     w2 = read(f); T2 = w2.get('Tickets'); nm = os.path.basename(f)
     if not T2:
-        CHUNK_NOTES.append('%s: no Tickets sheet (%s)' % (nm, {r[0]: r[1] for r in w2.get('Info', [])[1:] if r and r[0]}.get('Tickets sheet', '?'))); continue
+        CHUNK_NOTES.append('%s: no Tickets sheet (%s)' % (nm, {r[0]: (r[1] if len(r) > 1 else None) for r in w2.get('Info', [])[1:] if r and r[0]}.get('Tickets sheet', '?'))); continue
     TH2 = {h: i for i, h in enumerate(T2[0])}
     if not TH: TH = TH2
     elif TH2 != TH: CHUNK_NOTES.append('%s: Tickets header differs from the first workbook' % nm); continue
@@ -270,7 +270,7 @@ for pk, v in S['compare'].items():
         continue
     for i, k in enumerate(v['keys']): cmp_by_route.setdefault(k, []).append((pk, v, i))
 def k_in_feed(k): return k in S['feed']['rows']
-table = []; fails = []
+table = []; fails = []; NONCOPY_FEED = []
 GLOBAL = []     # requirements of the run as a whole: any entry makes the run a FAIL
 if not S['feed']['rows']: GLOBAL.append('Feed / Faders: no rows were read')
 if not S['roster']: GLOBAL.append('Roster -> Faders: no route cards were read')
@@ -279,7 +279,7 @@ for h in FEED_REQUIRED:
 for h in XLSX_REQUIRED:
     if h not in H: GLOBAL.append('saved workbook: required column "%s" is missing' % h)
 def roster_populated(k):
-    c = S['roster'].get(k); t = (c or {}).get('tiles', {}); return (num(t.get('Trades')) or 0) > 0
+    c = S['roster'].get(k); t = (c or {}).get('tiles', {}); return (num(t.get('Trades')) or 0) > 0 or 'Net · all orders' in t
 def xlsx_populated(k):
     row = XR.get(k); return bool(row) and (row[H['Orders']] if 'Orders' in H and H['Orders'] < len(row) else 0) not in (None, 0, 0.0)
 keys = sorted(set(L) | set(S['feed']['rows']))
@@ -305,7 +305,10 @@ for rk in keys:
         allbad.append('route is populated on %s but is not in the independent ledger' % (' / '.join(where) or 'a surface'))
     else:
         row = S['feed']['rows'].get(rk)
-        put('feed', check_feed(rk, r, row)) if row else (res.__setitem__('feed', 'FAIL(missing)'), allbad.append('[feed] route not shown in Feed/Faders'))
+        noncopy_only = r['n'] > 0 and rk.split('|')[2] == '' and b_n(r, 'other') == r['n']
+        if row: put('feed', check_feed(rk, r, row))
+        elif noncopy_only: res['feed'] = 'n/a'; res['feed_note'] = 'no copy order (all %d orders are "not recognised as a copy"): the Feed lists routes by their copy orders' % r['n']; NONCOPY_FEED.append(rk)
+        else: res['feed'] = 'FAIL(missing)'; allbad.append('[feed] route not shown in Feed/Faders')
         if not inr: res['roster'] = res['excel'] = res['compare'] = 'n/a'; res['note'] = 'not a roster fader: Feed only'
         else:
             card = S['roster'].get(rk)
@@ -351,6 +354,13 @@ print('routes', len(table), 'PASS', len(table) - len(fails), 'FAIL', len(fails),
 for g_ in GLOBAL: print('GLOBAL FAIL', g_)
 for s in ('feed', 'roster', 'compare', 'excel'): print('  %-8s PASS %d  FAIL %d  n/a %d' % (s, cnt(s, 'PASS'), cnt(s, 'FAIL'), cnt(s, 'n/a')))
 print('largest dollar difference over all routes: %.2f' % max([t['maxdiff'] for t in table] or [0]))
+_feed = set(S['feed']['rows']); _rp = {k for k in S['roster'] if roster_populated(k)}; _xp = {k for k in XR if xlsx_populated(k)}
+_lo = lambda ks: (len(ks), sum(L[k]['n'] for k in ks if k in L), round(sum(float(L[k]['net_all']) for k in ks if k in L), 2))
+print('ROUTE SETS  ledger %d routes (%d orders, net %.2f)' % (len(L), sum(r['n'] for r in L.values()), sum(float(r['net_all']) for r in L.values())))
+print('  Feed %d routes · Roster Faders %d route rows (%d with orders, %d without) · workbook %d rows (%d with orders)' % (len(_feed), len(S['roster']), len(_rp), len(S['roster']) - len(_rp), len(XR), len(_xp)))
+print('  Roster rows == workbook rows: %s · Roster routes with orders == workbook routes with orders: %s' % (set(S['roster']) == set(XR), _rp == _xp))
+print('  on Feed and Roster: %d · Feed only (fader magic not in the roster file): %d routes, %d orders, net %.2f · Roster/workbook only (no copy order, so no Feed row): %d routes, %d orders, net %.2f' % ((len(_feed & _rp),) + (_lo(_feed - _rp)[0], _lo(_feed - _rp)[1], _lo(_feed - _rp)[2]) + (_lo(_rp - _feed)[0], _lo(_rp - _feed)[1], _lo(_rp - _feed)[2])))
+print('  routes populated on a surface but unknown to the ledger: %d' % len((_feed | _rp | _xp) - set(L)))
 print('workbook of all routes: Roster rows %d · Info: routes %s · child orders %s · Tickets sheet: %s' % (len(RS) - 1, INFO.get('Routes in the Roster sheet'), INFO.get('Child orders behind them'), str(INFO.get('Tickets sheet'))[:120]))
 print('per-account workbooks read: %d · routes with tickets read back: %d of %d with orders · notes: %s' % (len(CHUNKS), len(XT), sum(1 for r in L.values() if r['n'] > 0), CHUNK_NOTES[:3] or 'none'))
 for t in fails[:12]:
