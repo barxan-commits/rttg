@@ -128,3 +128,19 @@ Result of the generation-name experiment (trades files only, generation of 2026-
 (`trades_<a>_<ym>.<tag>.csv.gz`) and the current manifest, the page reads the current generation complete and ignores the unlisted files (it lists them as orphans); after the manifest switch (manifest lists the tagged names)
 it reads the new generation complete with the same digest. With the tag as a PREFIX (`<tag>_trades_<a>_<ym>.csv.gz`) the page does not recognise the files as trade files: before the switch it ignores them, after the switch the count check
 fails closed (manifest 673,876 vs 656,429 market rows read) and, with no earlier complete generation, the figures are shown as NOT complete.
+
+## Drive listing with repeated ids (page build d)
+
+The REAL `search_files` returns pages of uneven size and returns some files again at the start of the next page ("Duplicate results can occur across page boundaries"). Measured on the real folder: 4 pages of 5 / 69 / 100 / 86 records, 260 records for 256 distinct
+Drive ids, 4 of them returned twice. A reader that concatenates the pages sums a repeated file twice: the private staging page (build c) read `trades_48750213_2026-10_p2.csv.gz` (10,000 market rows) and `trades_48747502_2026-11.csv.gz` (2,497) twice, so its count check
+failed with +12,497 market rows although the unique-trade count was right. Build d counts each Drive id once, records Drive id / name / rows / times listed per file and flags a manifest file name that resolves to two Drive ids (`candidates/observed-routes/README.md`).
+
+* `stage_drive.mjs` — new options. `paging` (or `STAGE_PAGING=real`) answers the page's own `search_files` with the real page sizes and records repeated at the page boundaries (`{sizes, then, repeats, repeatThen, extraRepeats: {pageIndex: [titles]}}`); `settle` waits for a finished
+  read even when it is not complete; a listing record with `localPath` stands for another copy of the same file name under a second Drive id; `deviceScaleFactor` for screenshots. The meta it returns also holds `currentTradeFiles`, `fileRecords`, `filesWithoutDriveId`, `listing`, `nameClashes`, `filesTab`.
+* `staging_load.mjs` — prints current trade files, current rows, what the manifest declares, unique trades with history, the listing and the name clashes; fails when a file record has no Drive id. `EXPECT='{"currentTradeFiles":161,"market":676788,"trades":691107}'` is an
+  optional pass condition for one generation.
+* `staging_listing_test.mjs <page> <out> <genB> <genF1> <genF2> [new|old]` — five scenarios on one generation: S0 no repeats; S1 the paging measured on the real folder; S2 the two trade files of the private-page failure returned twice; S3 one file name with two Drive ids and identical
+  content (read once, flagged, complete); S4 two Drive ids and different content (neither copy used, NOT complete — the completeness check is kept). Mode `new` must meet every expectation; mode `old` (a page without the fix) must reproduce the failure of S2.
+* `make_gen_dup_names.py <src_gen> <dst_gen> <title> <identical|different>` — derives the generations of S3 / S4: a second Drive id for one manifest file name, with the same bytes or with the last row removed.
+* `staging_files_tab.mjs <page> <gen> <out>` — what the page records about the generation it read: the lines of the Data generation panel, the Files tab (Drive ID, Rows, Times listed for every file), the CSV that **Save the file list (CSV)** writes (one line per file, equal to the list
+  in memory) and the Info sheet of the saved Excel.

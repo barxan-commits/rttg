@@ -10,7 +10,12 @@
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 
-export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log }) {
+// paging = null: pages of `pageCap` records without repeats (what the stand-in always did). paging = { sizes:[5,69,100,86], then:100, repeats:[0,3,1], repeatThen:0, extraRepeats:{ 2:['title', …] } } models the REAL
+// connector: pages of very different sizes and the last records of a page returned AGAIN at the start of the next ("Duplicate results can occur across page boundaries"; the real folder returned 260 records for
+// 256 files). extraRepeats[k] = titles of records that are additionally returned at the start of page k. STAGE_PAGING=real selects the shape measured on the real folder.
+// settle = true: wait for a finished read (complete or not) instead of a complete one, to look at what the page says about a read that must NOT be complete.
+const REAL_PAGING = { sizes: [5, 69, 100, 86], then: 100, repeats: [0, 3, 1], repeatThen: 0 };
+export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log, paging = process.env.STAGE_PAGING === 'real' ? REAL_PAGING : null, settle = false, deviceScaleFactor = 1 }) {
   mkdirSync(out, { recursive: true });
   let genDir = gen, plan = JSON.parse(readFileSync(gen + '/connector_listing.json', 'utf8'));
   let byId = new Map(plan.records.map((r) => [r.id, r]));
@@ -27,6 +32,15 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
       if ((m = /^title = '([^']+)'$/.exec(q))) return { files: plan.records.filter((r) => r.title === m[1]) };
       if ((m = /^parentId = '([^']+)'$/.exec(q))) {
         if (m[1] !== plan.folder) return {};
+        if (paging) {
+          const tk = input.pageToken ? String(input.pageToken).split(':') : ['tok', '0', '0'], start = +tk[1], k = +tk[2];
+          const size = k < paging.sizes.length ? paging.sizes[k] : paging.then; const end = Math.min(start + size, plan.order.length);
+          const recs = plan.order.slice(start, end).map((id) => byId.get(id));
+          const extra = ((paging.extraRepeats || {})[k] || []).map((t) => plan.records.find((r) => r.title === t)).filter(Boolean);
+          const o = { files: extra.concat(recs) };
+          if (end < plan.order.length) { const rep = k + 1 < (paging.repeats || []).length ? paging.repeats[k + 1] : (paging.repeatThen || 0); o.nextPageToken = 'tok:' + (end - rep) + ':' + (k + 1); }
+          return o;
+        }
         const cap = Math.min(+input.pageSize || 100, pageCap), start = input.pageToken ? +String(input.pageToken).split(':')[1] : 0;
         const o = { files: plan.order.slice(start, start + cap).map((id) => byId.get(id)) };
         if (start + cap < plan.order.length) o.nextPageToken = 'tok:' + (start + cap);
@@ -38,12 +52,12 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
     if (tool === 'download_file_content') {
       const r = byId.get(String(input.fileId || '')); calls.download.push({ id: input.fileId, title: r ? r.title : null });
       if (!r) throw toolError('file not found: ' + input.fileId);
-      return { id: r.id, title: r.title, mimeType: r.mimeType, content: readFileSync(genDir + '/files/' + r.title).toString('base64') };
+      return { id: r.id, title: r.title, mimeType: r.mimeType, content: readFileSync(genDir + '/' + (r.localPath || ('files/' + r.title))).toString('base64') };   // localPath: a record that stands for ANOTHER copy under the same name (a second Drive id)
     }
     throw toolError('this stand-in does not offer the tool ' + tool);
   };
   const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=' + maxHeapMb] });
-  const ctx = await browser.newContext({ acceptDownloads: true, viewport });
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport, deviceScaleFactor });   // deviceScaleFactor: 2 for a screenshot a person will look at
   const page = await ctx.newPage(); const errs = [], consoleErrs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') consoleErrs.push(m.text().slice(0, 300)); });
   await page.exposeFunction('__driveCall', async (tool, inputJson) => {
@@ -73,7 +87,8 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
   const t0 = Date.now();
   await page.goto('file://' + pagePath);
   // the page starts its own Drive read; wait until it has finished (not busy) with a complete generation on screen
-  await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.complete === true && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });
+  if (settle) await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.id > 0 && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });
+  else await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.complete === true && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });
   const loadMs = Date.now() - t0;
   const meta = await page.evaluate(() => {
     const kinds = {}; for (const f of DB.files) kinds[f.kind + (f.arch ? '+archive' : '')] = (kinds[f.kind + (f.arch ? '+archive' : '')] || 0) + 1;
@@ -89,6 +104,10 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
       problems: (DB.gen.problems || []).map((p) => p.level + ': ' + p.text), loadWarning: DB.loadWarning || '', staleWarning: DB.staleWarning || '', genNote: DB.genNote || '',
       provenance: provenance(), refresh: refreshText(), summary: (document.querySelector('#summary') || {}).textContent || '', openRows: DB.open.length, healthRows: DB.health.length,
       statusAccounts: DB.status.size, syncTerminals: DB.sync && DB.sync.terminals ? DB.sync.terminals.size : null,
+      currentTradeFiles: DB.files.filter((f) => f.kind === 'trades' && !f.arch).length, fileRecords: DB.files.length, filesWithoutDriveId: DB.files.filter((f) => !f.id).length,
+      listing: SOURCE && SOURCE.listing ? { returned: SOURCE.listing.returned, pages: SOURCE.listing.pages, distinct: SOURCE.listing.distinct, repeated: SOURCE.listing.repeats.map((x) => x.name + ' x' + x.times) } : null,
+      nameClashes: ((SOURCE && SOURCE.nameClashes) || []).map((c) => ({ name: c.name, identical: c.identical, ids: c.ids.length })),
+      filesTab: (() => { const tb = DB.files.filter((f) => f.kind === 'trades' && !f.arch).slice().sort((a, b) => a.name.localeCompare(b.name)); return tb.length ? { first: [tb[0].name, tb[0].id, tb[0].rows], last: [tb[tb.length - 1].name, tb[tb.length - 1].id, tb[tb.length - 1].rows] } : null; })(),
     };
   });
   meta.loadMs = loadMs; meta.pageErrors = errs.slice(); meta.consoleErrors = consoleErrs.slice(0, 10);
