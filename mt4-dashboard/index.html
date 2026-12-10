@@ -129,6 +129,7 @@ main { padding: 16px; max-width: 1600px; margin: 0 auto; }
 .presets button { font: inherit; font-size: 12.5px; padding: 6px 10px; border: 0; background: var(--surface-1); color: var(--text-secondary); cursor: pointer; border-right: 1px solid var(--border); }
 .presets button:last-child { border-right: 0; }
 .presets button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.gen-box { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; } .gen-row { display: flex; gap: 12px; padding: 2px 0; flex-wrap: wrap; } .gen-k { min-width: 150px; color: var(--muted, #666); }
 .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
@@ -762,10 +763,17 @@ function ingestTrades(rows, file, report) {
     t.wideSL = g(r, 'flag_wide_initial_sl') === '1';
     t.balOpen = num(g(r, 'first_seen_balance'));
     const key = account + '|' + ticket;
+    t.src = file.name; t.arch = /^archive_/i.test(file.name);
     const prev = TRADE_MAP.get(key);
     if (!prev) { TRADE_MAP.set(key, t); added++; }
-    else if (t.version > prev.version || (t.version === prev.version && (t.recorded || 0) > (prev.recorded || 0))) { TRADE_MAP.set(key, t); replaced++; }
-    else dup++;
+    else {
+      // the same ticket in two files: the newest collector version wins, then the newest record time, then the current build over an archive copy, then the file name: the result never depends on the order the files were read in
+      const differs = Math.round(t.net * 100) !== Math.round(prev.net * 100) || t.closeTime !== prev.closeTime || t.magic !== prev.magic || t.comment !== prev.comment || t.symbol !== prev.symbol || Math.abs(t.lots - prev.lots) > 1e-9;
+      const newer = t.version !== prev.version ? t.version > prev.version : (t.recorded || 0) !== (prev.recorded || 0) ? (t.recorded || 0) > (prev.recorded || 0) : t.arch !== prev.arch ? !t.arch : t.src < prev.src;
+      const arch = t.arch && prev.arch;   // archive-only unless some current file also holds it
+      if (differs) { CONFLICT_N++; if (CONFLICTS.length < 200) CONFLICTS.push({ account, ticket, a: prev.src, an: prev.net, b: t.src, bn: t.net, kept: newer ? t.src : prev.src }); }
+      if (newer) { t.arch = arch; TRADE_MAP.set(key, t); replaced++; } else { prev.arch = arch; dup++; }
+    }
     noteAccount(t);
   }
   DB.other += other;
@@ -986,7 +994,7 @@ async function gunzipText(bytes) {
 async function loadFiles(fileList) {
   const files = Array.from(fileList).filter((f) => isCandidate(f.name) || /\.csv$/i.test(f.name));
   if (!files.length) { showProgress('No collector files found in that selection. Expected names ending in _DetailedStatementLive.csv, _open_now.csv, _account_snapshots.csv or collector_status.txt.'); return; }
-  SOURCE = { kind: 'local' };
+  SOURCE = { kind: 'local' }; LOCAL_FILES = fileList;
   return loadSources(files.map((f) => ({
     name: f.name, path: f.webkitRelativePath || f._path || f.name, size: f.size,
     read: async () => { const buf = await f.arrayBuffer(); return /\.gz$/i.test(f.name) ? gunzipText(new Uint8Array(buf)) : decodeBuffer(buf); },
@@ -1015,19 +1023,78 @@ function stampGeneration(files) {
   };
 }
 const GEN_KEY = () => DB.gen.id + ':' + DB.gen.digest + ':' + DB.gen.openDigest;
-let ARCH_MODE = 'history';   // 'history' = archive_ files are read too; 'current' = only the current build (set in the Files tab)
-let PARTIAL_LOAD = false, DRIVE_SIG = '';
-async function loadSources(files) {
+/* ---------------- data generation ----------------
+   The manifest (mt4dash_manifest.json) names the files of ONE build: that is the generation. The dashboard reads exactly those files, plus the archive_ copies
+   when "history included" is on (the default; "current build only" leaves them out). A data file in the folder that the manifest does not list is ignored and
+   reported. A load only counts as COMPLETE when every file could be read, every listed file was found, the folder did not change while it was read, and the
+   manifest's trade count equals the market rows of the listed trade files. An incomplete read never replaces a complete generation that is already on screen. */
+const ARCH_KEY = 'mt4dash-archive-mode';
+let ARCH_MODE = (() => { try { return localStorage.getItem(ARCH_KEY) === 'current' ? 'current' : 'history'; } catch (e) { return 'history'; } })();   // 'history' = archive_ files are read too; 'current' = only the current build
+let PARTIAL_LOAD = false, DRIVE_SIG = '', LOCAL_FILES = null, CONFLICTS = [], CONFLICT_N = 0;
+const DATA_FILE_RE = /^((?:archive_)?trades_.*\.csv\.gz|(?:archive_)?equity_.*\.csv\.gz|open_now\.csv\.gz|health_events\.csv\.gz|status_all\.txt|sync_all\.txt)$/i;
+let GEN_SET = null, GEN_SET_FOR = null;
+function manifestFiles() {
+  const m = SOURCE && SOURCE.manifest; if (!m || !Array.isArray(m.files)) return null;
+  if (GEN_SET_FOR === m) return GEN_SET;
+  GEN_SET = new Set(m.files.map((x) => (typeof x === 'string' ? x : x && x.name)).filter(Boolean)); GEN_SET_FOR = m; return GEN_SET;
+}
+// how a file takes part in the generation: manifest | current (listed, or nothing to pin to) | archive (history included) | skip-archive (current build only) | orphan (a data file the manifest does not list)
+function genRole(name) {
+  if (/^mt4dash_manifest\.json$/i.test(name)) return 'manifest';
+  if (/^archive_/i.test(name)) return ARCH_MODE === 'history' ? 'archive' : 'skip-archive';
+  const set = manifestFiles();
+  if (set && DATA_FILE_RE.test(name) && !set.has(name)) return 'orphan';
+  return 'current';
+}
+function setArchMode(m) { ARCH_MODE = m === 'current' ? 'current' : 'history'; try { localStorage.setItem(ARCH_KEY, ARCH_MODE); } catch (e) { /* storage unavailable */ } }
+const archLabel = () => (ARCH_MODE === 'current' ? 'current build only' : 'history included');
+const provenance = () => ({ generation: (DB.gen.manifest ? DB.gen.manifest + ' · ' : '') + (DB.gen.digest || '').slice(0, 8), archive: archLabel(), build: DASH_BUILD });
+function snapshotDB() { return { db: Object.assign({}, DB), source: SOURCE, summary: SUMMARY, snapLB: new Set(SNAP_LB) }; }
+function restoreDB(sn) { Object.assign(DB, sn.db); SOURCE = sn.source; SUMMARY = sn.summary; SNAP_LB.clear(); for (const a of sn.snapLB) SNAP_LB.add(a); }
+// validation of what was just read against the manifest; returns {problems:[{level,text,detail}], complete}
+function genCheck(presented) {
+  const man = SOURCE && SOURCE.manifest, probs = [], P = (level, text, detail) => probs.push({ level, text, detail: detail || '' });
+  const bad = DB.files.filter((x) => x.kind === 'failed' || /^error/.test(x.note || ''));
+  if (bad.length) P('fail', bad.length + ' file(s) could not be downloaded or parsed: ' + bad.slice(0, 4).map((x) => x.name).join(', ') + (bad.length > 4 ? ' …' : ''), bad.map((x) => x.name + ' — ' + x.note).join('\n'));
+  const set = manifestFiles(), fmtN = (v) => Number(v).toLocaleString('en-US');
+  let market = NaN;
+  if (SOURCE && SOURCE.manifestError) P('fail', 'The manifest could not be read (' + SOURCE.manifestError + '), so the generation cannot be pinned.');
+  if (SOURCE && SOURCE.kind === 'drive' && !man && !SOURCE.manifestError) P('fail', 'No manifest was found next to the data files.');
+  if (set) {
+    const names = new Set(presented); const missing = [...set].filter((n) => DATA_FILE_RE.test(n) && !names.has(n));
+    if (missing.length && !PARTIAL_LOAD) P('fail', missing.length + ' file(s) listed in the manifest were not found in the folder (still syncing?): ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''), missing.join('\n'));
+    const listed = DB.files.filter((x) => x.kind === 'trades' && !x.arch && set.has(x.name));
+    market = listed.reduce((a, x) => a + (x.rows - x.other), 0);
+    if (!PARTIAL_LOAD && !missing.length && !bad.length && Number.isFinite(+man.trades) && market !== +man.trades) {
+      const d = market - (+man.trades);
+      P('fail', 'The manifest declares ' + fmtN(man.trades) + ' trades but the files of this build hold ' + fmtN(market) + ' market rows (' + (d > 0 ? '+' : '') + d + '): the build or the Drive sync is still changing.');
+    }
+  }
+  if (SOURCE && SOURCE.unstable) P('fail', 'The files in Drive changed while they were being read (a sync or a build was running): this read mixes two generations.');
+  if (CONFLICT_N) P('warn', CONFLICT_N + ' ticket(s) appear in more than one file with DIFFERENT values (net, close time, magic, comment, symbol or lots). One version is kept by a fixed rule (newest collector version, then newest record time, then current build over archive, then file name); see the list in the Files tab.');
+  if (SOURCE && SOURCE.orphans && SOURCE.orphans.length) P('info', SOURCE.orphans.length + ' data file(s) in the folder are not in the manifest and were ignored: ' + SOURCE.orphans.slice(0, 4).join(', ') + (SOURCE.orphans.length > 4 ? ' …' : ''), SOURCE.orphans.join('\n'));
+  if (SOURCE && SOURCE.otherManifests && SOURCE.otherManifests.length) P('warn', 'Another folder also holds a manifest (' + SOURCE.otherManifests.length + '): this page stays on the folder chosen first.');
+  return { problems: probs, complete: !probs.some((p) => p.level === 'fail'), market };
+}
+async function loadSources(files, opts) {
+  opts = opts || {}; const fallback = opts.fallback || null;
   showProgress('Reading ' + files.length + ' files…');
   // fresh load each time
-  TRADE_MAP = new Map(); SNAP_RAW = new Map(); OPEN_FILES = []; INTERN = new Map();
+  TRADE_MAP = new Map(); SNAP_RAW = new Map(); OPEN_FILES = []; INTERN = new Map(); CONFLICTS = []; CONFLICT_N = 0;
   SNAP_LB.clear();
   Object.assign(DB, { trades: [], other: 0, snaps: new Map(), open: [], openMeta: new Map(), status: new Map(), accounts: new Map(), files: [],
-    health: [], sync: { terminals: new Map(), identity: new Map(), unmapped: [] }, pointValue: new Map() });
+    health: [], sync: { terminals: new Map(), identity: new Map(), unmapped: [] }, pointValue: new Map(), genNote: '' });
   let done = 0;
   for (const f of files) {
     const path = f.path || f.name;
-    const report = { name: f.name, path, size: f.size, kind: '', rows: 0, added: 0, dups: 0, other: 0, note: f.note || '' };
+    const role = genRole(f.name);
+    if (role === 'orphan' && SOURCE && !(SOURCE.orphans || []).includes(f.name)) SOURCE.orphans = (SOURCE.orphans || []).concat([f.name]);
+    if (role === 'orphan' || role === 'skip-archive') {
+      DB.files.push({ name: f.name, path, size: f.size, kind: 'skipped', rows: 0, added: 0, dups: 0, other: 0, arch: role === 'skip-archive',
+        note: role === 'orphan' ? 'not in the manifest of this build: ignored (not part of the generation)' : 'archive copy not read: current build only' });
+      done++; continue;
+    }
+    const report = { name: f.name, path, size: f.size, kind: '', rows: 0, added: 0, dups: 0, other: 0, note: f.note || '', arch: role === 'archive' };
     try {
       if (/^mt4dash_manifest\.json$/i.test(f.name)) continue;
       const text = f.text !== undefined ? f.text : await f.read();
@@ -1069,6 +1136,16 @@ async function loadSources(files) {
   TRADE_MAP = new Map();
   fixBrokerComments();
   finalizeSnaps(); finalizeOpen(); computeDerived(); stampGeneration(files);
+  { const chk = genCheck(files.map((f) => f.name));
+    DB.gen.problems = chk.problems; DB.gen.complete = chk.complete; DB.gen.partial = !!PARTIAL_LOAD; DB.gen.market = chk.market; DB.gen.declared = SOURCE && SOURCE.manifest ? +SOURCE.manifest.trades : NaN;
+    DB.gen.archiveOnly = 0; DB.gen.archiveOnlyNet = 0; for (const t of DB.trades) if (t.arch) { DB.gen.archiveOnly++; DB.gen.archiveOnlyNet += t.net; }
+    DB.gen.archiveFiles = DB.files.filter((x) => x.kind === 'trades' && x.arch).length; DB.gen.conflicts = CONFLICT_N; DB.gen.orphans = (SOURCE && SOURCE.orphans) ? SOURCE.orphans.length : 0;
+    if (!chk.complete && fallback) {   // an incomplete read never replaces a complete generation that is already on screen
+      const why = chk.problems.filter((p) => p.level === 'fail').map((p) => p.text).join(' · ');
+      restoreDB(fallback); DB.genNote = 'The newest read of Drive was not complete (' + why + '). Showing the last complete generation' + (DB.gen.manifest ? ' (built ' + DB.gen.manifest + ')' : '') + '; the page retries by itself.';
+      hideProgress(); renderSummary(); buildFilterOptions(); render(); return false;
+    }
+  }
   for (const [acc, s] of DB.status) {
     let a = DB.accounts.get(acc);
     if (!a) { a = { account: acc, machine: s['machine'] || '', terminal: s['terminal'] || '', campaign: s['campaign'] || '', server: s['server'] || '', currency: '', lastSeen: 0 }; DB.accounts.set(acc, a); }
@@ -1117,6 +1194,13 @@ function renderSummary() {
     let newest = 0; for (const a of DB.accounts.values()) if (a.lastSeen > newest) newest = a.lastSeen;
     const gap = (newest - last) / 60000;
     if (Number.isFinite(gap)) host.appendChild(gap <= 30 ? markSpan('ok', 'Trades are closing: the newest trade is within 30 minutes of the newest terminal report.') : markSpan('warn', 'No trade closed for ' + fmtDur(gap * 60) + ' while terminals kept reporting (quiet market, weekend, or the EAs stopped trading).'));
+  }
+  if (DB.gen && DB.gen.id) {
+    const sp = el('span', { title: 'Data generation = the manifest time of the build that was read and a content digest of every closed trade loaded; the same generation gives the same numbers. History included = archive_ copies are read too; current build only = they are left out (Files tab).' });
+    sp.textContent = ' · generation ' + (DB.gen.manifest ? DB.gen.manifest.replace('T', ' ').replace('Z', ' UTC') + ' · ' : '') + DB.gen.digest.slice(0, 8) + ' · ' + archLabel() + ' · dashboard ' + DASH_BUILD;
+    host.appendChild(sp);
+    if (DB.gen.problems && DB.gen.problems.some((p) => p.level === 'fail')) host.appendChild(markSpan('bad', 'This generation is not complete (see the banner / Files tab).'));
+    else if (DB.genNote) host.appendChild(markSpan('warn', 'The newest read was incomplete; this is the last complete generation.'));
   }
   host.title = 'Built = when the VPS last wrote the data to Google Drive (your time zone). Page loaded = when this page last read Drive; it refreshes every 15 minutes. '
     + 'Last closed trade = newest trade in the data, in the broker\'s server time. Green check = fine, amber warning = late, red cross = problem. '
@@ -1550,14 +1634,14 @@ function baseRead() { try { const v = JSON.parse(localStorage.getItem(BASE_KEY) 
 function baseWrite(b) { try { localStorage.setItem(BASE_KEY, JSON.stringify(b)); } catch (e) { /* storage unavailable */ } }
 function guardSnapshot(names) {
   const acc = {}; for (const t of DB.trades) acc[t.account] = (acc[t.account] || 0) + 1;
-  return { at: Date.now(), files: names.filter((n) => /^(archive_)?(trades|equity)_/i.test(n)).sort(), trades: DB.trades.length, acc };
+  return { at: Date.now(), mode: ARCH_MODE, files: names.filter((n) => /^(archive_)?(trades|equity)_/i.test(n) && genRole(n) !== 'orphan' && genRole(n) !== 'skip-archive').sort(), trades: DB.trades.length, acc };
 }
 function guardCheck(names) {
   const box = document.getElementById('dataChange'); if (box) { box.hidden = true; box.textContent = ''; }
   DATA_CHANGE = null;
-  if (SOURCE.kind !== 'drive' || DB.files.some((f) => f.kind === 'failed')) return;   // only a complete Drive load is comparable
+  if (SOURCE.kind !== 'drive' || DB.files.some((f) => f.kind === 'failed') || !DB.gen.complete) return;   // only a complete Drive load is comparable
   const cur = guardSnapshot(names), base = baseRead();
-  if (!base) { baseWrite(cur); return; }
+  if (!base || (base.mode || 'history') !== ARCH_MODE) { baseWrite(cur); return; }   // a different archive mode is a different data set: no comparison across it
   // a file only counts as gone when nothing is left of it: the build may split a month into _p1/_p2 or keep the old file as archive_<name>; both are the same data under another name
   const logical = (n) => n.replace(/^archive_/i, '').replace(/_p\d+(?=\.csv\.gz$)/i, '').replace(/_\d{8}_\d{6}(?=\.csv\.gz$)/, '');
   const have = new Set(cur.files.map(logical)), gone = base.files.filter((n) => !have.has(logical(n)));
@@ -1580,11 +1664,16 @@ let DATA_CHANGE = null;
 function renderWarnings(T) {
   const w = $('#warn'); const msgs = [];
   const cur = new Set(T.map((t) => t.currency).filter(Boolean));
-  if (cur.size > 1) msgs.push('The selection mixes account currencies (' + [...cur].join(', ') + '). Totals add them together; filter by account for exact figures.');
+  if (cur.size > 1) msgs.push('The selection mixes account currencies (' + [...cur].join(', ') + '). Money totals, rankings and exports add these currencies together as if they were one, so they are NOT exact; filter by account (one currency) before comparing.');
+  if (DB.genNote) msgs.push(DB.genNote);
+  else if (DB.gen && DB.gen.problems && !DB.gen.partial) { const bad = DB.gen.problems.filter((p) => p.level === 'fail'); if (bad.length) msgs.push('This data generation is NOT complete: ' + bad.map((p) => p.text).join(' · ') + (DB.gen.partial ? '' : ' Figures may be incomplete or mixed; the page retries by itself.')); }
   if (DB.staleWarning) msgs.push(DB.staleWarning);
   if (DB.loadWarning) msgs.push(DB.loadWarning);
   if (DB.other) msgs.push(DB.other + ' non BUY/SELL rows (pending orders etc.) were excluded from statistics.');
   w.hidden = !msgs.length; w.textContent = msgs.join(' ');
+  if (msgs.length && (DB.genNote || (DB.gen && DB.gen.problems && DB.gen.problems.some((p) => p.level === 'fail'))) && SOURCE && SOURCE.kind === 'drive') {
+    const b = el('button', { type: 'button', class: 'btn small', style: 'margin-left:8px' }, 'Retry now'); b.addEventListener('click', () => { GEN_TRIES = 0; loadFromDrive(true, false); }); w.appendChild(b);
+  }
 }
 
 /* ---------------- charts (inline SVG) ---------------- */
@@ -2293,10 +2382,11 @@ function exportCSV(cols, rows, name, enrich) {
     if (typeof v === 'number') return Number.isFinite(v) ? +v.toFixed(6) : (v === Infinity ? 'inf' : '');
     return v;
   };
-  const parts = [cols.map((c) => csvCell(c.label + (c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key) ? ' (server time)' : ''))).join(',')]; let buf = [];
+  const pv = provenance(), tail = [csvCell(pv.generation), csvCell(pv.archive), csvCell(pv.build)].join(',');   // the data set behind every exported row
+  const parts = [cols.map((c) => csvCell(c.label + (c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key) ? ' (server time)' : ''))).join(',') + ',Data generation,Archive mode,Dashboard build']; let buf = [];
   for (const r of rows) {
     const e = enrich ? enrich(r) : null;
-    buf.push(cols.map((c) => csvCell(plain(c, e && c.key in e ? e[c.key] : r[c.key]))).join(','));
+    buf.push(cols.map((c) => csvCell(plain(c, e && c.key in e ? e[c.key] : r[c.key]))).join(',') + ',' + tail);
     if (buf.length >= 5000) { parts.push('\r\n' + buf.join('\r\n')); buf = []; }
   }
   if (buf.length) parts.push('\r\n' + buf.join('\r\n'));
@@ -2376,7 +2466,7 @@ function renderTabsNav() {
     nav.appendChild(b);
   }
 }
-const SPLIT = { magic: false, fm: true, nt: true };   // fm: faders that copy several masters get one row per master; nt: roster entries without trades are listed too
+const SPLIT = { magic: true, fm: true, nt: true };   // magic: strategy identity = account + magic (off = fleet aggregate: the same magic on several accounts added together)   // fm: faders that copy several masters get one row per master; nt: roster entries without trades are listed too
 let CUR = [];
 const TERM_CHARTS = true;
 // profit / loss of every terminal (account): a bar for each, then one cumulative profit chart for each
@@ -2410,7 +2500,7 @@ function renderTab() {
     const g = groupBy(T, (t) => (split ? t.account + '|' : '') + t.magic);
     const buildRow = (k, arr, lab) => {
       const bs = baskets(arr), bst = basketStats(bs); const a0 = arr[0]; const acc = DB.accounts.get(a0.account) || {};
-      return rolePair(dimRow(k, lab || a0.magic, arr, { ...masterExtra(arr), copiedBy: cbFor(CB, a0.magic, new Set(arr.map((t) => t.account))), ...rosterExtra(a0.magic, a0.account), terminal: acc.terminal || '', account: split || new Set(arr.map((t) => t.account)).size === 1 ? a0.account : '', magic: a0.magic, baskets: bs.length || NaN, basketWin: bst.winRate, worstBasket: bst.worst }));
+      return rolePair(dimRow(k, lab || a0.magic, arr, { ...masterExtra(arr), copiedBy: cbFor(CB, a0.magic, new Set(arr.map((t) => t.account))), ...rosterExtraAgg(a0.magic, new Set(arr.map((t) => t.account))), terminal: acc.terminal || '', account: split || new Set(arr.map((t) => t.account)).size === 1 ? a0.account : new Set(arr.map((t) => t.account)).size + ' accounts (fleet aggregate)', magic: a0.magic, baskets: bs.length || NaN, basketWin: bst.winRate, worstBasket: bst.worst }));
     };
     // a fader that copies several masters: with one account / terminal selected, one row per master it copies (instead of one row with "+N more")
     const rows = [];
@@ -2433,13 +2523,13 @@ function renderTab() {
     const lead = split ? [{ key: 'terminal', label: 'Terminal' }, { key: 'label', label: 'Magic', num: false }, { key: 'account', label: 'Account' }] : [{ key: 'label', label: 'Magic', num: false }];
     const cols = colsOf(['comments', 'role', 'pair', 'strategy', 'about'].concat(STD_COLS.slice(0, 3), ['firstN', 'firsts', 'extraN', 'extras', 'masterN', 'master', 'masterDiff', 'mcov', 'mratio', 'masterStatus', 'copying', 'baskets', 'basketWin', 'worstBasket'], STD_COLS.slice(3), ['noTP', 'wideSL', 'accounts', 'symbols']), lead);
     const extra = (bar) => {
-      bar.appendChild(toggleBtn('Split by account / terminal', split, (v) => { SPLIT.magic = v; renderTab(); }, 'One row per account and magic number, so the same magic on different terminals is not added together'));
+      bar.appendChild(toggleBtn('One row per account + magic', split, (v) => { SPLIT.magic = v; renderTab(); }, 'On (default): a strategy is an account plus a magic number, so the same magic on different terminals is never added together. Off: fleet aggregate, the same magic on several accounts is added into one row and its roster fields are only shown when every account agrees.'));
       bar.appendChild(toggleBtn('Split faders by master', SPLIT.fm, (v) => { SPLIT.fm = v; renderTab(); }, 'A fader that copies several masters gets one row per master (its magic ← master magic). Off = one row per fader.'));
       bar.appendChild(toggleBtn('Roster entries without trades', SPLIT.nt, (v) => { SPLIT.nt = v; renderTab(); }, 'Also list every master and fader of the roster that has no trades in the selected dates (shown without numbers)'));
     };
     if (split) rows.sort((a, b) => b.net - a.net);   // inside one magic: best account first (the table sort below is stable)
     let prevMagic = null, shade = 0;
-    table(host, cols, rows, { tabId: split ? 'magicSplit' : id, defKey: split ? 'label' : 'net', defDir: split ? 'asc' : 'desc', toolbarExtra: extra, footer: totalsFooter(T, 'label'),
+    table(host, cols, rows, { tabId: split ? 'magicSplit' : id, defKey: 'net', defDir: 'desc', toolbarExtra: extra, footer: totalsFooter(T, 'label'),
       rowClass: split ? (r) => { if (r.magic !== prevMagic) { shade ^= 1; prevMagic = r.magic; } return 'grp' + shade; } : null,
       onRow: (r) => { if (r.noTrades) { const e = rosterInfo(r.magic, r.account); ROS.q = String(r.magic); ROS.mode = e && e.r === 'FADER' ? 'faders' : 'masters'; state.tab = 'roster'; renderTabsNav(); renderTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
         if (split) { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else setF('magic')(r); } });
@@ -2449,10 +2539,13 @@ function renderTab() {
     const cols = [{ key: 'label', label: state.commentMode === 'raw' ? 'Raw comment' : 'Base comment' }, { key: 'magics', label: 'Magics' }].concat(STD_COLS.slice(0, 3).map(statCol), MASTER_KEYS.map(statCol), STD_COLS.slice(3).map(statCol), [Object.assign({ key: 'accounts' }, C.accounts), Object.assign({ key: 'symbols' }, C.symbols)]);
     table(host, cols, rows, { tabId: id, defKey: 'net', onRow: setF('comment'), footer: totalsFooter(T, 'label') });
   } else if (id === 'magiccomment') {
-    const g = groupBy(T, (t) => t.magic + '\x00' + commentOf(t));
-    const rows = [...g].map(([k, arr]) => { const [mg, cm] = k.split('\x00'); return dimRow(k, mg, arr, { ...masterExtra(arr), ...rosterExtra(mg, arr[0].account), magic: mg, comment: cm }); });
-    const cols = [{ key: 'magic', label: 'Magic' }, { key: 'comment', label: 'Comment' }, statCol('strategy')].concat(STD_COLS.slice(0, 3).map(statCol), MASTER_KEYS.map(statCol), STD_COLS.slice(3).map(statCol));
-    table(host, cols, rows, { tabId: id, defKey: 'net', onRow: (r) => { state.magic = r.magic; state.comment = r.comment; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, footer: totalsFooter(T, 'magic') });
+    const split = SPLIT.magic;
+    const g = groupBy(T, (t) => (split ? t.account + '|' : '') + t.magic + '\x00' + commentOf(t));
+    const rows = [...g].map(([k, arr]) => { const cm = commentOf(arr[0]), mg = arr[0].magic; const accs = new Set(arr.map((t) => t.account)); const a0 = arr[0]; const acc = DB.accounts.get(a0.account) || {};
+      return dimRow(k, mg, arr, { ...masterExtra(arr), ...rosterExtraAgg(mg, accs), magic: mg, comment: cm, account: split || accs.size === 1 ? a0.account : accs.size + ' accounts (fleet aggregate)', terminal: split || accs.size === 1 ? (acc.terminal || '') : '' }); });
+    const cols = [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'comment', label: 'Comment' }, statCol('strategy')].concat(STD_COLS.slice(0, 3).map(statCol), MASTER_KEYS.map(statCol), STD_COLS.slice(3).map(statCol));
+    const extra = (bar) => bar.appendChild(toggleBtn('One row per account + magic', split, (v) => { SPLIT.magic = v; renderTab(); }, 'On (default): account + magic + comment. Off: fleet aggregate, the same magic and comment on several accounts is added into one row.'));
+    table(host, cols, rows, { tabId: id, defKey: 'net', toolbarExtra: extra, onRow: (r) => { if (!String(r.account).includes('aggregate')) state.account = r.account; state.magic = r.magic; state.comment = r.comment; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, footer: totalsFooter(T, 'magic') });
   } else if (id === 'symbol') {
     const rows = [...groupBy(T, (t) => t.symbol)].map(([k, arr]) => dimRow(k, k, arr, masterExtra(arr)));
     table(host, colsOf(STD_COLS.slice(0, 3).concat(MASTER_KEYS, STD_COLS.slice(3), ['accounts']), [{ key: 'label', label: 'Symbol' }]), rows, { tabId: id, defKey: 'net', onRow: setF('symbol'), footer: totalsFooter(T, 'label') });
@@ -2462,25 +2555,27 @@ function renderTab() {
     const rows = [...groupBy(T, (t) => t.account)].map(([k, arr]) => { const a = DB.accounts.get(k) || {}; return dimRow(k, k, arr, { ...masterExtra(arr), machine: a.machine || '', terminal: a.terminal || '', campaign: a.campaign || '' }); });
     table(host, colsOf(STD_COLS.slice(0, 3).concat(MASTER_KEYS, STD_COLS.slice(3), ['symbols']), [{ key: 'label', label: 'Account' }, { key: 'machine', label: 'Machine' }, { key: 'terminal', label: 'Terminal' }, { key: 'campaign', label: 'Campaign' }]), rows, { tabId: id, defKey: 'net', onRow: setF('account'), footer: totalsFooter(T, 'label') });
   } else if (id === 'firsttrade') {
-    // when each strategy (magic number) appeared: its first and last trade in the loaded data (any date), and its result in the selected period
+    // when each strategy (account + magic number) appeared: its first and last trade in the loaded data (any date), and its result in the selected period
+    const split = SPLIT.magic; const kf = (t) => (split ? t.account + '|' : '') + t.magic;
     const first = new Map();
     for (const t of DB.trades) {
       if (!matchDims(t, true)) continue;
       const a = Number.isFinite(t.openTime) ? Math.min(t.openTime, t.closeTime) : t.closeTime;
-      let o = first.get(t.magic); if (!o) first.set(t.magic, o = { first: Infinity, last: -Infinity, n: 0 });
+      const kk = kf(t); let o = first.get(kk); if (!o) first.set(kk, o = { first: Infinity, last: -Infinity, n: 0 });
       if (a < o.first) o.first = a; if (t.closeTime > o.last) o.last = t.closeTime; o.n++;
     }
     const now = dataMaxTime(); const CB = copiedByMap();
-    const rows = [...groupBy(T, (t) => t.magic)].map(([k, arr]) => {
-      const f = first.get(k) || { first: NaN, last: NaN, n: arr.length };
-      return dimRow(k, k, arr, { ...masterExtra(arr), ...rosterExtra(k, arr[0].account), copiedBy: cbFor(CB, k, new Set(arr.map((t) => t.account))), firstTime: f.first, lastTime: f.last, age: Number.isFinite(f.first) ? Math.floor((now - f.first) / DAY) : NaN, allN: f.n });
+    const rows = [...groupBy(T, kf)].map(([k, arr]) => {
+      const f = first.get(k) || { first: NaN, last: NaN, n: arr.length }; const accs = new Set(arr.map((t) => t.account)); const mg = arr[0].magic; const acc = DB.accounts.get(arr[0].account) || {};
+      return dimRow(k, mg, arr, { ...masterExtra(arr), ...rosterExtraAgg(mg, accs), account: split || accs.size === 1 ? arr[0].account : accs.size + ' accounts (fleet aggregate)', terminal: split || accs.size === 1 ? (acc.terminal || '') : '', magic: mg, copiedBy: cbFor(CB, mg, accs), firstTime: f.first, lastTime: f.last, age: Number.isFinite(f.first) ? Math.floor((now - f.first) / DAY) : NaN, allN: f.n });
     });
-    const cols = [{ key: 'label', label: 'Magic' }, { key: 'firstTime', label: 'First trade (added)', f: fmtTime, title: 'Open time of the very first trade of this magic number in the loaded data (any date, other filters apply)' },
+    const cols = [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'label', label: 'Magic' }, { key: 'firstTime', label: 'First trade (added)', f: fmtTime, title: 'Open time of the very first trade of this strategy (account + magic number) in the loaded data (any date, other filters apply)' },
       { key: 'age', label: 'Days since first trade', num: true, f: (v) => (Number.isFinite(v) ? v : '–'), title: 'Days between the first trade and the newest data' },
       { key: 'lastTime', label: 'Last trade', f: fmtTime, title: 'Close time of its latest trade' }, { key: 'allN', label: 'Trades (all dates)', num: true, f: (v) => v.toLocaleString('en-US') }]
       .concat(['comments', 'strategy', 'about'].map(statCol), STD_COLS.slice(0, 3).map(statCol), MASTER_KEYS.map(statCol), ['pf', 'exp', 'lots', 'accounts', 'symbols'].map(statCol));
-    host.appendChild(el('p', { class: 'sub' }, 'Newest strategies first. First trade and Last trade cover all dates; Trades, Win %, Net, the fader / master columns (Copying master, Coverage ...) and the columns after them are for the period selected above. Click a row to filter by it.'));
-    table(host, cols, rows, { tabId: id, defKey: 'firstTime', onRow: setF('magic'), footer: totalsFooter(T, 'label') });
+    host.appendChild(el('p', { class: 'sub' }, 'Newest strategies first. A strategy is an account plus a magic number (the same magic on another terminal is another row; switch the toggle off for a fleet aggregate). First trade and Last trade cover all dates; Trades, Win %, Net, the fader / master columns (Copying master, Coverage ...) and the columns after them are for the period selected above. Click a row to filter by it.'));
+    const extra = (bar) => bar.appendChild(toggleBtn('One row per account + magic', split, (v) => { SPLIT.magic = v; renderTab(); }, 'On (default): account + magic. Off: fleet aggregate, the same magic on several accounts is added into one row and its first trade is the earliest of them.'));
+    table(host, cols, rows, { tabId: id, defKey: 'firstTime', toolbarExtra: extra, onRow: (r) => { if (!String(r.account).includes('aggregate')) state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, footer: totalsFooter(T, 'label') });
   } else if (id === 'campaign') {
     const rows = [...groupBy(T, (t) => t.campaign)].map(([k, arr]) => dimRow(k, k, arr, masterExtra(arr)));
     table(host, colsOf(STD_COLS.slice(0, 3).concat(MASTER_KEYS, STD_COLS.slice(3), ['accounts', 'symbols']), [{ key: 'label', label: 'Campaign' }]), rows, { tabId: id, defKey: 'net', onRow: setF('campaign'), footer: totalsFooter(T, 'label') });
@@ -3295,9 +3390,41 @@ function renderAccounts(host, T) {
   const ch2 = el('div', { class: 'chart' }); card.appendChild(ch2);
   lineChart(ch2, [{ name: 'Equity drawdown', color: cssVar('--series-8'), pts: downsample(dd, 1500) }], { height: 130, zero: true, area: 'neg', label: 'equity drawdown' });
 }
+function reloadForArchiveMode() {
+  if (SOURCE.kind === 'drive') loadFromDrive(true, false);
+  else if (SOURCE.kind === 'folder' || (FOLDER && FOLDER.handle)) loadFromFolder(true);
+  else if (LOCAL_FILES) loadFiles(LOCAL_FILES);
+}
 function renderFiles(host) {
+  const g = DB.gen, man = SOURCE && SOURCE.manifest, box = el('div', { class: 'gen-box' });
+  box.appendChild(el('h2', null, 'Data generation'));
+  const kv = (k, v) => { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, k)); r.appendChild(el('span', null, v)); box.appendChild(r); };
+  const n = (v) => (Number.isFinite(+v) ? Number(v).toLocaleString('en-US') : '–');
+  kv('Dashboard build', DASH_BUILD + ' (online and offline copies report the same build)');
+  kv('Source', SOURCE.kind + (SOURCE.folder ? ' · folder ' + SOURCE.folder : ''));
+  kv('Manifest', man ? (man.generatedUtc || man.generatedAt || '?') + ' · builder ' + (man.builder || '?') + (man.machine ? ' · ' + man.machine : '') + ' · lists ' + (Array.isArray(man.files) ? man.files.length : '?') + ' files' : (SOURCE.manifestError ? 'unreadable: ' + SOURCE.manifestError : 'none (local files: nothing to pin to)'));
+  kv('Content digest', (g.digest || '–') + ' (trades) · ' + (g.openDigest || '–') + ' (open positions) · load #' + g.id);
+  kv('Archive mode', archLabel() + (ARCH_MODE === 'history' ? ' — archive_ copies are read as well' : ' — archive_ copies are not read'));
+  kv('Closed trades', n(g.trades) + ' unique (account + ticket)' + (Number.isFinite(g.declared) ? ' · manifest declares ' + n(g.declared) + ', files of the build hold ' + n(g.market) : ''));
+  kv('Only in archives', n(g.archiveOnly || 0) + ' trades, net ' + money(g.archiveOnlyNet || 0) + ' (' + n(g.archiveFiles || 0) + ' archive trade files read)' + (ARCH_MODE === 'current' ? ' — excluded now' : ' — included in every total'));
+  const st = !g.complete ? ['bad', 'NOT complete'] : g.partial ? ['warn', 'partial (older months still loading)'] : DB.genNote ? ['warn', 'showing the last complete generation'] : ['ok', 'complete'];
+  const stv = el('span'); stv.appendChild(markSpan(st[0], st[1])); stv.appendChild(document.createTextNode(' ' + st[1]));
+  { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, 'Status')); r.appendChild(stv); box.appendChild(r); }
+  const row = el('div', { class: 'gen-row' }); row.appendChild(el('span', { class: 'gen-k' }, 'Archive copies'));
+  row.appendChild(toggleBtn('History included (read the archive_ copies too)', ARCH_MODE === 'history', (v) => { setArchMode(v ? 'history' : 'current'); reloadForArchiveMode(); }, 'On: the current build plus the archive_ copies (older versions and trades that are no longer in the current files). Off: only the files the manifest lists ("current build only").')); box.appendChild(row);
+  host.appendChild(box);
+  if (DB.genNote) host.appendChild(el('p', { class: 'warn' }, DB.genNote));
+  const probs = (g.problems || []);
+  if (probs.length) {
+    const d = el('details'); if (probs.some((p) => p.level === 'fail')) d.open = true; d.appendChild(el('summary', null, 'Generation checks (' + probs.length + ')'));
+    const ul = el('ul'); for (const p of probs) { const li = el('li', { class: p.level === 'fail' ? 'neg' : '' }, (p.level === 'fail' ? '✗ ' : p.level === 'warn' ? '⚠ ' : 'ℹ ') + p.text); if (p.detail) li.title = p.detail; ul.appendChild(li); } d.appendChild(ul); host.appendChild(d);
+  }
+  if (CONFLICTS.length) {
+    const d = el('details'); d.appendChild(el('summary', null, 'Same ticket, different values in two files (' + CONFLICT_N + ')'));
+    const ul = el('ul'); for (const c of CONFLICTS.slice(0, 60)) ul.appendChild(el('li', null, c.account + ' #' + c.ticket + ': ' + c.a + ' says ' + money(c.an) + ', ' + c.b + ' says ' + money(c.bn) + ' → kept ' + c.kept)); d.appendChild(ul); host.appendChild(d);
+  }
   const rows = DB.files.map((f) => Object.assign({ key: f.path }, f));
-  host.appendChild(el('p', { class: 'sub' }, 'Every file that was read. "Duplicates" are rows already present from another file (older collector tag or a copy); the newest collector version wins.'));
+  host.appendChild(el('p', { class: 'sub' }, 'Every file that was presented. "Duplicates" are rows already present from another file (older collector tag or a copy); the newest collector version wins, then the newest record time, then the current build over an archive copy. A skipped file is outside the generation (see Note).'));
   table(host, [{ key: 'path', label: 'File' }, { key: 'kind', label: 'Type' }, { key: 'size', label: 'Size', num: true, f: (v) => (v / 1024).toFixed(0) + ' KB' },
     { key: 'rows', label: 'Rows', num: true }, { key: 'added', label: 'New trades', num: true }, { key: 'dups', label: 'Duplicates', num: true }, { key: 'other', label: 'Non-market rows', num: true }, { key: 'note', label: 'Note' }],
   rows, { tabId: 'files', defKey: 'path', defDir: 'asc' });
@@ -3371,6 +3498,9 @@ async function runAudit(onStep) {
     const seen = new Map(); let multi = 0; for (const t of trades) { const s = seen.get(t.ticket); if (s === undefined) seen.set(t.ticket, t.account); else if (s !== t.account) multi++; }
     if (multi) f.push(F('info', '', '', multi + ' trades share a ticket number with another account (normal: the same ticket can exist on two terminals; the dashboard keeps account + ticket together)'));
     const zero = trades.filter((t) => t.magic === '0').length; if (zero) f.push(F('info', '', '', zero + ' trades have magic 0 (manual trades)'));
+    { const cur = new Map(); for (const t of trades) { const c = t.currency || '(none)'; cur.set(c, (cur.get(c) || 0) + 1); }
+      if (cur.size > 1) f.push(F('warn', '', '', 'Trades are in ' + cur.size + ' different account currencies: ' + [...cur].map(([k, n]) => k + ' ' + n.toLocaleString('en-US')).join(' · ') + '. Money totals that span accounts add different currencies together and are not exact; filter by account for exact figures.'));
+      else if (cur.size === 1) f.push(F('info', '', '', 'One account currency in all loaded trades: ' + [...cur.keys()][0] + ' (money totals across accounts are additive)')); }
     const dupFiles = DB.files.filter((x) => x.kind === 'trades' && x.dups > 0);
     if (dupFiles.length) f.push(F('info', '', '', dupFiles.length + ' files contain rows already loaded from another file (archive copies / split files). They were counted once.', dupFiles.slice(0, 6).map((x) => x.name + ' ' + x.dups).join(' · ')));
   });
@@ -3788,16 +3918,26 @@ function renderCompare(host) {
     return { name: label(v), color: colors[i], pts: downsample(pts, 1200), arr };
   });
   host.appendChild(el('h2', null, 'Cumulative result in ' + (cmp.unit === 'money' ? 'money' : unitLabel)));
+  { // the chart and the resampled range only use trades that HAVE a value in this unit; say how many that is for every item
+    const miss = series.map((sr, i) => ({ name: sr.name, n: sr.arr.length, v: sr.arr.filter((t) => Number.isFinite(unitFn(t))).length })).filter((x) => x.v < x.n);
+    host.appendChild(el('p', { class: miss.length ? 'sub warn' : 'sub' }, miss.length
+      ? 'Unit: ' + unitLabel + '. Trades without a value in this unit are left out of the chart and of the 90% range (not of the money, win and trade-count rows): ' + miss.map((x) => x.name + ' ' + x.v.toLocaleString('en-US') + ' of ' + x.n.toLocaleString('en-US')).join(' · ') + '.'
+      : 'Unit: ' + unitLabel + '. Every trade of every item has a value in this unit (' + series.map((sr) => sr.name + ' ' + sr.arr.length.toLocaleString('en-US')).join(' · ') + ').'));
+  }
   host.appendChild(legend);
   const ch = el('div', { class: 'chart' }); host.appendChild(ch);
   lineChart(ch, series, { height: 300, zero: true, label: 'cumulative result by ' + dimLabel.toLowerCase(), tipFmt: unitFmt });
   // side-by-side statistics with a resampled range for the average per trade
-  const st = series.map((s, i) => ({ s: stats(s.arr), boot: clusterBootstrap(s.arr, unitFn, cmp.dim + '|' + items[i] + '|' + cmp.unit + '|' + s.arr.length) }));
+  const st = series.map((s, i) => ({ s: stats(s.arr), nUnit: s.arr.filter((t) => Number.isFinite(unitFn(t))).length, boot: clusterBootstrap(s.arr, unitFn, cmp.dim + '|' + items[i] + '|' + cmp.unit + '|' + s.arr.length) }));
   const metrics = [
-    ['Trades', (x) => x.s.n.toLocaleString('en-US')], ['Win %', (x) => pct(x.s.winRate)], ['Net', (x) => money(x.s.net), (x) => signCls(x.s.net)],
-    ['Profit factor', (x) => ratio(x.s.pf)], ['Expectancy per trade', (x) => money(x.s.exp), (x) => signCls(x.s.exp)], ['Avg R', (x) => fmtSigned(x.s.avgR, 2)],
-    ['Total R', (x) => fmtSigned(x.s.totR, 1)], ['Net % of balance', (x) => (Number.isFinite(x.s.netPct) ? fmtSigned(x.s.netPct, 2) + '%' : '–')],
-    ['Max drawdown (closed)', (x) => money(-x.s.maxDD)], ['SQN', (x) => fmtNum(x.s.sqn, 2)], ['Avg hold', (x) => fmtDur(x.s.avgDur)],
+    ['Trades (money, win %, PF use all of them)', (x) => x.s.n.toLocaleString('en-US')], ['Win %', (x) => pct(x.s.winRate)], ['Net (account currency)', (x) => money(x.s.net), (x) => signCls(x.s.net)],
+    ['Profit factor', (x) => ratio(x.s.pf)], ['Expectancy per trade (account currency)', (x) => money(x.s.exp), (x) => signCls(x.s.exp)],
+    ['Trades with R (initial stop known)', (x) => x.s.rN.toLocaleString('en-US') + (x.s.rN < x.s.n ? ' of ' + x.s.n.toLocaleString('en-US') : '')],
+    ['Avg R (R multiples, trades with R only)', (x) => fmtSigned(x.s.avgR, 2)], ['Total R (R multiples, trades with R only)', (x) => fmtSigned(x.s.totR, 1)],
+    ['Trades with balance % (balance known)', (x) => x.s.pctN.toLocaleString('en-US') + (x.s.pctN < x.s.n ? ' of ' + x.s.n.toLocaleString('en-US') : '')],
+    ['Net % of balance (% points, trades with balance only)', (x) => (Number.isFinite(x.s.netPct) ? fmtSigned(x.s.netPct, 2) + '%' : '–')],
+    ['Max drawdown (closed, account currency)', (x) => money(-x.s.maxDD)], ['SQN', (x) => fmtNum(x.s.sqn, 2)], ['Avg hold', (x) => fmtDur(x.s.avgDur)],
+    ['Sample of the chart and range (' + (cmp.unit === 'money' ? 'money' : unitLabel) + '): trades with a value', (x) => x.nUnit.toLocaleString('en-US') + (x.nUnit < x.s.n ? ' of ' + x.s.n.toLocaleString('en-US') : '')],
     ['Average per trade, 90% range (' + (cmp.unit === 'money' ? 'money' : unitLabel) + ')', (x) => (x.boot ? unitFmt(x.boot.lo) + ' … ' + unitFmt(x.boot.hi) : 'too few trades')],
     ['Chance the average is above 0', (x) => (x.boot ? pct(x.boot.pPos) : '–')],
     ['Baskets resampled', (x) => (x.boot ? x.boot.clusters.toLocaleString('en-US') : '–')],
@@ -4053,6 +4193,13 @@ function rosterExtra(magic, account) {
   return { strategy: rosterTitle(e), about: e.d, role: e.r === 'FADER' ? 'Fader' : e.r === 'MASTER' ? 'Master' : e.r === 'COPIER' ? 'Copier' : '',
     pair: e.r === 'FADER' && e.src ? 'fades ' + list(e.src).join(', ') : e.r === 'MASTER' && e.fby ? 'faded by ' + list(e.fby).join(', ') : e.r === 'MASTER' ? 'no fader yet' : '' };
 }
+// roster fields of a row that may combine several accounts: only shown when every account says the same, otherwise stated as differing
+function rosterExtraAgg(magic, accounts) {
+  const list = [...accounts]; if (list.length <= 1) return rosterExtra(magic, list[0]);
+  const xs = list.map((a) => rosterExtra(magic, a)); const out = {};
+  for (const k of ['strategy', 'about', 'role', 'pair']) out[k] = xs.every((x) => x[k] === xs[0][k]) ? xs[0][k] : 'differs by account (' + list.length + ' accounts)';
+  return out;
+}
 const ROS_PRIO = ['T28', 'T26', 'T7', 'T24', 'T25', 'T27', 'T10', 'T22', 'Tolive1', 'Phase4', 'T15', 'T20', 'Fusion3', 'T1', 'FTMO'];
 function rosSpark(arr) {
   const pts = []; let c = 0; for (const t of arr) { c += t.net; pts.push(c); }
@@ -4066,12 +4213,12 @@ function rosSpark(arr) {
   return svg;
 }
 // when each magic number (on each account) was first seen in the loaded data: its "added" date
-let ROS_FIRST = null, ROS_FIRST_N = -1;
+let ROS_FIRST = null, ROS_FIRST_N = '';
 function rosterFirst() {
-  if (ROS_FIRST && ROS_FIRST_N === DB.trades.length) return ROS_FIRST;
+  if (ROS_FIRST && ROS_FIRST_N === GEN_KEY()) return ROS_FIRST;
   const m = new Map();
   for (const t of DB.trades) { const a = Number.isFinite(t.openTime) ? Math.min(t.openTime, t.closeTime) : t.closeTime; const k = t.account + '|' + t.magic; const o = m.get(k); if (o === undefined || a < o) m.set(k, a); }
-  ROS_FIRST = m; ROS_FIRST_N = DB.trades.length; return m;
+  ROS_FIRST = m; ROS_FIRST_N = GEN_KEY(); return m;
 }
 // ---- is this EA really running? Evidence from the Experts logs (the roster only says what is SAVED) ----
 // settings saved = in the roster; initialized = "loaded / started" line in the log; heartbeat = recent log activity of that magic;
@@ -4079,7 +4226,7 @@ function rosterFirst() {
 let ROS_EV = null, ROS_EV_KEY = '', ROS_AT = null, ROS_AT_KEY = '';
 const ROS_HB_HOURS = 6;
 function rosEvIndex() {
-  const key = DB.health.length + '|' + DB.accounts.size; if (ROS_EV && ROS_EV_KEY === key) return ROS_EV;
+  const key = GEN_KEY() + '|' + DB.health.length + '|' + DB.accounts.size; if (ROS_EV && ROS_EV_KEY === key) return ROS_EV;
   const idx = new Map(); let ref = -Infinity;
   for (const h of DB.health) {
     if (h.kind !== 'experts') continue; if (Number.isFinite(h.last) && h.last > ref) ref = h.last;
@@ -4094,7 +4241,7 @@ function rosEvIndex() {
   ROS_EV = { idx, ref }; ROS_EV_KEY = key; return ROS_EV;
 }
 function rosTermsOf(account) {
-  const key = DB.health.length + '|' + DB.sync.terminals.size + '|' + DB.accounts.size; if (!ROS_AT || ROS_AT_KEY !== key) { ROS_AT = new Map(); for (const [term, acc] of terminalAccounts()) { let l = ROS_AT.get(acc); if (!l) ROS_AT.set(acc, l = []); l.push(term); } ROS_AT_KEY = key; }
+  const key = GEN_KEY() + '|' + DB.health.length + '|' + DB.sync.terminals.size + '|' + DB.accounts.size; if (!ROS_AT || ROS_AT_KEY !== key) { ROS_AT = new Map(); for (const [term, acc] of terminalAccounts()) { let l = ROS_AT.get(acc); if (!l) ROS_AT.set(acc, l = []); l.push(term); } ROS_AT_KEY = key; }
   return ROS_AT.get(account) || [];
 }
 function rosStatus(e) {
@@ -4116,7 +4263,7 @@ function rosStatus(e) {
 // per account: is the collector alive while its masters are not? (the account 48754085 case)
 let ROS_FL = null, ROS_FL_KEY = '';
 function rosAccountFlags() {
-  const fkey = DB.health.length + '|' + DB.snaps.size + '|' + DB.accounts.size + '|' + DB.trades.length; if (ROS_FL && ROS_FL_KEY === fkey) return ROS_FL;
+  const fkey = GEN_KEY() + '|' + DB.health.length + '|' + DB.snaps.size + '|' + DB.accounts.size; if (ROS_FL && ROS_FL_KEY === fkey) return ROS_FL;
   const accs = new Map(); let newest = -Infinity;
   for (const [, sn] of DB.snaps) if (sn.length && sn[sn.length - 1].t > newest) newest = sn[sn.length - 1].t;
   for (const e of ROSTER.masters) {
@@ -4906,7 +5053,8 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
     ['Dashboard build', DASH_BUILD], ['Exported (your computer clock)', new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC'], ['All times in this workbook', 'broker server time as written in the MT4 files, to the second'],
     ['Data source', SOURCE ? SOURCE.kind : ''], ['Data generation (manifest)', man ? (man.generatedUtc || man.generatedAt || '') + (man.machine ? ' · ' + man.machine : '') : 'no manifest (local files)'], ['Manifest declared trades', man && man.trades !== undefined ? man.trades : ''],
     ['Trade files loaded', DB.files.filter((f) => f.kind === 'trades').length + ' (archive copies: ' + DB.files.filter((f) => f.kind === 'trades' && /^archive_/i.test(f.name)).length + ')'], ['Closed trades loaded (unique account + ticket)', DB.trades.length],
-    ['Archive mode', ARCH_MODE === 'current' ? 'current build only (archive_ files excluded)' : 'history included (archive_ files read)'],
+    ['Archive mode', ARCH_MODE === 'current' ? 'current build only (archive_ files excluded)' : 'history included (archive_ files read)'], ['Trades only in archive files', (DB.gen.archiveOnly || 0) + ' (net ' + (DB.gen.archiveOnlyNet || 0).toFixed(2) + ')'],
+    ['Data generation digest', DB.gen.digest + ' · open ' + DB.gen.openDigest], ['Generation complete', DB.gen.complete ? 'yes' : 'NO: ' + (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text).join(' · ')], ['Tickets with different values in two files', DB.gen.conflicts || 0], ['Files in the folder but not in the manifest', DB.gen.orphans || 0],
     ['Selected dates (server time)', (Number.isFinite(state.from) ? fmtTimeS(state.from) : 'from the start of the data') + '  →  ' + (Number.isFinite(state.to) ? 'before ' + fmtTimeS(state.to) + ' (cutoff)' : 'latest data (cutoff = now)')],
     ['Cutoff rule', 'a master trade counts only if it closed before the cutoff; otherwise its copies are "awaiting master close"'], ['Other filters', filt], ['Excluded magics', (state.exclude || []).join(', ') || 'none'],
     ['Currencies in the loaded data', [...accs].join(', ')], ['Roster', 'updated ' + (ROSTER ? ROSTER.updated : '')], ['Roster mode · one row per route', ROS.mode + ' · ' + (ROS.fpm ? 'on' : 'off')], ['Routes in the Roster sheet', nRoutes], ['Child orders behind them', nChildren], ['Tickets sheet', ticketsNote],
@@ -5641,10 +5789,28 @@ async function driveText(f) {
   idb.put(f.id, { modifiedTime: f.modifiedTime, text });
   return text;
 }
-let DRIVE_BUSY = false;
+let DRIVE_BUSY = false, DRIVE_FOLDER = '', GEN_TRIES = 0, GEN_TIMER = null;
+async function driveListFolder(folder) {
+  let files = [], token = '';
+  do {
+    const q = { query: "parentId = '" + folder + "'", pageSize: 100, excludeContentSnippets: true };
+    if (token) q.pageToken = token;
+    const page = await driveCall('search_files', q);
+    files = files.concat(page.files || []); token = page.nextPageToken || '';
+  } while (token && files.length < 5000);
+  return files.filter((f) => DATA_FILE_RE.test(f.title || '') || /^mt4dash_manifest\.json$/i.test(f.title || ''));
+}
+const driveSig = (list) => list.map((f) => f.id + '@' + f.modifiedTime + '#' + (f.fileSize || '')).sort().join('|');
+// one more try shortly after an incomplete read (the next 15-minute timer retries too: an incomplete read never marks the files as "already read")
+function genRetryLater() {
+  if (GEN_TIMER) clearTimeout(GEN_TIMER);
+  GEN_TRIES++;
+  if (GEN_TRIES <= 3) GEN_TIMER = setTimeout(() => { GEN_TIMER = null; loadFromDrive(true, false); }, 60000);
+}
 async function loadFromDrive(keepFilters, auto) {
   if (!MCP || DRIVE_BUSY) return;
-  DRIVE_BUSY = true; $('#driveBtn').disabled = true;
+  DRIVE_BUSY = true; $('#driveBtn').disabled = true; if (GEN_TIMER) { clearTimeout(GEN_TIMER); GEN_TIMER = null; }
+  let committed = false;
   try {
     showProgress('Looking for the _DASHBOARD folder in Google Drive…');
     const found = await driveCall('search_files', { query: "title = 'mt4dash_manifest.json'", pageSize: 10, excludeContentSnippets: true });
@@ -5653,25 +5819,31 @@ async function loadFromDrive(keepFilters, auto) {
       showProgress('No dashboard data found in Google Drive. Run Build-DashboardData.ps1 once on the VPS (see README), wait for Drive to sync, then press Refresh from Drive.');
       return;
     }
-    const folder = mans[0].parentId;
-    let files = []; let token = '';
-    do {
-      const q = { query: "parentId = '" + folder + "'", pageSize: 100, excludeContentSnippets: true };
-      if (token) q.pageToken = token;
-      const page = await driveCall('search_files', q);
-      files = files.concat(page.files || []); token = page.nextPageToken || '';
-    } while (token && files.length < 5000);
-    files = files.filter((f) => /^((?:archive_)?trades_.*\.csv\.gz|(?:archive_)?equity_.*\.csv\.gz|open_now\.csv\.gz|health_events\.csv\.gz|status_all\.txt|sync_all\.txt|mt4dash_manifest\.json)$/i.test(f.title || ''));
-    // nothing changed since the last read (the 15-minute timer): do not read and rebuild everything again
-    const sig = files.map((f) => f.id + '@' + f.modifiedTime).sort().join('|');
-    if (auto && sig === DRIVE_SIG && DB.trades.length) { hideProgress(); return; }
-    // newest two months first, so the dashboard opens quickly; older months are read afterwards in the background
+    // the folder is pinned: once chosen, this page keeps using it as long as it still holds a manifest (a newer manifest elsewhere is reported, not followed)
+    const pinned = mans.find((m) => m.parentId === DRIVE_FOLDER) || mans[0]; const folder = pinned.parentId; DRIVE_FOLDER = folder;
+    const otherManifests = mans.filter((m) => m.parentId !== folder).map((m) => ({ folder: m.parentId, modified: m.modifiedTime }));
+    const all = await driveListFolder(folder);
+    const manFile = all.find((f) => /^mt4dash_manifest\.json$/i.test(f.title)) || pinned;
+    // 1. the manifest decides which files belong to this generation
+    let manifest = null, manifestError = '';
+    try { manifest = JSON.parse(await driveText(manFile)); if (!manifest || typeof manifest !== 'object') throw new Error('not an object'); } catch (e) { manifest = null; manifestError = (e && e.message) || 'unreadable'; }
+    SOURCE = { kind: 'drive', manifest, manifestError, manifestTime: Date.parse(manFile.modifiedTime || ''), folder, otherManifests };
+    const role = (f) => genRole(f.title);
+    const wanted = all.filter((f) => role(f) === 'current' || role(f) === 'archive');
+    SOURCE.orphans = all.filter((f) => role(f) === 'orphan').map((f) => f.title).sort();
+    SOURCE.skippedArchives = all.filter((f) => role(f) === 'skip-archive').length;
+    const sig = driveSig(wanted) + '|' + driveSig([manFile]) + '|' + ARCH_MODE;
+    // nothing changed since the last COMPLETE read (the 15-minute timer): do not read and rebuild everything again
+    if (auto && sig === DRIVE_SIG && DB.trades.length && DB.gen.complete) { hideProgress(); return; }
+    // newest two months first, so the dashboard opens quickly; older months are read afterwards in the background (only the very first load; a refresh reads everything once)
     const monthOf = (t) => (/(\d{4}-\d{2})/.exec(t || '') || [])[1] || '';
-    const months = files.map((f) => monthOf(f.title)).filter(Boolean).sort(), newest = months[months.length - 1] || '';
+    const months = wanted.map((f) => monthOf(f.title)).filter(Boolean).sort(), newest = months[months.length - 1] || '';
     let cutoff = ''; if (newest) { let y = +newest.slice(0, 4), m = +newest.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } cutoff = y + '-' + String(m).padStart(2, '0'); }
+    const prevComplete = DB.trades.length && DB.gen.complete && !DB.gen.partial ? snapshotDB() : null;
     const isRecent = (f) => { const m = monthOf(f.title); return !m || m >= cutoff || /^(archive_)?equity_/i.test(f.title); };
-    const recentF = files.filter(isRecent), olderF = files.filter((f) => !isRecent(f));
-    let manifest = null; let done = 0; const total = files.length;
+    const twoStage = !prevComplete && wanted.some((f) => !isRecent(f));
+    const recentF = twoStage ? wanted.filter(isRecent) : wanted, olderF = twoStage ? wanted.filter((f) => !isRecent(f)) : [];
+    let done = 0; const total = wanted.length;
     const download = async (list, quiet) => {
       const items = []; const queue = list.slice();
       const worker = async () => {
@@ -5687,7 +5859,6 @@ async function loadFromDrive(keepFilters, auto) {
               if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2500));
             }
           }
-          if (/^mt4dash_manifest\.json$/i.test(f.title) && item.text) { try { manifest = JSON.parse(item.text); } catch (e) { /* ignore */ } }
           items.push(item); done++;
           if (quiet) { const n = $('#driveNote'); if (n) n.textContent = 'Reading older months in the background… ' + done + ' / ' + total + ' files'; }
           else showProgress('Downloading from Google Drive… ' + done + ' / ' + total + ' files (unchanged files come from this browser\'s cache)');
@@ -5698,22 +5869,29 @@ async function loadFromDrive(keepFilters, auto) {
     };
     const sortItems = (a) => a.sort((x, y) => x.name.localeCompare(y.name));
     const itemsRecent = await download(recentF, false);
-    SOURCE = { kind: 'drive', manifest, manifestTime: Date.parse(mans[0].modifiedTime || '') };
     KEEP_FILTERS = !!keepFilters;
-    if (!olderF.length) { await loadSources(sortItems(itemsRecent)); DRIVE_SIG = sig; }
-    else {
+    let itemsOlder = [];
+    if (twoStage) {
       PARTIAL_LOAD = true; try { await loadSources(sortItems(itemsRecent.slice())); } finally { PARTIAL_LOAD = false; }
       if (SUMMARY) { SUMMARY.base += ' · older months still loading…'; renderSummary(); }
       const note = $('#driveNote'), noteText = note ? note.textContent : '';
-      const itemsOlder = await download(olderF, true);
+      itemsOlder = await download(olderF, true);
       if (note) note.textContent = noteText;
-      SOURCE = { kind: 'drive', manifest, manifestTime: Date.parse(mans[0].modifiedTime || '') };
       KEEP_FILTERS = true;
-      await loadSources(sortItems(itemsRecent.concat(itemsOlder))); DRIVE_SIG = sig;
     }
+    // 2. did the folder change while it was read? (a sync or a build in progress)
+    try {
+      const after = await driveListFolder(folder); const manAfter = after.find((f) => /^mt4dash_manifest\.json$/i.test(f.title));
+      const stable = driveSig(after.filter((f) => role(f) === 'current' || role(f) === 'archive')) === driveSig(wanted) && (!manAfter || manAfter.modifiedTime === manFile.modifiedTime);
+      SOURCE.unstable = !stable;
+    } catch (e) { SOURCE.unstable = false; }
+    // 3. load the generation; an incomplete read does not replace a complete one that is already on screen
+    const ok = await loadSources(sortItems(itemsRecent.concat(itemsOlder)), { fallback: prevComplete });
+    committed = ok !== false && DB.gen.complete;
+    if (committed) { DRIVE_SIG = sig; GEN_TRIES = 0; } else { DRIVE_SIG = ''; genRetryLater(); }
     if (!BUILD.busy) showLastBuild();
   } catch (e) {
-    showProgress(driveError(e));
+    showProgress(driveError(e)); if (!committed) genRetryLater();
   } finally {
     DRIVE_BUSY = false; $('#driveBtn').disabled = false;
   }
@@ -5758,7 +5936,8 @@ async function loadFromFolder(keep) {
     if (!items.length) { showProgress('No dashboard files in that folder. Pick the _DASHBOARD folder (MT4_Terminals\\_DASHBOARD).'); return; }
     SOURCE = manifest ? { kind: 'folder', manifest, manifestTime } : { kind: 'local' };
     KEEP_FILTERS = !!keep;
-    await loadSources(items);
+    const prevComplete = DB.trades.length && DB.gen.complete && !DB.gen.partial ? snapshotDB() : null;
+    await loadSources(items, { fallback: prevComplete });
   } catch (e) {
     showProgress('Could not read the folder: ' + ((e && e.message) || e) + '. Click Open data folder again.');
   } finally { FOLDER.busy = false; }
