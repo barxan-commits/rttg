@@ -14,8 +14,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 // connector: pages of very different sizes and the last records of a page returned AGAIN at the start of the next ("Duplicate results can occur across page boundaries"; the real folder returned 260 records for
 // 256 files). extraRepeats[k] = titles of records that are additionally returned at the start of page k. STAGE_PAGING=real selects the shape measured on the real folder.
 // settle = true: wait for a finished read (complete or not) instead of a complete one, to look at what the page says about a read that must NOT be complete.
+// paging = { recorded: true } (STAGE_PAGING=recorded) replays `plan.pages` of connector_listing.json: the pages exactly as the REAL search_files returned them (repeats included).
 const REAL_PAGING = { sizes: [5, 69, 100, 86], then: 100, repeats: [0, 3, 1], repeatThen: 0 };
-export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log, paging = process.env.STAGE_PAGING === 'real' ? REAL_PAGING : null, settle = false, deviceScaleFactor = 1 }) {
+const ENV_PAGING = process.env.STAGE_PAGING === 'recorded' ? { recorded: true } : process.env.STAGE_PAGING === 'real' ? REAL_PAGING : null;
+export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log, paging = ENV_PAGING, settle = false, deviceScaleFactor = 1 }) {
   mkdirSync(out, { recursive: true });
   let genDir = gen, plan = JSON.parse(readFileSync(gen + '/connector_listing.json', 'utf8'));
   let byId = new Map(plan.records.map((r) => [r.id, r]));
@@ -32,6 +34,12 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
       if ((m = /^title = '([^']+)'$/.exec(q))) return { files: plan.records.filter((r) => r.title === m[1]) };
       if ((m = /^parentId = '([^']+)'$/.exec(q))) {
         if (m[1] !== plan.folder) return {};
+        if (paging && paging.recorded && plan.pages) {
+          const k = input.pageToken ? +String(input.pageToken).split(':')[1] : 0;
+          const o = { files: (plan.pages[k] || []).map((id) => byId.get(id)) };
+          if (k + 1 < plan.pages.length) o.nextPageToken = 'rec:' + (k + 1);
+          return o;
+        }
         if (paging) {
           const tk = input.pageToken ? String(input.pageToken).split(':') : ['tok', '0', '0'], start = +tk[1], k = +tk[2];
           const size = k < paging.sizes.length ? paging.sizes[k] : paging.then; const end = Math.min(start + size, plan.order.length);

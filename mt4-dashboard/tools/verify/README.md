@@ -144,3 +144,7 @@ failed with +12,497 market rows although the unique-trade count was right. Build
 * `make_gen_dup_names.py <src_gen> <dst_gen> <title> <identical|different>` — derives the generations of S3 / S4: a second Drive id for one manifest file name, with the same bytes or with the last row removed.
 * `staging_files_tab.mjs <page> <gen> <out>` — what the page records about the generation it read: the lines of the Data generation panel, the Files tab (Drive ID, Rows, Times listed for every file), the CSV that **Save the file list (CSV)** writes (one line per file, equal to the list
   in memory) and the Info sheet of the saved Excel.
+* `stage_drive.mjs` option `paging: { recorded: true }` (`STAGE_PAGING=recorded`) replays `pages` of `connector_listing.json` — the ids of every page exactly as the REAL `search_files` returned them, repeats included — instead of a synthetic paging.
+* `replay_real.mjs <page> <gen> <out> [shots]` — the page reads a real generation through that replay and prints what it records: complete or not, current trade files, current rows against what the manifest declares, unique trades with history, the listing (records
+  returned, pages, distinct ids, repeated ids) and the Data generation panel; `shots` also saves the panel and the Files tab sorted by *Times listed* as 2x screenshots. The real generation is assembled from the connector's own answers (the listing pages as returned, the manifest and the files whose
+  Drive modifiedTime / size differ from a verified earlier copy, downloaded through the connector).

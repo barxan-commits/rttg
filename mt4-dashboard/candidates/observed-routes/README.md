@@ -55,3 +55,13 @@ the real paging (260 records, 256 ids, 4 repeats) → complete, same numbers; th
 (160 current trade files, 673,123 rows against 673,876). Regression on build d: every tab renders (27 tabs, 0 problems), `refresh_test.mjs` 271 checks / 0 failures, whole-data four-surface release table (real-like paging) 988 of 988 routes PASS, 0 global failures.
 
 Not exercised: the claude.ai transport between the artifact and the connector (the real paging was measured on the real connector; the page code was run against a stand-in that reproduces it).
+
+## Live publication (build d)
+
+Approved by the owner and published to the existing live page on 2026-12-10 as **version 158** (version id `1796932606-c086`) from this `index.html` (SHA-256 `fc8a864dce44ecc71f0ffbc4e9e90277152de4d98d26bc579848f0a684d5f83e`, commit `451ebb5`). Sharing, the Drive grant (`search_files`,
+`download_file_content`, `create_file`), the downloads grant and the runtime version (0.2.69) of the live page were not changed. The page file read back from the live URL (2,128,453 bytes, SHA-256 `261ab9a1a4f141c3d2250c79679bf8266f7a97eb10f3727421007e194de5c835`) is byte-identical to the private staging page's version 2 and contains this build at offset 349.
+The version it replaced, 157 (2,007,906 bytes, SHA-256 `30ad185cdb047df0a59c1b7fa409e11e23214fe74b07a45ed94b95acce251f99`), is kept as a local copy in the session; the offline Drive copy was not touched and is still 157. Build d and v157 call the same runtime APIs (`downloads`, `mcp` / `callTool`, the same three Drive tools).
+
+Replay on the REAL generation, with the page file read back from the live URL: manifest `2026-12-10T19:32:03Z` (226 files, declares 678,174 trades); the real folder listing of that moment returned 262 records in 4 pages (5 / 68 / 100 / 89) for 256 distinct Drive ids, 6 of them twice (5 current trade files with 6,960 market rows, 1 equity file).
+A stand-in connector replaying those 4 pages exactly (`tools/verify/replay_real.mjs`): the live page reads 161 current trade files, 678,174 current rows = manifest ✓, 692,493 unique trades with history, no file name with two Drive ids → **complete**. Build c on the same data reads 685,134 rows (+6,960) → NOT complete, the failure seen on the private page.
+An independent count of BUY / SELL rows over the 161 distinct current trade files gives 678,174. This is not a click in the live page: only a person pressing *Refresh from Drive* there exercises the claude.ai transport between the page and the connector.
