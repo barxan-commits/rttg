@@ -5,7 +5,9 @@ Not production. `mt4-dashboard/index.html` (af3755a, SHA-256 `6a5bb3b0aba261bd39
 | file | what |
 |---|---|
 | `observed-routes.patch` | the reviewer's patch, byte for byte. af3755a + this patch = `index.html` with SHA-256 `ee25a95499b9470155e34564841d12c1faf7fbc2e6c3ea65f5d5ff82e2204bb1` (equals `candidate_sha256` of the reviewer's verification.json) |
-| `index.html` | the supplied candidate (this commit) |
+| `observed-labels.patch`, `observed-cutoff-open-masters.patch` | wording of observed routes; master positions that opened after a cutoff (sections below) |
+| `drive-listing-repeated-ids.patch` | the Drive loader counts a repeated Drive id once and records every file's Drive id / name / rows (last section) |
+| `index.html` | the staged build = **build d**, SHA-256 `fc8a864dce44ecc71f0ffbc4e9e90277152de4d98d26bc579848f0a684d5f83e` = af3755a + the four patches in the order of the sections below. Build c (`512ec9f7…1b0d`) is this file with `drive-listing-repeated-ids.patch` reversed (`patch -R -p1`) |
 
 The reviewer's patch changes which routes are listed: the Feed includes the closed orders of configured faders even with no recognised link; the Roster one-row-per-master view and the Compare lookup /
 Excel export include observed copy groups. It does not add settings to the roster and does not change parent matching.
@@ -27,3 +29,29 @@ They counted as eligible master trades (and their copies as copied) in the cover
 Orders, net, buckets and drawdowns were not affected (all 981 routes matched the independent ledger to the cent). The patch skips open positions whose open time is at or after the cutoff.
 Without a cutoff (`state.to === null`) the line has no effect: the whole-data case is identical for builds b and c. With the patch the cutoff case passes on 981 of 981 routes (712 without it).
 This defect is not in the reviewer's patch: it is in af3755a as well.
+
+## Drive listing patch (`drive-listing-repeated-ids.patch`) → `index.html` = build d (the staged build), SHA-256 `fc8a864dce44ecc71f0ffbc4e9e90277152de4d98d26bc579848f0a684d5f83e`
+
+Build c, staged privately, read the generation 2026-12-10T16:12:04Z and said: "Last refresh FAILED … the manifest declares 676,788 trades but the files of this build hold 689,285 market rows (+12497)", while the unique count (691,107) was right.
+
+**Cause.** The connector's `search_files` returns pages of uneven size and returns some files again at the start of the next page (its own documentation: "Duplicate results can occur across page boundaries"). Measured on the real folder:
+4 pages of 5 / 69 / 100 / 86 records, 260 records for 256 distinct Drive ids, 4 of them returned twice, 161 current trade files, 17 archive trade files, no file name with two Drive ids. `driveListFolder` concatenated the pages, so a returned-twice
+file was downloaded and summed twice. The two trade files returned twice in the failing listing hold `trades_48750213_2026-10_p2.csv.gz` 10,000 + `trades_48747502_2026-11.csv.gz` 2,497 = **12,497** market rows, exactly the surplus.
+The unique count was right because trades are de-duplicated by (account, ticket) — which is why the symptom was a wrong file-row sum next to a right trade count.
+
+**What the patch does.** The completeness check is unchanged (manifest `trades` must equal the market rows of the current trade files the manifest lists; archives are read separately). Around it:
+
+* each Drive id is kept once; a repeated id is counted and named (an information line, not an error);
+* every file record carries Drive id, name, Drive modified time, rows (market / non-market), new trades, duplicates and how many times the search returned it — in the Files tab (columns *Drive ID*, *Times listed*), in the button
+  **Save the file list (CSV)** (one line per file, `# generation` and `# Drive listing` footer lines) and in the Info sheet of the Excel export;
+* the Data generation panel says *Current trade files N read (manifest lists M) · X current rows … = manifest ✓* (or *≠ manifest … ✗*), *Closed trades … unique … history included*, and *Drive listing R records returned in P pages · D distinct Drive ids · k repeated id(s)
+  counted once (…) · no file name with two Drive ids*;
+* a file name that resolves to two different Drive ids: both copies are read and compared. Identical bytes: the newest copy is kept and the name is flagged (warning). Different bytes: **neither is used** (either could be the file the build wrote), the file counts as
+  missing and the generation is NOT complete. A manifest file name with two Drive ids is flagged the same way.
+
+**Checked** (the page reads a stand-in connector with the paging measured on the real folder, generation 2026-12-10T13:42:03Z, `tools/verify/staging_listing_test.mjs`; the generation of 16:12:04Z was no longer in the folder, which only keeps the latest build):
+build c, the two trade files returned twice: NOT complete, 163 current trade files, 686,373 rows against the manifest's 673,876 (+12,497) — the failure of the private page reproduced. Build d: no repeats → complete, 161 current trade files, 673,876 rows = manifest, 688,195 unique;
+the real paging (260 records, 256 ids, 4 repeats) → complete, same numbers; the two trade files returned twice → complete, rows = manifest; a second Drive id with identical bytes → complete, flagged; a second Drive id with different bytes → NOT complete, flagged
+(160 current trade files, 673,123 rows against 673,876). Regression on build d: every tab renders (27 tabs, 0 problems), `refresh_test.mjs` 271 checks / 0 failures, whole-data four-surface release table (real-like paging) 988 of 988 routes PASS, 0 global failures.
+
+Not exercised: the claude.ai transport between the artifact and the connector (the real paging was measured on the real connector; the page code was run against a stand-in that reproduces it).

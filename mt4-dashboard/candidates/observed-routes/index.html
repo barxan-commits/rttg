@@ -1094,6 +1094,10 @@ function genCheck(presented) {
   if (SOURCE && SOURCE.manifestError) P('fail', 'The manifest could not be read or is not valid (' + SOURCE.manifestError + '), so the generation cannot be pinned.');
   if (SOURCE && (SOURCE.kind === 'drive' || SOURCE.kind === 'folder') && !man && !SOURCE.manifestError) P('fail', 'No manifest was found next to the data files.');
   if (set) {
+    // a file name is counted once or not at all: the same name read twice would be summed twice (the count check below would then fail for the wrong reason)
+    { const seen = new Map(); for (const x of DB.files) { if (x.kind === 'skipped') continue; seen.set(x.name, (seen.get(x.name) || 0) + 1); }
+      const twice = [...seen].filter(([, c]) => c > 1).map(([nm]) => nm);
+      if (twice.length) P('fail', twice.length + ' file name(s) were presented to the reader more than once (' + twice.slice(0, 4).join(', ') + (twice.length > 4 ? ' …' : '') + '): a file is counted once or not at all.', twice.join('\n')); }
     const names = new Set(presented); const missing = [...set].filter((n) => DATA_FILE_RE.test(n) && !names.has(n));
     if (missing.length && !PARTIAL_LOAD) P('fail', missing.length + ' file(s) listed in the manifest were not found in the folder (still syncing?): ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''), missing.join('\n'));
     const listed = DB.files.filter((x) => x.kind === 'trades' && !x.arch && set.has(x.name));
@@ -1102,6 +1106,15 @@ function genCheck(presented) {
       const d = market - (+man.trades);
       P('fail', 'The manifest declares ' + fmtN(man.trades) + ' trades but the files of this build hold ' + fmtN(market) + ' market rows (' + (d > 0 ? '+' : '') + d + '): the build or the Drive sync is still changing.');
     }
+  }
+  if (SOURCE && SOURCE.listing && SOURCE.listing.repeats && SOURCE.listing.repeats.length) {
+    const r = SOURCE.listing.repeats; P('info', r.length + ' file(s) came back more than once from the Drive search (page boundaries) and were counted once: ' + r.slice(0, 3).map((x) => x.name).join(', ') + (r.length > 3 ? ' …' : ''), r.map((x) => x.id + ' · ' + x.name + ' · returned ' + x.times + ' times').join('\n'));
+  }
+  for (const c of ((SOURCE && SOURCE.nameClashes) || [])) {
+    const ids = c.ids.map((x) => x.id + ' (modified ' + x.modifiedTime + ', ' + (x.size || '?') + ' bytes)').join(' / ');
+    if (/^mt4dash_manifest\.json$/i.test(c.name)) P(c.identical ? 'warn' : 'fail', 'The manifest name resolves to ' + c.ids.length + ' different Drive ids' + (c.identical ? ' with identical content' : ' with DIFFERENT content: the manifest that pins this generation is ambiguous') + ': ' + ids, ids);
+    else if (c.identical) P('warn', 'The file name ' + c.name + ' resolves to ' + c.ids.length + ' different Drive ids with identical content: the newest copy was read once.', ids);
+    else P('fail', 'The file name ' + c.name + ' resolves to ' + c.ids.length + ' different Drive ids with DIFFERENT content: neither copy was read, because either could be the file the build wrote.', ids);
   }
   if (SOURCE && SOURCE.unstable) P('fail', 'The folder could not be confirmed unchanged while it was read (' + (SOURCE.unstableWhy || 'it changed') + '): this read may mix two generations.');
   if (CONFLICT_N) P('warn', CONFLICT_N + ' ticket(s) appear in more than one file with DIFFERENT values (net, close time, magic, comment, symbol or lots). One version is kept by a fixed rule (newest collector version, then newest record time, then current build over archive, then file name); see the list in the Files tab.');
@@ -1132,11 +1145,11 @@ async function loadSourcesRun(files, opts) {
     const role = genRole(f.name);
     if (role === 'orphan' && SOURCE && !(SOURCE.orphans || []).includes(f.name)) SOURCE.orphans = (SOURCE.orphans || []).concat([f.name]);
     if (role === 'orphan' || role === 'skip-archive') {
-      DB.files.push({ name: f.name, path, size: f.size, kind: 'skipped', rows: 0, added: 0, dups: 0, other: 0, arch: role === 'skip-archive',
+      DB.files.push({ name: f.name, path, size: f.size, id: f.id || '', mtime: f.mtime || '', listed: f.listed || 0, kind: 'skipped', rows: 0, added: 0, dups: 0, other: 0, arch: role === 'skip-archive',
         note: role === 'orphan' ? 'not in the manifest of this build: ignored (not part of the generation)' : 'archive copy not read: current build only' });
       done++; continue;
     }
-    const report = { name: f.name, path, size: f.size, kind: '', rows: 0, added: 0, dups: 0, other: 0, note: f.note || '', arch: role === 'archive' };
+    const report = { name: f.name, path, size: f.size, id: f.id || '', mtime: f.mtime || '', listed: f.listed || 0, kind: '', rows: 0, added: 0, dups: 0, other: 0, note: f.note || '', arch: role === 'archive' };
     try {
       if (/^mt4dash_manifest\.json$/i.test(f.name)) continue;
       const text = f.text !== undefined ? f.text : await f.read();
@@ -3491,6 +3504,23 @@ function reloadForArchiveMode() {
 }
 // the periodic refreshes never replace files the user imported by hand; the Refresh button or picking the folder again goes back to the managed source
 const autoRefreshOk = () => document.visibilityState === 'visible' && !(SOURCE && SOURCE.kind === 'manual');
+// one line per file of the generation: Drive id, name, rows (market rows apart), size, Drive modified time, how often the Drive search returned it
+function fileListCsv() {
+  const head = ['Drive ID', 'File', 'Type', 'Archive copy', 'Size (bytes)', 'Drive modified (UTC)', 'Rows', 'Market rows', 'Non-market rows', 'New trades', 'Duplicates', 'Times listed by Drive search', 'Note'];
+  const lines = [head.map(csvCell).join(',')];
+  for (const f of DB.files.slice().sort((a, b) => a.name.localeCompare(b.name))) lines.push([f.id || '', f.name, f.kind, f.arch ? 'yes' : '', f.size || 0, f.mtime || '', f.rows || 0, f.kind === 'trades' ? (f.rows || 0) - (f.other || 0) : '', f.other || 0, f.added || 0, f.dups || 0, f.listed || '', f.note || ''].map(csvCell).join(','));
+  const man = SOURCE && SOURCE.manifest, L = SOURCE && SOURCE.listing;
+  lines.push('');
+  lines.push(['# generation', man ? (man.generatedUtc || man.generatedAt || '') : '', 'complete: ' + (DB.gen && DB.gen.complete ? 'yes' : 'NO'), 'manifest declares ' + (man ? man.trades : '') + ' trades', 'current trade files ' + DB.files.filter((f) => f.kind === 'trades' && !f.arch).length, 'market rows of the current trade files ' + (DB.gen ? DB.gen.market : ''), 'unique trades ' + DB.trades.length].map(csvCell).join(','));
+  if (L) lines.push(['# Drive listing', 'records returned ' + L.returned, 'pages ' + L.pages, 'distinct ids ' + L.distinct, 'repeated ids counted once ' + L.repeats.length, L.repeats.map((x) => x.id + ' ' + x.name + ' x' + x.times).join(' | '), 'names with two ids ' + ((SOURCE.nameClashes || []).map((c) => c.name + (c.identical ? ' (identical)' : ' (DIFFERENT)')).join(' | ') || 'none')].map(csvCell).join(','));
+  return lines.join('\r\n') + '\r\n';
+}
+function saveFileList() {
+  const stamp = ((DB.gen && DB.gen.manifest) || 'unpinned').replace(/[^0-9A-Za-z]+/g, '').slice(0, 15), filename = 'mt4_generation_files_' + stamp + '.csv';
+  const blob = new Blob(['\ufeff' + fileListCsv()], { type: 'text/csv;charset=utf-8' });
+  if (DOWNLOADS) { DOWNLOADS.save({ filename, data: blob }).catch((e) => { const code = e && e.code; if (code === 'declined') return; flash('This view cannot save files (' + (code || 'error') + ').'); }); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 function renderFiles(host) {
   const g = DB.gen, man = SOURCE && SOURCE.manifest, box = el('div', { class: 'gen-box' });
   box.appendChild(el('h2', null, 'Data generation'));
@@ -3502,7 +3532,16 @@ function renderFiles(host) {
   kv('Manifest', man ? (man.generatedUtc || man.generatedAt || '?') + ' · builder ' + (man.builder || '?') + (man.machine ? ' · ' + man.machine : '') + ' · lists ' + (Array.isArray(man.files) ? man.files.length : '?') + ' files' : (SOURCE.manifestError ? 'unreadable or not valid: ' + SOURCE.manifestError : SOURCE.kind === 'manual' ? 'none (manual import: nothing to pin to)' : 'none'));
   kv('Content digest', (g.digest || '–') + ' (trades) · ' + (g.openDigest || '–') + ' (open positions) · load #' + g.id);
   kv('Archive mode', archLabel() + (archLabel() === 'history included' ? ' — archive_ copies are read as well' : ' — archive_ copies are not read') + (archLabel() !== archLabel(ARCH_MODE) ? ' (the switch asks for "' + archLabel(ARCH_MODE) + '"; that read did not complete, so the generation shown was read as stated here)' : ''));
-  kv('Closed trades', n(g.trades) + ' unique (account + ticket)' + (Number.isFinite(g.declared) ? ' · manifest declares ' + n(g.declared) + ', files of the build hold ' + n(g.market) : ''));
+  kv('Closed trades', n(g.trades) + ' unique (account + ticket), history included' + (Number.isFinite(g.declared) ? ' · manifest declares ' + n(g.declared) + ', files of the build hold ' + n(g.market) : ''));
+  { const cur = DB.files.filter((f) => f.kind === 'trades' && !f.arch), listedN = man && Array.isArray(man.files) ? man.files.filter((x) => /^trades_.*\.csv\.gz$/i.test(typeof x === 'string' ? x : (x && x.name) || '')).length : NaN;
+    kv('Current trade files', n(cur.length) + ' read' + (Number.isFinite(listedN) ? ' (manifest lists ' + n(listedN) + ')' : '') + ' · ' + n(g.market) + ' current rows (market rows of those files)' + (Number.isFinite(g.declared) ? (g.market === g.declared ? ' = manifest ✓' : ' ≠ manifest ' + n(g.declared) + ' ✗') : '')); }
+  if (SOURCE && SOURCE.listing) {
+    const L = SOURCE.listing, cl = SOURCE.nameClashes || [];
+    kv('Drive listing', n(L.returned) + ' records returned in ' + n(L.pages) + ' pages · ' + n(L.distinct) + ' distinct Drive ids · ' + (L.repeats.length ? n(L.repeats.length) + ' repeated id(s) counted once (' + L.repeats.slice(0, 3).map((x) => x.name).join(', ') + (L.repeats.length > 3 ? ' …' : '') + ')' : 'no repeated ids') + ' · ' + (cl.length ? n(cl.length) + ' manifest file name(s) with two Drive ids: ' + cl.map((c) => c.name + (c.identical ? ' (identical)' : ' (DIFFERENT)')).join(', ') : 'no file name with two Drive ids'));
+  }
+  { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, 'File list'));
+    const b = el('button', { type: 'button', class: 'btn small', title: 'Saves one CSV line per file of this generation: Drive id, name, type, size, Drive modified time, rows, market rows, how often the Drive search returned it. Keep it to explain a mismatch.' }, 'Save the file list (CSV)');
+    b.addEventListener('click', saveFileList); r.appendChild(b); box.appendChild(r); }
   kv('Only in archives', n(g.archiveOnly || 0) + ' trades, net ' + money(g.archiveOnlyNet || 0) + ' (' + n(g.archiveFiles || 0) + ' archive trade files read)' + (ARCH_MODE === 'current' ? ' — excluded now' : ' — included in every total'));
   const st = !g.complete ? ['bad', 'NOT complete'] : g.partial ? ['warn', 'partial (older months still loading)'] : DB.genNote ? ['warn', 'complete, but the newest refresh failed: showing the last complete generation with its original source'] : ['ok', 'complete'];
   const stv = el('span'); stv.appendChild(markSpan(st[0], st[1])); stv.appendChild(document.createTextNode(' ' + st[1]));
@@ -3522,8 +3561,8 @@ function renderFiles(host) {
   }
   const rows = DB.files.map((f) => Object.assign({ key: f.path }, f));
   host.appendChild(el('p', { class: 'sub' }, 'Every file that was presented. "Duplicates" are rows already present from another file (older collector tag or a copy); the newest collector version wins, then the newest record time, then the current build over an archive copy. A skipped file is outside the generation (see Note).'));
-  table(host, [{ key: 'path', label: 'File' }, { key: 'kind', label: 'Type' }, { key: 'size', label: 'Size', num: true, f: (v) => (v / 1024).toFixed(0) + ' KB' },
-    { key: 'rows', label: 'Rows', num: true }, { key: 'added', label: 'New trades', num: true }, { key: 'dups', label: 'Duplicates', num: true }, { key: 'other', label: 'Non-market rows', num: true }, { key: 'note', label: 'Note' }],
+  table(host, [{ key: 'path', label: 'File' }, { key: 'id', label: 'Drive ID' }, { key: 'kind', label: 'Type' }, { key: 'size', label: 'Size', num: true, f: (v) => (v / 1024).toFixed(0) + ' KB' },
+    { key: 'rows', label: 'Rows', num: true }, { key: 'added', label: 'New trades', num: true }, { key: 'dups', label: 'Duplicates', num: true }, { key: 'other', label: 'Non-market rows', num: true }, { key: 'listed', label: 'Times listed', num: true }, { key: 'note', label: 'Note' }],
   rows, { tabId: 'files', defKey: 'path', defDir: 'asc' });
 }
 
@@ -5309,6 +5348,8 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
     ['Dashboard build', DASH_BUILD], ['Roster order (Sort by)', rosSortLabel() + ' — the rows below are in this order'], ['Filters by result', ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== '') && !(/Fc$/.test(k) && ROS.mode !== 'faders')).map(([k, l]) => l + (ROS.flt[k].min !== '' ? ' ≥ ' + ROS.flt[k].min : '') + (ROS.flt[k].max !== '' ? ' ≤ ' + ROS.flt[k].max : '')).join('; ') || 'none'], ['Ranking populations', 'matched first copies = the earliest base copy of each master trade the route copied (comparable route view); all orders = every closed order of the route. Columns for both are in this sheet.'], ['Exported (your computer clock)', new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC'], ['All times in this workbook', 'broker server time as written in the MT4 files, to the second'],
     ['Data source', srcLabel()], ['Refresh status', refreshText()], ['Data generation (manifest)', man ? (man.generatedUtc || man.generatedAt || '') + (man.machine ? ' · ' + man.machine : '') : (SOURCE && SOURCE.kind === 'manual' ? 'no manifest (manual import)' : 'no manifest' + (SOURCE && SOURCE.manifestError ? ' (' + SOURCE.manifestError + ')' : ''))], ['Manifest declared trades', man && man.trades !== undefined ? man.trades : ''],
     ['Trade files loaded', DB.files.filter((f) => f.kind === 'trades').length + ' (archive copies: ' + DB.files.filter((f) => f.kind === 'trades' && /^archive_/i.test(f.name)).length + ')'], ['Closed trades loaded (unique account + ticket)', DB.trades.length],
+    ['Current trade files · current rows', DB.files.filter((f) => f.kind === 'trades' && !f.arch).length + ' files · ' + (DB.gen.market === undefined ? '' : DB.gen.market) + ' market rows (manifest declares ' + (Number.isFinite(DB.gen.declared) ? DB.gen.declared : 'nothing') + ')'],
+    ['Drive listing', SOURCE && SOURCE.listing ? SOURCE.listing.returned + ' records in ' + SOURCE.listing.pages + ' pages · ' + SOURCE.listing.distinct + ' distinct Drive ids · repeated ids counted once: ' + SOURCE.listing.repeats.length + ' · file names with two Drive ids: ' + (((SOURCE.nameClashes || []).map((c) => c.name + (c.identical ? ' (identical)' : ' (DIFFERENT)')).join(', ')) || 'none') : 'not a Drive read'],
     ['Archive mode', archLabel() === 'current build only' ? 'current build only (archive_ files excluded)' : 'history included (archive_ files read)'], ['Trades only in archive files', (DB.gen.archiveOnly || 0) + ' (net ' + (DB.gen.archiveOnlyNet || 0).toFixed(2) + ')'],
     ['Data generation digest', DB.gen.digest + ' · open ' + DB.gen.openDigest], ['Generation complete', DB.gen.complete ? 'yes' : 'NO: ' + (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text).join(' · ')], ['Tickets with different values in two files', DB.gen.conflicts || 0], ['Files in the folder but not in the manifest', DB.gen.orphans || 0],
     ['Selected dates (server time)', (Number.isFinite(state.from) ? fmtTimeS(state.from) : 'from the start of the data') + '  →  ' + (Number.isFinite(state.to) ? 'before ' + fmtTimeS(state.to) + ' (cutoff)' : 'latest data (cutoff = now)')],
@@ -6076,15 +6117,24 @@ async function driveText(f) {
   return text;
 }
 let DRIVE_BUSY = false, DRIVE_FOLDER = '', GEN_TRIES = 0, GEN_TIMER = null, GEN_RETRY_MS = 60000;
+// The Drive search can return the same file again at a page boundary (the connector documents it: "Duplicate results can occur across page boundaries"; the real folder repeats
+// 1 to 3 files at each boundary). Every Drive id is therefore kept ONCE and the repeats are counted and reported; a file is never read twice. The returned array carries
+// .listing = what the search gave back (records, pages, distinct ids, which ids came back more than once) and every record carries .listed = how often it was returned.
 async function driveListFolder(folder) {
-  let files = [], token = '';
+  const byId = new Map(), times = new Map(); let token = '', returned = 0, pages = 0;
   do {
     const q = { query: "parentId = '" + folder + "'", pageSize: 100, excludeContentSnippets: true };
     if (token) q.pageToken = token;
-    const page = await driveCall('search_files', q);
-    files = files.concat(page.files || []); token = page.nextPageToken || '';
-  } while (token && files.length < 5000);
-  return files.filter((f) => DATA_FILE_RE.test(f.title || '') || /^mt4dash_manifest\.json$/i.test(f.title || ''));
+    const page = await driveCall('search_files', q); pages++;
+    for (const f of (page.files || [])) {
+      returned++; const key = f && (f.id || (f.title + '|' + f.modifiedTime + '|' + f.fileSize)); if (!key) continue;
+      times.set(key, (times.get(key) || 0) + 1); if (!byId.has(key)) byId.set(key, f);
+    }
+    token = page.nextPageToken || '';
+  } while (token && returned < 5000 && pages < 200);
+  const out = [...byId.entries()].map(([key, f]) => Object.assign({}, f, { listed: times.get(key) })).filter((f) => DATA_FILE_RE.test(f.title || '') || /^mt4dash_manifest\.json$/i.test(f.title || ''));
+  out.listing = { returned, pages, distinct: byId.size, repeats: [...times].filter(([, n]) => n > 1).map(([key, n]) => ({ id: key, name: (byId.get(key) || {}).title || '', times: n })) };
+  return out;
 }
 const driveSig = (list) => list.map((f) => f.id + '@' + f.modifiedTime + '#' + (f.fileSize || '')).sort().join('|');
 // one more try shortly after an incomplete read (the periodic timer retries too: an incomplete read never marks the files as "already read")
@@ -6119,9 +6169,23 @@ async function loadFromDrive(keepFilters, auto) {
     if (manifestError && prev) {   // nothing can be pinned: keep what is on screen, with its own source, and try again
       keepLastGood(prev, 'the manifest could not be read or is not valid (' + manifestError + ')', attempted, 'Google Drive'); genRetryLater(again); return;
     }
-    SOURCE = { kind: 'drive', manifest, manifestError, manifestTime: Date.parse(manFile.modifiedTime || ''), folder, otherManifests };
+    SOURCE = { kind: 'drive', manifest, manifestError, manifestTime: Date.parse(manFile.modifiedTime || ''), folder, otherManifests, listing: all.listing || null, nameClashes: [] };
     const role = (f) => genRole(f.title);
-    const wanted = all.filter((f) => role(f) === 'current' || role(f) === 'archive');
+    // a file name of the generation (a manifest file, an archive copy, the manifest itself) that resolves to two DIFFERENT Drive ids cannot be pinned by name: the copies are read once and compared.
+    // Identical content: the newest copy is used and the clash is flagged. Different content: neither copy is used (either could be the file the build wrote) and the generation is NOT complete.
+    const clashDrop = new Set();
+    { const byTitle = new Map();
+      for (const f of all) { const r = role(f); if (r !== 'current' && r !== 'archive' && r !== 'manifest') continue; let a = byTitle.get(f.title); if (!a) byTitle.set(f.title, a = []); a.push(f); }
+      for (const [title, list] of byTitle) {
+        if (list.length < 2) continue;
+        const copies = list.slice().sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')) || (a.id < b.id ? -1 : 1));
+        const texts = []; for (const f of copies) { try { texts.push(await driveText(f)); } catch (e) { texts.push(null); } }
+        const identical = texts.every((t) => t !== null && t === texts[0]);
+        SOURCE.nameClashes.push({ name: title, identical, used: identical ? copies[0].id : '', ids: copies.map((f, i) => ({ id: f.id, modifiedTime: f.modifiedTime, size: f.fileSize, chars: texts[i] === null ? null : texts[i].length })) });
+        if (role(copies[0]) !== 'manifest') for (let i = identical ? 1 : 0; i < copies.length; i++) clashDrop.add(copies[i].id);
+      } }
+    const live = (f) => !clashDrop.has(f.id);
+    const wanted = all.filter((f) => (role(f) === 'current' || role(f) === 'archive') && live(f));
     SOURCE.orphans = all.filter((f) => role(f) === 'orphan').map((f) => f.title).sort();
     SOURCE.skippedArchives = all.filter((f) => role(f) === 'skip-archive').length;
     const sig = driveSig(wanted) + '|' + driveSig([manFile]) + '|' + ARCH_MODE;
@@ -6140,7 +6204,7 @@ async function loadFromDrive(keepFilters, auto) {
       const worker = async () => {
         while (queue.length) {
           const f = queue.shift();
-          const item = { name: f.title, path: 'Google Drive/_DASHBOARD/' + f.title, size: +f.fileSize || 0, text: null };
+          const item = { name: f.title, path: 'Google Drive/_DASHBOARD/' + f.title, size: +f.fileSize || 0, text: null, id: f.id || '', mtime: f.modifiedTime || '', listed: f.listed || 1 };
           // a busy Drive connector sometimes fails one file (tool_error): try it up to 3 times, with a short wait, before giving up on it
           for (let attempt = 1; attempt <= 3; attempt++) {
             try { item.text = await driveText(f); item.note = ''; break; }
@@ -6176,7 +6240,7 @@ async function loadFromDrive(keepFilters, auto) {
       const after = await driveListFolder(folder); const manAfter = after.find((f) => /^mt4dash_manifest\.json$/i.test(f.title));
       if (!manAfter) unstableWhy = 'the manifest is missing from the final folder listing';
       else if (manAfter.id !== manFile.id || manAfter.modifiedTime !== manFile.modifiedTime || String(manAfter.fileSize || '') !== String(manFile.fileSize || '') || String(manAfter.md5Checksum || '') !== String(manFile.md5Checksum || '') || String(manAfter.headRevisionId || '') !== String(manFile.headRevisionId || '')) unstableWhy = 'the manifest changed while the files were read (a new build was written)';   /* identity + revision of the CONTENT (a metadata-only change, e.g. a view, does not count) */
-      else if (driveSig(after.filter((f) => role(f) === 'current' || role(f) === 'archive')) !== driveSig(wanted)) unstableWhy = 'data files were added, removed or rewritten while they were read';
+      else if (driveSig(after.filter((f) => (role(f) === 'current' || role(f) === 'archive') && live(f))) !== driveSig(wanted)) unstableWhy = 'data files were added, removed or rewritten while they were read';
     } catch (e) { unstableWhy = 'the final folder listing failed (' + ((e && (e.code || e.message)) || 'error') + ')'; }
     SOURCE.unstable = !!unstableWhy; SOURCE.unstableWhy = unstableWhy;
     // 3. load the generation; an incomplete read does not replace a complete one that is already on screen (the saved one comes back with its own source)
