@@ -1,0 +1,11 @@
+--- a/mt4-dashboard/index.html
++++ b/mt4-dashboard/index.html
+@@ -5107,7 +5107,7 @@
+   const m = new Map(); const push = (x) => { const k = masterKeyOf(x); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x); };
+   // every trade can be a master trade of some route (a fader that copies another fader's trades has copies as its masters); keys are account + magic + comment base, so ordinary masters are not mixed with them
+   for (const t of DB.trades) { if (state.from !== null && t.closeTime < state.from) continue; if (state.to !== null && t.closeTime >= state.to) { if (!(Number.isFinite(t.openTime) && t.openTime < state.to)) continue; }   /* closes after the cutoff: it was still open at the cutoff */ push(t); }
+-  for (const o of DB.open) push(o);
++  for (const o of DB.open) { if (state.to !== null && Number.isFinite(o.openTime) && o.openTime >= state.to) continue; push(o); }   /* a position that opened after the cutoff did not exist at the cutoff: it is neither an eligible master trade nor a copied one */
+   ROS_MT = m; ROS_MT_KEY = key; return m;
+ }
+ const rosOpenT = (x) => (Number.isFinite(x.openTime) ? x.openTime : x.closeTime);
