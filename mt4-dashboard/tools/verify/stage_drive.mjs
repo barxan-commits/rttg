@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 // paging = { recorded: true } (STAGE_PAGING=recorded) replays `plan.pages` of connector_listing.json: the pages exactly as the REAL search_files returned them (repeats included).
 const REAL_PAGING = { sizes: [5, 69, 100, 86], then: 100, repeats: [0, 3, 1], repeatThen: 0 };
 const ENV_PAGING = process.env.STAGE_PAGING === 'recorded' ? { recorded: true } : process.env.STAGE_PAGING === 'real' ? REAL_PAGING : null;
-export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log, paging = ENV_PAGING, settle = false, deviceScaleFactor = 1 }) {
+export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHeapMb = 12000, viewport = { width: 2400, height: 1300 }, waitMs = 1500000, mutate = null, log = console.log, paging = ENV_PAGING, settle = false, deviceScaleFactor = 1, initScript = null, chromeArgs = [], noWait = false, latency = { search: 0, download: 0 } }) {
   mkdirSync(out, { recursive: true });
   let genDir = gen, plan = JSON.parse(readFileSync(gen + '/connector_listing.json', 'utf8'));
   let byId = new Map(plan.records.map((r) => [r.id, r]));
@@ -64,11 +64,12 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
     }
     throw toolError('this stand-in does not offer the tool ' + tool);
   };
-  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=' + maxHeapMb] });
+  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=' + maxHeapMb, ...chromeArgs] });   // chromeArgs: e.g. --enable-precise-memory-info for load benchmarks
   const ctx = await browser.newContext({ acceptDownloads: true, viewport, deviceScaleFactor });   // deviceScaleFactor: 2 for a screenshot a person will look at
   const page = await ctx.newPage(); const errs = [], consoleErrs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') consoleErrs.push(m.text().slice(0, 300)); });
   await page.exposeFunction('__driveCall', async (tool, inputJson) => {
+    const lat = tool === 'download_file_content' ? latency.download : latency.search; if (lat) await new Promise((r) => setTimeout(r, lat));   // emulated Drive round trip (load benchmarks), 0 by default
     try { return { ok: true, payload: serve(tool, JSON.parse(inputJson || '{}')) }; }
     catch (e) { calls.errors.push({ tool, message: String(e && e.message) }); return { ok: false, code: e.code || 'tool_error', message: String(e && e.message), retryable: !!e.retryable }; }
   });
@@ -77,6 +78,7 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
   await ctx.addInitScript(() => {
     window.claude = {
       use: async (name) => {
+        try { if (window.__perfHook) window.__perfHook(); } catch (e) { /* load benchmarks only */ }
         if (name === 'mcp') return {
           callTool: async (server, tool, input) => {
             if (server !== 'Google Drive') throw Object.assign(new Error('server_not_connected'), { code: 'server_not_connected' });
@@ -92,8 +94,10 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
       },
     };
   });
+  if (initScript) await ctx.addInitScript({ content: initScript });   // runs before the page's own scripts on every load of this context (load benchmarks: phase timers, long-task and heap sampling)
   const t0 = Date.now();
   await page.goto('file://' + pagePath);
+  if (noWait) return { browser, ctx, page, calls, errs, saved, serve, getPlan: () => ({ plan, byId }), switchGen, close: () => browser.close() };   // the caller drives and times the loads itself
   // the page starts its own Drive read; wait until it has finished (not busy) with a complete generation on screen
   if (settle) await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.id > 0 && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });
   else await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.complete === true && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });
