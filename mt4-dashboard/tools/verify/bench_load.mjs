@@ -48,7 +48,7 @@ for (let rep = 1; rep <= reps; rep++) {
   const pick = plan.records.find((r) => r.title === 'trades_48761286_2026-12.csv.gz') || plan.records.find((r) => /^trades_/.test(r.title) && !/^archive_/.test(r.title));
   const state = async () => page.evaluate(() => ({ complete: DB.gen.complete, trades: DB.trades.length, partial: !!DB.gen.partial, refresh: refreshText(), files: DB.files.length, failed: DB.files.filter((f) => f.kind === 'failed').length }));
   const row = { rep, build: label };
-  if (conds.includes('cold')) { await wait(page, 1); const P = await perf(page); row.cold = { ...metrics(P, 0, true), idb: P.idb, state: await state() }; }
+  if (conds.includes('cold')) { await wait(page, 1); const P = await perf(page); row.cold = { ...metrics(P, 0, true), idb: P.idb, state: await state() }; row.nativeCold = await page.evaluate(() => (typeof PERF === 'undefined' ? null : PERF.runs.map((c) => ({ kind: c.kind, result: c.result, total: Math.round(c.total), ph: Object.fromEntries(Object.entries(c.ph).map(([k, v]) => [k, Math.round(v)])), n: c.n, stall: Math.round(perfStalls(c).stall), stalls: perfStalls(c).stalls, heap: c.heap })))).catch(() => null); }
   if (conds.includes('warm')) { await page.reload(); await wait(page, 1); const P = await perf(page); row.warm = { ...metrics(P, 0, true), idb: P.idb, state: await state() }; }
   let n = 1;
   const press = async (name, prep) => {
@@ -61,7 +61,7 @@ for (let rep = 1; rep <= reps; rep++) {
   await press('interrupted', () => { pick.modifiedTime = '2026-12-13T10:00:01.000Z'; fail.add(pick.id); });
   // what the page itself measured (candidate builds only: the native load timings of the Files tab); null for a page without them
   row.native = await page.evaluate(() => (typeof PERF === 'undefined' ? null : PERF.runs.map((c) => ({ kind: c.kind, result: c.result, total: Math.round(c.total), first: c.marks.firstView === undefined ? null : Math.round(c.marks.firstView), verified: c.marks.verified === undefined ? null : Math.round(c.marks.verified),
-    ph: Object.fromEntries(Object.entries(c.ph).map(([k, v]) => [k, Math.round(v)])), n: c.n, stall: Math.round(c.stall), stalls: c.stalls, heap: c.heap })))).catch(() => null);
+    ph: Object.fromEntries(Object.entries(c.ph).map(([k, v]) => [k, Math.round(v)])), n: c.n, stall: Math.round(perfStalls(c).stall), stalls: perfStalls(c).stalls, heap: c.heap })))).catch(() => null);
   fail.clear(); all.push(row); writeFileSync(outDir + '/bench_' + label + '.json', JSON.stringify({ label, reps, downloadMs, searchMs, pageErrors: S.errs.slice(0, 5), rows: all }, null, 1));
   console.log('rep', rep, JSON.stringify(Object.fromEntries(conds.map((c) => [c, row[c] && { total: row[c].totalMs, first: row[c].firstViewMs, verified: row[c].verifiedViewMs, runs: row[c].loadSourcesRuns, parse: row[c].parseCsvMs, render: row[c].renderMs, stall: row[c].longestStallMs, heap: row[c].heapMaxMB, ok: row[c].state.complete }]))));
   await S.close();

@@ -1,0 +1,16 @@
+MT4 Dashboard build on vm
+Started:  2026-12-13 10:13:45
+Finished: 2026-12-13 10:13:48
+Result:   OK - 2746 unique closed trades. 22 output files, 22 changed. 3.2s
+Project:  /tmp/claude-0/-home-user-rttg/c01b5316-2c46-5ed0-963b-801fe9675b2f/scratchpad/bequiv/MT4_Terminals
+Builder:  2026-10-21
+Timing:   start 0s, scan 0s, trades 0s, open 0s, equity 3s, status+sync 0s, logs 0s, write 0s
+Cache:    0 files reused, 10 read again
+Step:     start  0s
+Step:     scan  0s
+Step:     trades  0s
+Step:     open  0s
+Step:     equity  3s
+Step:     status+sync  0s
+Step:     logs  0s
+Step:     write  0s

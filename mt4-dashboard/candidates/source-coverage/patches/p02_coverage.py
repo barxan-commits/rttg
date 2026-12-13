@@ -160,7 +160,7 @@ function reloadSource(force) {
 }
 // while staged evidence is shown, nothing may be exported as if it were data: only the diagnostics (exceptions, load timings, file list) can be saved
 const exportBlocked = (filename) => {
-  if (!(DB.gen && DB.gen.staged > 0) || /^mt4_(exceptions|load_timings|generation_files)/.test(filename)) return false;
+  if (!(DB.gen && DB.gen.staged > 0) || /^mt4_(exceptions|load_timings|generation_files|coverage_gaps)/.test(filename)) return false;
   flash('Staged broker evidence is included in these figures (' + DB.gen.staged + ' trades that are NOT in the published generation), so exports are switched off. Switch it off in Files → Source coverage first.'); return true;
 };
 function saveCsvFile(filename, text) {
@@ -218,8 +218,8 @@ function renderCoverage(host) {
   kv('Excluded magic numbers (this browser)', String(c.excludedMagics) + (c.excludedMagics ? ' · their trades are left out of every total' : ''));
   { const r = kv('Copy orders with no master link', UNA && UNA.key === GEN_KEY() ? covN(UNA.noMaster) + ' name a master ticket that is not in the loaded data · ' + covN(UNA.noRef) + ' name no master ticket · never assigned to a master' : 'not counted yet');
     if (!(UNA && UNA.key === GEN_KEY())) { const b = el('button', { type: 'button', class: 'btn small' }, 'Count them'); b.addEventListener('click', () => { b.disabled = true; setTimeout(() => { covUnassigned(); renderTab(); }, 20); }); r.appendChild(b); } }
-  { const r = kv('Exception list', 'one CSV for the day: unmapped and not-syncing sources, ledger tickets still absent, staged rejections, conflicts, unassigned copy orders and the affected routes (a new file; no existing export is changed)');
-    const b = el('button', { type: 'button', class: 'btn small' }, 'Save the exceptions (CSV)'); b.addEventListener('click', saveExceptions); r.appendChild(b); }
+  { const r = kv('Exception list', 'one new CSV for the day (no existing export is changed)');
+    const b = el('button', { type: 'button', class: 'btn small', title: 'Unmapped and not-syncing sources, stale terminals, accounts without trades, ledger tickets still absent or only staged, staged rejections, conflicts, unassigned copy orders and the affected routes.' }, 'Save the exceptions (CSV)'); b.addEventListener('click', saveExceptions); r.appendChild(b); }
   // staged broker evidence
   { const r = kv('Staged broker evidence', STAGED.name ? STAGED.name + ' · ' + covN(STAGED.total) + ' lines · eligible ' + covN(STAGED.rows.length) + ' · rejected ' + covN(STAGED.rejected.length) + (LEDGER ? ' · not in the ledger ' + STAGED.notInLedger : '') : 'none (optional, private staging only: broker closes that are checked for duplicates and eligibility and can be shown next to the published data)', STAGED.rejected.length ? 'neg' : '');
     const b = el('button', { type: 'button', class: 'btn small', title: 'Choose a CSV of broker-confirmed closes (account, ticket, type, open_time, close_time, symbol, lots, profit, commission, swap, …). Each line is checked: market type, readable times, close not before open, net = profit + commission + swap, known account with the same currency and server, no duplicate inside the file, not already in the published generation. Nothing is sent anywhere.' }, STAGED.name ? 'Load another file…' : 'Load a broker evidence file (CSV)…');

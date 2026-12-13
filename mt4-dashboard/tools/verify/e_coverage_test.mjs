@@ -95,9 +95,13 @@ ok(/312 STAGED trades included/.test(on.header), 'header says 312 STAGED trades 
 ok(on.conflicts === 0, 'no ticket conflicts introduced');
 // exports are switched off
 const n1 = S.saved.length;
-await p.evaluate(() => { state.tab = 'files'; renderTab(); }); await p.click('text=Export CSV >> nth=0').catch(() => {}); await new Promise((r) => setTimeout(r, 1500));
+await p.evaluate(() => { state.tab = 'files'; renderTab(); }); await p.click('text=Export CSV >> nth=-1').catch(() => {}); await new Promise((r) => setTimeout(r, 1500));   // the file table's export (the last one on the tab); the coverage-gaps table's export is a diagnostic and stays allowed
 const blocked = await p.evaluate(() => document.querySelector('#warn').textContent);
-ok(S.saved.length === n1 && /exports are switched off/.test(blocked), 'a table export is refused while staged evidence is shown: ' + blocked.slice(0, 100));
+ok(S.saved.length === n1 && /exports are switched off/i.test(blocked) && /Staged broker evidence is included/.test(blocked), 'a table export is refused while staged evidence is shown: ' + blocked.slice(0, 100));
+{ await p.evaluate(() => { state.tab = 'roster'; ROS.mode = 'faders'; ROS.only = ''; ROS.limit = 24; renderTab(); }); const n3 = S.saved.length; await p.click('text=Export Excel >> nth=0'); await new Promise((r) => setTimeout(r, 4000));
+  const w3 = await p.evaluate(() => document.querySelector('#warn').textContent); ok(S.saved.length === n3 && /exports are switched off/.test(w3), 'the roster Excel export is refused as well while staged evidence is shown');
+  await p.evaluate(() => { state.tab = 'files'; renderTab(); }); }
+{ const n4 = S.saved.length; await p.click('text=Export CSV >> nth=0'); for (let i = 0; i < 60 && S.saved.length === n4; i++) await new Promise((r) => setTimeout(r, 300)); ok(S.saved.length === n4 + 1 && /^mt4_coverage_gaps/.test(S.saved[S.saved.length - 1].filename), 'the coverage-gaps table can still be exported (diagnostic): ' + (S.saved[S.saved.length - 1] || {}).filename); }
 const n2 = S.saved.length; await p.click('text=Save the exceptions (CSV)'); for (let i = 0; i < 100 && S.saved.length === n2; i++) await new Promise((r) => setTimeout(r, 300));
 ok(S.saved.length === n2 + 1, 'the exception list can still be saved (diagnostic)');
 { const L = csvLines(S.saved[S.saved.length - 1].bytes); const types = {}; for (const l of L.slice(1)) { const t = parseRow(l)[0]; types[t] = (types[t] || 0) + 1; } console.log('  exception rows by type (ON):', JSON.stringify(types)); ok(types.LEDGER_STAGED_ONLY === 312 && types.LEDGER_ABSENT === ledgerRows.length - 312, 'exceptions: LEDGER_STAGED_ONLY x312, LEDGER_ABSENT x' + (ledgerRows.length - 312)); }
@@ -111,6 +115,25 @@ const off = await p.evaluate(() => ({ digest: DB.gen.digest, trades: DB.trades.l
 ok(off.complete && off.staged === 0 && off.trades === base.trades && off.digest === base.digest && off.files === 0, 'same digest ' + off.digest + ' and ' + off.trades + ' trades as before: nothing of the staged rows is left');
 ok(!/STAGED/.test(off.warn + off.header), 'no staged banner or header text');
 
+console.log('E2. files that cannot be used are refused with a reason, nothing changes');
+{
+  const before = await p.evaluate(() => ({ ledger: LEDGER && LEDGER.n, staged: STAGED.rows.length, name: STAGED.name }));
+  writeFileSync(out + '/ledger_no_ticket.csv', 'account,evidence\r\n48761286,X\r\n');
+  await chooser('Load another ledger', out + '/ledger_no_ticket.csv'); await new Promise((r) => setTimeout(r, 1200));
+  let msg = await p.evaluate(() => document.querySelector('#warn').textContent);
+  ok(/ledger cannot be used/.test(msg) && /ticket/.test(msg), 'a ledger without a ticket column is refused: ' + msg.slice(0, 110));
+  writeFileSync(out + '/ledger_empty.csv', 'account,ticket\r\n');
+  await chooser('Load another ledger', out + '/ledger_empty.csv'); await new Promise((r) => setTimeout(r, 1200));
+  msg = await p.evaluate(() => document.querySelector('#warn').textContent); ok(/ledger cannot be used/.test(msg), 'an empty ledger is refused: ' + msg.slice(0, 90));
+  writeFileSync(out + '/ledger_semicolon_bom.csv', '﻿account;ticket;evidence\r\n48761286;2057634696;X\r\n48761286;2057634696;X\r\nabc;1;Y\r\n');
+  await chooser('Load another ledger', out + '/ledger_semicolon_bom.csv'); await p.waitForFunction(() => LEDGER && /semicolon_bom/.test(LEDGER.name), null, { timeout: 20000 });
+  { const l = await p.evaluate(() => ({ n: LEDGER.n, dup: LEDGER.dup, bad: LEDGER.bad, present: ledgerCheck().present, staged: ledgerCheck().staged })); ok(l.n === 1 && l.dup === 1 && l.bad === 1, 'BOM + semicolon ledger: 1 ticket, 1 duplicate line ignored, 1 unusable line counted'); }
+  await chooser('Load another ledger', ledgerPath); await p.waitForFunction(() => LEDGER && LEDGER.n === 1615, null, { timeout: 20000 });   // back to the real ledger
+  writeFileSync(out + '/staged_no_columns.csv', 'account,ticket,profit\r\n48761286,1,1\r\n');
+  await chooser('Load another file', out + '/staged_no_columns.csv'); await new Promise((r) => setTimeout(r, 1200));
+  msg = await p.evaluate(() => document.querySelector('#warn').textContent); ok(/evidence file cannot be used/.test(msg) && /missing column/.test(msg), 'evidence without the needed columns is refused: ' + msg.slice(0, 110));
+  const after = await p.evaluate(() => ({ staged: STAGED.rows.length, name: STAGED.name })); ok(after.staged === before.staged && after.name === before.name, 'a refused evidence file leaves the loaded evidence as it was');
+}
 console.log('F. roster: incomplete routes are marked, filter works');
 const ro = await p.evaluate(() => { state.tab = 'roster'; ROS.mode = 'faders'; ROS.only = ''; ROS.limit = 5000; renderTab(); const all = document.querySelectorAll('#tabBody .ros-card').length, chips = document.querySelectorAll('#tabBody .ros-card .ros-cov').length;
   ROS.only = 'covbad'; renderTab(); const bad = document.querySelectorAll('#tabBody .ros-card').length; ROS.only = 'covok'; renderTab(); const good = document.querySelectorAll('#tabBody .ros-card').length; ROS.only = ''; renderTab();

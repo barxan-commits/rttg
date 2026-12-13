@@ -17,12 +17,13 @@ P.rep('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">',
       '<!doctype html>\n<!--MT4DASH-BEGIN-->\n<html lang="en">\n<head>\n<meta charset="utf-8">', name='begin marker')
 P.rep('</body>\n</html>\n\n</body></html>', '</body>\n</html>\n\n</body></html><!--MT4DASH-END-->', name='end marker')
 P.rep("const DASH_BUILD = 'v158 (2026-12-10)';", "const DASH_BUILD = 'v159-e (2026-12-13)';", name='label')
+P.rep("<script>\n'use strict';\n", "<script id=\"mt4main\">\n'use strict';\n", name='id of the main script (for the fingerprints)')
 
 # ---------------------------------------------------------------- PERF block (before loadSources)
 PERF_BLOCK = r'''/* ---------------- load timings: this page measures its own loads ----------------
    Every load (first open, Refresh, timer check, archive switch, manual import) is timed in phases, so a slow open can be explained and compared on the real
    private connector, not only on a local replay. Nothing here changes what is loaded or shown. The table is in the Files tab and can be saved as CSV. */
-const PERF = { runs: [], cur: null, longTasks: null };
+const PERF = { runs: [], cur: null, longTasks: null, lt: [], obs: null };
 const perfNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 function perfBegin(kind) { PERF.cur = { kind, at: Date.now(), t0: perfNow(), ph: {}, n: {}, marks: {}, stall: 0, stalls: 0, result: '', total: NaN, heap: NaN, build: DASH_BUILD }; return PERF.cur; }
 function perfAdd(name, ms) { const c = PERF.cur; if (c) c.ph[name] = (c.ph[name] || 0) + ms; }
@@ -38,12 +39,20 @@ function perfEnd(result) {
   PERF.runs.push(c); if (PERF.runs.length > 12) PERF.runs.shift();
   try { if (state.tab === 'files' && DB.trades.length) renderTab(); } catch (e) { /* display only */ }
 }
-try {   // long tasks (a frozen page) are only reported by Chromium-based browsers
+try {   // long tasks (a frozen page) are only reported by Chromium-based browsers, and only AFTER the long task has ended: they are kept with their start time and given to a load afterwards
   if (typeof PerformanceObserver !== 'undefined' && (PerformanceObserver.supportedEntryTypes || []).includes('longtask')) {
-    new PerformanceObserver((list) => { const c = PERF.cur; if (!c) return; for (const e of list.getEntries()) { if (e.duration > c.stall) c.stall = e.duration; if (e.duration > 100) c.stalls++; } }).observe({ type: 'longtask' });
+    PERF.obs = new PerformanceObserver((list) => { for (const e of list.getEntries()) { PERF.lt.push([e.startTime, e.duration]); if (PERF.lt.length > 4000) PERF.lt.shift(); } });
+    PERF.obs.observe({ type: 'longtask' });
     PERF.longTasks = true;
   } else PERF.longTasks = false;
 } catch (e) { PERF.longTasks = false; }
+// the longest stall and the stalls over 0.1 s inside the time window of one load
+function perfStalls(c) {
+  if (PERF.obs) { try { for (const e of PERF.obs.takeRecords()) PERF.lt.push([e.startTime, e.duration]); } catch (e) { /* none pending */ } }
+  let mx = 0, n = 0; const a = c.t0 - 1, b = c.t0 + (Number.isFinite(c.total) ? c.total : perfNow() - c.t0) + 50;
+  for (const [s, d] of PERF.lt) if (s >= a && s <= b) { if (d > mx) mx = d; if (d > 100) n++; }
+  return { stall: mx, stalls: n };
+}
 // the one-line progress summary while a load is running: files, where they came from, bytes, elapsed time
 function perfLine() {
   const c = PERF.cur; if (!c) return '';
@@ -271,6 +280,17 @@ async function servedBuildCheck() {
     return { ok: true, hash: await sha256Hex(rb), bytes: rb.length, shim, whole, wholeBytes: buf.length, label: DASH_BUILD };
   } catch (e) { return { ok: false, why: (e && e.message) || String(e) }; }
 }
+// fingerprints that need no fetch: SHA-256 of the text of the main script element and of the roster data element, as this page holds them (tools/verify/fingerprint_page.py prints the same for a file)
+let PAGE_FP = null;
+async function pageFingerprints() {
+  const enc = new TextEncoder(), out = {};
+  for (const [k, id] of [['script', 'mt4main'], ['roster', 'rosterData']]) {
+    const e = document.getElementById(id); if (!e) { out[k] = null; continue; }
+    const t = e.textContent, b = enc.encode(t); out[k] = { hash: await sha256Hex(b), chars: t.length, bytes: b.length };
+  }
+  return out;
+}
+const fpText = (f) => ['script', 'roster'].map((k) => (k === 'script' ? 'main script' : 'roster data') + ' SHA-256 ' + (f[k] ? f[k].hash + ' (' + f[k].bytes.toLocaleString('en-US') + ' bytes)' : 'not found')).join(' · ');
 const servedText = (c) => (c.ok ? 'dashboard file SHA-256 ' + c.hash + ' (' + c.bytes.toLocaleString('en-US') + ' bytes' + (c.shim ? '; the offline connector tag was taken out before hashing' : '') + ') · label ' + c.label
   : 'could not be confirmed: ' + c.why + (c.whole ? ' · whole served text SHA-256 ' + c.whole + ' (' + c.wholeBytes.toLocaleString('en-US') + ' bytes)' : ''));
 const perfSec = (ms) => (Number.isFinite(ms) ? ms / 1000 : NaN), perfF = (v) => (Number.isFinite(v) ? v.toFixed(1) : '–');
@@ -280,14 +300,14 @@ function perfTableRows() {
     return { key: String(c.at), at: new Date(c.at).toISOString().replace('T', ' ').slice(0, 19), kind: c.kind, result: c.result, build: c.build, total: perfSec(c.total), first: m('firstView'), verified: m('verified'),
       discovery: p('discovery'), listing: p('listing'), dlWall: p('downloadWall'), dlSum: p('downloadSum'), decode: p('decode'), idb: p('idb'), parse: p('parse'), ingest: p('ingest'), sort: p('sort'), derive: p('derive'), check: p('check'),
       render: p('render'), stability: p('stability'), files: c.n.files || 0, hits: c.n.cacheHit || 0, dls: c.n.downloads || 0, mb: (c.n.bytes || 0) / 1048576, retries: (c.n.fileRetry || 0) + (c.n.callRetry || 0),
-      stall: PERF.longTasks ? perfSec(c.stall) : NaN, stalls: PERF.longTasks ? c.stalls : NaN, heap: c.heap, idbErr: (c.idbErrors || 0) + (c.idbOff ? 1000 : 0) };
+      stall: PERF.longTasks ? perfSec(perfStalls(c).stall) : NaN, stalls: PERF.longTasks ? perfStalls(c).stalls : NaN, heap: c.heap, idbErr: (c.idbErrors || 0) + (c.idbOff ? 1000 : 0) };
   });
 }
 function renderPerfBox(host) {
   const runs = perfTableRows(), d = el('details', { class: 'perf-box' }); d.open = PERF_OPEN; d.addEventListener('toggle', () => { PERF_OPEN = d.open; });
   const last = runs[0];
   d.appendChild(el('summary', null, 'Load timings (this page, ' + runs.length + ' load' + (runs.length === 1 ? '' : 's') + ')' + (last ? ' · last: ' + last.kind + ', ' + perfF(last.total) + ' s, ' + last.result : '')));
-  d.appendChild(el('p', { class: 'sub' }, 'Seconds. Discovery = finding the manifest · Listing = the folder listings · Download wall = first to last file (six at a time) · Download sum = every download added up · Decode = base64 + gunzip · Parse / Ingest = CSV to trades · Derive = sort-free preparation after the files are read · Check = the generation check · Render = drawing the first view · Stability = the final folder listing · First view / Verified view = from the click to the moment the screen showed the data / showed the complete, checked generation (one pass: the same moment). '
+  d.appendChild(el('p', { class: 'sub' }, 'Seconds. Discovery = finding the manifest · Listing = the folder listings · Download wall = first to last file (six at a time) · Download sum = every download added up · Decode = base64 + gunzip · Parse / Ingest = CSV to trades · Derive = the preparation after the files are read · Check = the generation check · Render = drawing the first view · Stability = the final folder listing · First view / Verified view = from the click to the moment the screen showed the data / showed the complete, checked generation (one pass: the same moment). '
     + 'Longest stall and stalls over 0.1 s are reported by Chromium-based browsers only' + (PERF.longTasks ? '.' : ' (this browser does not report them: shown as –).') + ' Heap is JavaScript memory after the load (Chromium only). Cache errors: 1000 = the browser cache is switched off here.'));
   if (!runs.length) d.appendChild(el('p', { class: 'muted' }, 'No load has finished in this page yet.'));
   else {
@@ -309,6 +329,10 @@ P.rep("  kv('Dashboard build', DASH_BUILD + ' (online and offline copies report 
     const b = el('button', { type: 'button', class: 'btn small', title: 'Reads this page again from where it is served and shows the SHA-256 of the dashboard file itself (first line to last line), so it can be compared with the hash of the file that was approved. Nothing is sent anywhere.' }, 'Check the served file');
     b.addEventListener('click', async () => { b.disabled = true; out.textContent = 'checking…'; SERVED_CHECK = await servedBuildCheck(); out.textContent = servedText(SERVED_CHECK); b.disabled = false; });
     r.appendChild(out); r.appendChild(b); box.appendChild(r); }
+  { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, 'Fingerprints'));
+    const out = el('span', { title: 'SHA-256 of the text of the dashboard main script element and of its roster data element, as this page holds them (no read of the served file needed). tools/verify/fingerprint_page.py prints the same values for an index.html file.' }, PAGE_FP ? fpText(PAGE_FP) : 'computing…');
+    r.appendChild(out); box.appendChild(r);
+    if (!PAGE_FP) pageFingerprints().then((f) => { PAGE_FP = f; out.textContent = fpText(f); }).catch((e) => { out.textContent = 'could not be computed: ' + ((e && e.message) || e); }); }
 ''', name='served file row')
 P.rep("  host.appendChild(box);\n  if (DB.genNote) host.appendChild(el('p', { class: 'warn' }, DB.genNote));",
       "  host.appendChild(box);\n  renderPerfBox(host);\n  if (DB.genNote) host.appendChild(el('p', { class: 'warn' }, DB.genNote));", name='perf box in Files tab')

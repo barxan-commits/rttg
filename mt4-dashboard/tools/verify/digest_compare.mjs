@@ -21,5 +21,8 @@ const r = await S.page.evaluate(() => {
   };
 });
 writeFileSync(outFile, JSON.stringify(r, null, 1));
+// candidate builds only: what the coverage panel counts for this generation (kept out of the file above, which must be identical between builds)
+const cov = await S.page.evaluate(() => (typeof covModel !== 'function' ? null : (() => { const c = covModel(); return { counts: c.counts, unmapped: DB.sync.unmapped.map((u) => u.account + '/' + u.profile), notSyncing: c.hr.filter((x) => x.syncBad).map((x) => x.terminal + ' ' + x.account + ': ' + x.sync), flagged: [...c.acc.values()].map((o) => o.account + ': ' + o.reasons.map((x) => x.kind).join('+')), cutoff: fmtTimeS(c.cutoff), manifest: DB.gen.manifest }; })()));
+if (cov) { writeFileSync(outFile + '.coverage.json', JSON.stringify(cov, null, 1)); console.log('coverage', JSON.stringify(cov.counts), 'unmapped', cov.unmapped.join(',')); }
 console.log('digest', r.gen.digest, 'trades', r.gen.trades, 'files', r.files.length, 'accounts', Object.keys(r.accounts).length, 'complete', r.gen.complete);
 await S.close();
