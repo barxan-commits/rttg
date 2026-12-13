@@ -27,4 +27,17 @@ const top = [...agg].sort((a, b) => b[1] - a[1]).slice(0, 45);
 writeFileSync(out + '/profile_top.json', JSON.stringify(top.map(([k, t]) => [k, Math.round(t / 1000)]), null, 1));
 console.log('profiled ' + what + ' load: ' + (total / 1000).toFixed(0) + ' ms of samples');
 for (const [k, t] of top) console.log(String(Math.round(t / 1000)).padStart(7) + ' ms ' + ((100 * t) / total).toFixed(1).padStart(5) + '%  ' + k);
+// inclusive time (the function and everything it calls), from the call tree: shows which STEP of the load is expensive, not only which helper
+{
+  const parent = new Map(); for (const n of profile.nodes) for (const c of (n.children || [])) parent.set(c, n.id);
+  const incl = new Map();
+  for (const [id, t] of self) {   // add the self time of every sample to every distinct function on its stack
+    const seen = new Set(); let cur = id;
+    while (cur !== undefined) { const cf = byId.get(cur).callFrame; const k = (cf.functionName || '(anonymous)') + ' @' + (cf.url ? cf.url.split('/').pop() : '') + ':' + cf.lineNumber; if (!seen.has(k)) { seen.add(k); incl.set(k, (incl.get(k) || 0) + t); } cur = parent.get(cur); }
+  }
+  const topI = [...incl].filter(([k]) => !/^\((root|program|idle|garbage)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 45);
+  writeFileSync(out + '/profile_inclusive.json', JSON.stringify(topI.map(([k, t]) => [k, Math.round(t / 1000)]), null, 1));
+  console.log('\ninclusive time (function + callees):');
+  for (const [k, t] of topI) console.log(String(Math.round(t / 1000)).padStart(7) + ' ms ' + ((100 * t) / total).toFixed(1).padStart(5) + '%  ' + k);
+}
 await S.close();

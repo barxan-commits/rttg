@@ -59,6 +59,9 @@ for (let rep = 1; rep <= reps; rep++) {
   await press('unchanged');
   await press('changed', () => { pick.modifiedTime = '2026-12-13T09:59:59.000Z'; });
   await press('interrupted', () => { pick.modifiedTime = '2026-12-13T10:00:01.000Z'; fail.add(pick.id); });
+  // what the page itself measured (candidate builds only: the native load timings of the Files tab); null for a page without them
+  row.native = await page.evaluate(() => (typeof PERF === 'undefined' ? null : PERF.runs.map((c) => ({ kind: c.kind, result: c.result, total: Math.round(c.total), first: c.marks.firstView === undefined ? null : Math.round(c.marks.firstView), verified: c.marks.verified === undefined ? null : Math.round(c.marks.verified),
+    ph: Object.fromEntries(Object.entries(c.ph).map(([k, v]) => [k, Math.round(v)])), n: c.n, stall: Math.round(c.stall), stalls: c.stalls, heap: c.heap })))).catch(() => null);
   fail.clear(); all.push(row); writeFileSync(outDir + '/bench_' + label + '.json', JSON.stringify({ label, reps, downloadMs, searchMs, pageErrors: S.errs.slice(0, 5), rows: all }, null, 1));
   console.log('rep', rep, JSON.stringify(Object.fromEntries(conds.map((c) => [c, row[c] && { total: row[c].totalMs, first: row[c].firstViewMs, verified: row[c].verifiedViewMs, runs: row[c].loadSourcesRuns, parse: row[c].parseCsvMs, render: row[c].renderMs, stall: row[c].longestStallMs, heap: row[c].heapMaxMB, ok: row[c].state.complete }]))));
   await S.close();

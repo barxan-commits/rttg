@@ -150,3 +150,19 @@ failed with +12,497 market rows although the unique-trade count was right. Build
   Drive modifiedTime / size differ from a verified earlier copy, downloaded through the connector).
 * `offline_shim_test.mjs <page> <gen_dir> <dashboard-shim.js> <out>` — the OFFLINE path (Drive folder DASH_OFFLINE on a PC): a local server that behaves like `Serve-Dashboard.ps1` (page with the shim injected after `<head>`, `/shim.js`, `/fs/info`, `/fs/list`, `/fs/read`), the real
   `dashboard-shim.js` and a generation directory as the `_DASHBOARD` folder; prints whether the page reads it complete (current trade files, rows against the manifest, unique trades, the listing the shim gives, the Data generation panel). Run it before an "update offline" when the Drive loader changed.
+
+## Candidate e: source coverage, load timings, one-pass loader (private staging)
+
+Built from build d by `candidates/source-coverage/patches/build_candidate.sh`. These tools check it; none of them publishes anything.
+
+* `e_coverage_test.mjs <page> <gen> <out> <ticket_layers.csv> <P411_confirmed_312.csv>` — Files → Source coverage on a real generation through the stand-in connector: the verdict line (PROOF UNAVAILABLE without a ledger), the unmapped / not-syncing counts, the
+  data cutoff; the reference ledger (every ticket looked up in the loaded trades: 1,615 absent in the 09:02:02Z / 09:22:02Z generation); the exception export by type; the STAGED broker evidence: 312 eligible / 0 rejected, seven negative cases (already published,
+  net identity, close before open, unknown account, currency, not a market close, duplicate line) each refused with its reason, default OFF, ON = reload with +312 trades (T30 +164.74, T44 +8.86, each fader arm −22.64), banner, exports refused, ledger "only through
+  staged evidence", Refresh while ON, OFF = the published digest again; roster cards of accounts with a gap are marked and the Show filter splits them.
+* `served_hash_test.mjs <page> <older_build.html>` — "Check the served file": plain, with the offline connector tag, inside a document skeleton, one byte changed, a build without the markers, a file:// page.
+* `e_equivalence_fader.mjs <page_old> <page_new> <gen/files>` — the shipped `faderInfo` of both pages on every (comment, magic) pair of the real generation plus the magic range edges.
+* `digest_compare.mjs <page> <gen> <out.json>` — what a load produced: digest, per-file report (rows / new / duplicates of every file), money per account and per account + magic, Feed totals, conflicts. `diff` two outputs to prove a loader change moved nothing.
+* `bench_load.mjs` (+ `bench_perf_inject.js`) — cold open, warm reopen, unchanged refresh, one changed file, interrupted sync on a real generation: phase timings, longest stall, heap; `bench_pairs.sh` alternates two builds (A1 B1 A2 B2 …) in fresh browsers and
+  `bench_aggregate.mjs` prints the median and the worst of the pairs. `profile_load.mjs` = CPU profile of a load (self and inclusive time).
+* `builder_equiv_test.sh <pwsh> <deployed builder> <measurement builder> <Compare-DashboardOutputs.ps1> <work_dir>` — the measurement builder (`../../Build-DashboardData.measure.ps1`) against the deployed builder on a synthetic project tree: byte-identical outputs with the defaults,
+  a 1 MB read buffer, local staging, a warm cache and after one changed input; the guards; the output comparer (`../../Compare-DashboardOutputs.ps1`) accepts identical output, accepts one added ticket in NoLoss mode only, refuses a changed value and a missing file.
