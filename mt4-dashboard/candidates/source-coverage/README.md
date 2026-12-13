@@ -26,7 +26,33 @@ Not changed: parsing and ingest rules, the merge and conflict rule, derived numb
 
 ## Checks that were run on this file
 
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| Rebuild | `patches/build_candidate.sh` from build d gives this `index.html` byte for byte; the page script parses (`node --check`). |
+| `faderInfo`, old against new | `tools/verify/e_equivalence_fader.mjs`: identical answers for all 364,800 (comment, magic) pairs tested. |
+| Loader, merge and derive unchanged | `tools/verify/digest_compare.mjs`, build d against e on the real generations 2026-12-13T09:02:02Z and 09:22:02Z, read through the page's own Drive loader (stand-in connector, the real listing pages replayed exactly): digest `16951c17bbc36726`, 703,714 unique trades, 255 files, 64 accounts; the per-file report (rows / new trades / duplicates / non-market rows of every file), money per account and per account + magic, Feed totals and conflicts are identical: 0 differing lines. |
+| Coverage, ledger, exceptions, staged evidence | `tools/verify/e_coverage_test.mjs`: 56 checks, 0 failures: no-ledger verdict (PROOF UNAVAILABLE), 7 unmapped sources, 3 not syncing, 2 accounts with files but no trades, exception export by type; ledger 1,615 tickets on 24 accounts, all absent, per-account counts equal the file; P411: 312 lines, 312 eligible, 0 rejected, T30 +164.74 and T44 +8.86; seven negative cases refused with their reason; unusable ledger / evidence files refused and nothing changes; ON: 704,026 trades (+312), T30 +302 closes / +164.74, T44 +10 closes / +8.86, each of the five T44 fader arms −22.64, banner, header text, table and roster Excel exports refused (diagnostic exports allowed), refresh while ON keeps it, OFF: the published digest and trade count again; roster cards marked and the Show filter splits them (368 incomplete + 192 complete = 560 cards). |
+| Build identity | `tools/verify/served_hash_test.mjs`: 19 checks, 0 failures: the SHA-256 of the file and the fingerprints equal the values computed from the file for the file as hosted, with the offline connector tag, inside a document skeleton and both; a one-byte change changes the hash; a copy without the markers and a file:// page are reported as not confirmed. |
+| Frozen five-account feed | `smoke_tabs.mjs`: 27 tabs, 0 problems, 0 page errors; `refresh_test.mjs`: 271 checks, 0 failures (an interrupted or failed refresh keeps the last verified generation with its own source); `loader_test.mjs`: scenarios run, file-order independence identical, 0 page errors. |
+| Offline path | `offline_shim_test.mjs` with the real `dashboard-shim.js` and a server that injects it like `Serve-Dashboard.ps1`: complete, 161 current trade files, 689,395 current rows = manifest, 703,714 unique trades. |
+| Whole-data four-surface release | @@RELEASE@@ |
+| Private staging page | Version 3 of the staging artifact read back: the dashboard file inside the host's 364-byte wrapper hashes to `6ea91466…` (the candidate). |
+
+### Load benchmark (local replay of the real generation: 255 files, 703,714 unique trades; no Drive round trip; Chromium; 3 paired runs, A1 B1 A2 B2 A3 B3, each in a fresh browser; median / worst)
+
+| Condition | build d: total | build d: first view / verified view | candidate e: total | e: first = verified view | longest stall (worst) d → e | JS heap (worst) d → e |
+|---|---|---|---|---|---|---|
+| cold open | 30.9 / 31.0 s | 10.0 s (preview of the newest months, incomplete) / 30.9 s | **19.1 / 19.7 s** | 19.1 s | 13.1 → 10.3 s | 1.68 → 1.03 GB |
+| warm reopen (browser cache full) | 27.4 / 28.6 s | 8.3 s / 27.4 s | **17.4 / 17.6 s** | 17.4 s | 12.8 → 10.9 s | 2.67 → 2.15 GB |
+| Refresh, nothing changed | 19.6 / 21.4 s | 19.6 s | **0.1 / 0.1 s** (checked, no rebuild) | – | 14.6 → 0 s | 3.07 → 1.20 GB |
+| one trade file changed | 19.8 / 21.1 s | 19.8 s | **16.2 / 18.0 s** | 16.2 s | 11.4 → 11.1 s | 3.61 → 2.76 GB |
+| interrupted sync (one file fails 3 times) | 25.5 / 26.1 s | 25.5 s | **22.1 / 22.9 s** | 22.1 s | 10.4 → 9.4 s | 3.80 → 3.17 GB |
+
+The interrupted rows include 7.6 s of the loader's own retry waits; both builds keep the last complete generation. The first screen of a cold open now appears when the whole generation is read and checked (19 s) instead of after the preview (10 s); the verified screen appears 12 s earlier and nothing incomplete is ranked in between.
+
+### Where the 17 s of a warm open go (the page's own timings, then a CPU profile)
+
+Cache reads and downloads 0.5 s (wall) · parse 1.1 s · ingest 4.6 s · sort 0.3 s · derive 2.6 s · drawing the default tab 6.7 s. Inside the drawing: the *By magic* rows 3.7 s (`masterExtra` 2.8 s: `faderOf` 1.4 s, `srcOf` 1.2 s, `copiedByMap` 0.9 s), the filter lists 0.8 s, the content digest 0.8 s; inside ingest: `parseMT` 0.8 s. The longest stall (~10 s) is the synchronous derive + draw after the last file.
 
 ## Not done (and why)
 
