@@ -1031,7 +1031,8 @@ function stampGeneration(files) {
     manifest: man ? (man.generatedUtc || man.generatedAt || '') : '', archive: ARCH_MODE, at: Date.now(),
   };
 }
-const GEN_KEY = () => DB.gen.id + ':' + DB.gen.digest + ':' + DB.gen.openDigest;
+let GK_ID, GK_D, GK_O, GK_S = '';   // the key string is rebuilt only when one of the three ids changes (it was built on every call: millions of calls per render)
+const GEN_KEY = () => { const g = DB.gen; if (g.id !== GK_ID || g.digest !== GK_D || g.openDigest !== GK_O || !GK_S) { GK_ID = g.id; GK_D = g.digest; GK_O = g.openDigest; GK_S = g.id + ':' + g.digest + ':' + g.openDigest; } return GK_S; };
 /* ---------------- data generation ----------------
    The manifest (mt4dash_manifest.json) names the files of ONE build: that is the generation. The dashboard reads exactly those files, plus the archive_ copies
    when "history included" is on (the default; "current build only" leaves them out). A data file in the folder that the manifest does not list is ignored and
@@ -1370,7 +1371,7 @@ function faderInfo(comment, magic) {
   else if (rm && front) r = { is: true, type: 'COPY', src: front, master: tkt(rm[4]), extra: !!rm[2], pw: /(?:^|\s)PW$/i.test(front) };   // an extra copy (ADDL / ADDP) has "+#<master ticket>"
   cache.set(comment, r); return r;
 }
-const faderOf = (x) => faderInfo(x.comment || '', x.magic);
+const faderOf = (x) => (x._f !== undefined && x._fc === x.comment ? x._f : (x._fc = x.comment, x._f = faderInfo(x.comment || '', x.magic)));   // kept on the order itself, valid for the comment it was made for
 function faderOk(x) {
   if (!state.category && !state.faderType) return true;
   const f = faderOf(x);
@@ -2167,7 +2168,7 @@ function srcOf(x, closedOnly) {
 // A cut ticket is resolved PER CHILD from the candidates that share the digits: same account + symbol, a roster source magic, opened no later than the copy.
 // One candidate = reconstructed link (evidence "prefix"); several candidates = the only one that closed together with the copy (evidence "close-time", also reconstructed); otherwise unresolved.
 // The cache holds candidate lists and the decision of ONE child (never another child's decision), so the order in which children are read cannot change a result.
-const LINK_EV = new Map();   // account|ticket of the child -> 'prefix' | 'close-time'
+const LINK_EV = new Map();   // account -> (ticket of the child -> 'prefix' | 'close-time')
 let PFX = null, PFX_KEY = '', TKD = null;
 function linkCaches() {
   const key = GEN_KEY();
@@ -2179,7 +2180,8 @@ function prefixIndex(len, closed) {
   for (const [tk, v] of src) { if (tk.length < 10) continue; const p = tk.slice(0, len); let l = m.get(p); if (!l) m.set(p, l = []); if (Array.isArray(v)) for (const c of v) l.push(c); else l.push(v); }
   PFX.set(ck, m); return m;
 }
-const linkEvOf = (x) => LINK_EV.get(x.account + '|' + x.ticket) || '';
+const linkEvOf = (x) => { const m = LINK_EV.get(x.account); return m ? m.get(x.ticket) || '' : ''; };
+const linkEvSet = (x, ev) => { let m = LINK_EV.get(x.account); if (!m) LINK_EV.set(x.account, m = new Map()); m.set(x.ticket, ev); };
 function truncSrc(x, p, closedOnly) {
   if (p.length >= 10 || p.length < 6) return null;
   linkCaches(); const dk = x.account + '|' + x.ticket + '|' + (closedOnly ? 1 : 0); if (TKD.has(dk)) return TKD.get(dk);
@@ -2188,10 +2190,10 @@ function truncSrc(x, p, closedOnly) {
     const cands = [];
     const pick = (m) => { for (const c of (m.get(p) || [])) if (c.account === x.account && sm.has(c.magic) && c.symbol === x.symbol && !(Number.isFinite(c.openTime) && Number.isFinite(x.openTime) && c.openTime > x.openTime + 2000)) cands.push(c); };
     pick(prefixIndex(p.length, true)); if (!closedOnly) pick(prefixIndex(p.length, false));
-    if (cands.length === 1) { r = cands[0]; LINK_EV.set(x.account + '|' + x.ticket, 'prefix'); }
+    if (cands.length === 1) { r = cands[0]; linkEvSet(x, 'prefix'); }
     else if (cands.length > 1 && Number.isFinite(x.closeTime)) {
       const near = cands.filter((c) => Number.isFinite(c.closeTime) && Math.abs(c.closeTime - x.closeTime) <= 5000);
-      if (near.length === 1) { r = near[0]; LINK_EV.set(x.account + '|' + x.ticket, 'close-time'); }
+      if (near.length === 1) { r = near[0]; linkEvSet(x, 'close-time'); }
     }
   }
   TKD.set(dk, r); return r;
@@ -2779,7 +2781,7 @@ function renderVariants(host, T) {
   table(host, cols,
     rows, { tabId: 'variants', defKey: 'mnet', defDir: 'asc', onRow: (r) => { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 }
-let FD_ROWS = [];   // the rows of the Faders table as last shown (also used by the reconciliation checks)
+let FD_ROWS = [], FD_CACHE = null;   // the rows of the Faders table as last shown (also used by the reconciliation checks)
 const FD_TERM_KEY = (a) => { const x = DB.accounts.get(a) || {}; return x.terminal || ''; };
 const rosOpenSnapText = (sn) => (Number.isFinite(sn.at) ? fmtTime(sn.at) + ' · ' : '') + sn.state + (sn.state === 'stale' || sn.state === 'behind' ? ' (' + (sn.ageH >= 48 ? Math.round(sn.ageH / 24) + ' d' : sn.ageH.toFixed(1) + ' h') + ')' : '');
 let ROS_FIDX = null, ROS_FIDX_N = -1;
@@ -2800,7 +2802,9 @@ function renderFaders(host, T, opt) {
   const split = SPLIT.fm && !opt.compact;   // one row per route; off = one row per fader
   const byAM = new Map(); for (const [k, arr] of all) if (fm.has(k)) byAM.set(k, arr);   // same keys, same order, same arrays as before: no second pass over every trade
   let rows = []; const cfgSet = new Set(ROSTER ? ROSTER.faders.map((e) => e.a + '|' + e.m) : []);
-  for (const [fk, arr0] of byAM) {
+  const fdKey = GEN_KEY() + '|' + DB.open.length + '|' + (split ? 1 : 0) + '|' + (PENDING ? PENDING.rev : 0), useCache = !opt.compact && FD_CACHE && FD_CACHE.cur === T && FD_CACHE.key === fdKey;   // same selection, grouping and data: the rows are the same
+  if (useCache) rows = FD_CACHE.rows;
+  for (const [fk, arr0] of (useCache ? [] : byAM)) {
     const [a, m] = [arr0[0].account, arr0[0].magic]; const base = rosFaderEntry(a, m);
     const routes = split ? rosRoutes(Object.assign({}, base, { src: '' }), new Map([[fk, arr0]])) : [{ sa: '', sm: '', arr: arr0, all: true }];
     for (const o of routes) {
@@ -2829,6 +2833,7 @@ function renderFaders(host, T, opt) {
         copen: X.OP.shown ? X.OP.n : NaN, copnl: X.OP.shown && X.OP.n ? X.OP.pnl : NaN, copsn: rosOpenSnapText(X.OP.snap), lopen: X.OP.shown && X.OP.n ? X.OP.last : NaN, lrt: X.LV.last, lfad: rosIsRoute(er) ? rosLive(a, m).last : X.LV.last });
     }
   }
+  if (!useCache && !opt.compact) FD_CACHE = { cur: T, key: fdKey, rows };
   const popAll = rows;   // every row of the selection, before the optional Roster-entry filter
   if (!opt.compact && SPLIT.pop === 'cfg') rows = rows.filter((r) => r.pop === 'configured'); else if (!opt.compact && SPLIT.pop === 'obs') rows = rows.filter((r) => r.pop === 'observed');
   if (popNote) popNote.textContent = faderPopulation(all).text + ' Rows: ' + popAll.length + (split ? ' routes' : ' faders') + (rows.length !== popAll.length ? ' · shown after the Roster-entry filter: ' + rows.length : '') + '.';
@@ -3458,7 +3463,8 @@ function renderTrades(host, T) {
 }
 const openPass = (p) => dimOk('account', p.account) && (!state.campaign || p.campaign === state.campaign) && dimOk('magic', p.magic) && !EXCSET.has(p.magic)
   && (!state.symbol || p.symbol === state.symbol) && (!state.side || p.type === state.side) && faderOk(p) && dimOk('comment', commentOf(p));
-function openFiltered() { return DB.open.filter(openPass); }
+let OF_CACHE = null;
+function openFiltered() { const k = GEN_KEY(); if (OF_CACHE && OF_CACHE.cur === CUR && OF_CACHE.n === DB.open.length && OF_CACHE.k === k) return OF_CACHE.list; const list = DB.open.filter(openPass); OF_CACHE = { cur: CUR, n: DB.open.length, k, list }; return list; }
 // What the data says about the open positions of each account, kept apart: rows in the open-positions file, zero positions OBSERVED by the collector status, a status that
 // disagrees with the file (inventory missing or stale), or no evidence at all. A header-only open file has no row to recover an account or a time from, so the status line
 // "Current OrdersTotal: 0" (with its own Updated time) is the only proof of zero.
@@ -5261,7 +5267,13 @@ function observedFaderEntries(byAM) {
   }
   return observed;
 }
-function rosRoutes(e, byAM) {
+let ROS_RT = new WeakMap(), ROS_RT_KEY = '';
+function rosRoutes(e, byAM) {   // kept per (orders array of the fader, source list, generation, open file)
+  const all = byAM.get(e.a + '|' + e.m); if (!all) return rosRoutesRaw(e, byAM);
+  const key = GEN_KEY() + '|' + DB.open.length; if (key !== ROS_RT_KEY) { ROS_RT = new WeakMap(); ROS_RT_KEY = key; }
+  let m = ROS_RT.get(all); if (!m) ROS_RT.set(all, m = new Map()); const sk = String(e.src || ''); let r = m.get(sk); if (!r) m.set(sk, r = rosRoutesRaw(e, byAM)); return r;
+}
+function rosRoutesRaw(e, byAM) {
   const all = byAM.get(e.a + '|' + e.m) || []; const g = new Map(), un = [];
   for (const t of all) { const f = faderOf(t); const s = f.is && f.master ? srcOf(t) : null; if (!s) { un.push(t); continue; } const k = s.account + '|' + s.magic; let o = g.get(k); if (!o) g.set(k, o = { sa: s.account, sm: String(s.magic), arr: [] }); o.arr.push(t); }
   const out = [...g.values()].sort((x, y) => y.arr.length - x.arr.length || (x.sm < y.sm ? -1 : x.sm > y.sm ? 1 : 0));
@@ -5474,7 +5486,13 @@ const rosM = (v) => ({ t: Number.isFinite(v) ? money(v) : '–', c: Number.isFin
 // ===== every fader order classified ONCE: first copy matched to a source trade (verified or reconstructed link), extra copy, pre-window copy, or unmatched =====
 const EARLY_SEC = 5;
 function rosEarlyAgg() { const mk = () => ({ ord: 0, links: new Set(), s5: 0, l5: 0, net: 0 }); return { tp: mk(), sl: mk(), oth: mk() }; }
-function rosPairs(e, arr, led) {
+let ROS_PM = new WeakMap(), ROS_PM_KEY = '';
+function rosPairs(e, arr, led) {   // every child resolved once per (orders array, fader, generation, open file, dates): the result is only read by its callers
+  const key = GEN_KEY() + '|' + DB.open.length + '|' + state.from + '|' + state.to; if (key !== ROS_PM_KEY) { ROS_PM = new WeakMap(); ROS_PM_KEY = key; }
+  let m = ROS_PM.get(arr); if (!m) ROS_PM.set(arr, m = new Map());
+  const k = e.a + '|' + e.m + '|' + (e._observed ? 1 : 0) + '|' + (led ? 1 : 0); let R = m.get(k); if (!R) m.set(k, R = rosPairsRaw(e, arr, led)); return R;
+}
+function rosPairsRaw(e, arr, led) {
   const ix = ticketIndex(), sm = rosSrcMagics(e.a, e.m), from = state.from, to = state.to; const L = led ? [] : null, lp = (t, b, s0) => { if (L) L.push({ t, b, s: s0 || null }); };
   const cfgExtras = /^on/i.test(rosKVof(e, 'Extra copies'));
   const bk = () => ({ n: 0, net: 0, lots: 0 });
@@ -5817,7 +5835,7 @@ function rosMissing(e, arr, rFrom, rTo) {
   for (const o of R0.pwOnly.parents.values()) take(o.src);
   for (const s0 of R0.await.parents.values()) take(s0);
   for (const o of R0.pre.values()) take(o.src);
-  for (const o of openFiltered()) { if (o.account !== e.a || o.magic !== e.m) continue; const f = faderOf(o); if (!f.is || f.extra || !f.master) continue; const m = srcOf(o); if (!m) continue; if (route && (route.un || m.account !== route.sa || String(m.magic) !== route.sm)) continue; take(m); }
+  for (const o of ((rosOpenIndex().get(e.a + '|' + e.m) || { all: [] }).all)) { if (!openPass(o)) continue; const f = faderOf(o); if (!f.is || f.extra || !f.master) continue; const m = srcOf(o); if (!m) continue; if (route && (route.un || m.account !== route.sa || String(m.magic) !== route.sm)) continue; take(m); }
   const out = { copied: copiedSrc.size, copiedIn: 0, copiedAll: 0, cands: 0, since: NaN, cats: new Map(), unexplained: [], masters: keys.size, filter: '', minAge: 0, defect: 0, pwOnly: R0.pwOnly.parents.size, broad: 0, broadCopied: 0 };
   if (!keys.size) return out;
   const since = route ? sinceR : faderSince().get(e.a + '|' + e.m); out.since = since;
@@ -6430,6 +6448,13 @@ function renderFamilies(host, byAM) {
   for (const a of arms) { if (showM) add(rosFindAM(fam.a, a.mm, ['masters', 'copiers']), 'masters'); if (showF) add(rosFindAM(fam.a, a.fm, ['faders']), 'faders'); }
   const dc = el('details', { class: 'ros-sec' }); dc.appendChild(el('summary', null, 'Cards of these masters and faders (' + seen.size + ')')); dc.appendChild(g); host.appendChild(dc);
 }
+// the numbers of one Roster card (not its drawing) are kept for the same selection, mode and thresholds, so a search, a Show filter, a sort or a repeat of the same view does not recompute them
+let ROSC = { sig: '', byAM: null, map: new Map() };
+function rosRowOnce(e, make) {
+  const sig = [GEN_KEY(), DB.open.length, ROS.mode, ROS.fpm ? 1 : 0, rosLossX(), rosProfX(), (ROS.flt.cov || {}).on ? 1 : 0, (ROS.flt.diff || {}).on ? 1 : 0, state.from, state.to].join('|');
+  if (ROSC.sig !== sig || ROSC.byAM !== ROS_CTX.byAM) ROSC = { sig, byAM: ROS_CTX.byAM, map: new Map() };
+  const k = rosKey(e) + '|' + (e._observed ? 1 : 0); let r = ROSC.map.get(k); if (!r) ROSC.map.set(k, r = make()); return r;
+}
 function renderRoster(host, T, opts) {
   if (!ROSTER) { host.appendChild(el('p', { class: 'muted' }, 'The roster data is not available in this copy of the dashboard.')); return; }
   const byAM = curByAM(T), byM = ROS.mode === 'history' ? groupBy(T, (t) => t.magic) : new Map(); const observed = ROS.mode === 'faders' ? observedFaderEntries(byAM) : new Map();
@@ -6488,9 +6513,9 @@ function renderRoster(host, T, opts) {
     return rts.map((o) => rosRouteEntry(e, o));
   };
   let rows = visibleEntries(ROS.mode).filter(rosMatch).flatMap(expand)
-    .map((e) => { const arr = e._arr ? e._arr : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const needCov = !!(ROS.flt.cov || {}).on; const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX());
+    .map((e) => rosRowOnce(e, () => { const arr = e._arr ? e._arr : (byAM.get(e.a + '|' + e.m) || (ROS.mode === 'history' ? byM.get(e.m) : null) || []); let net = 0, last = 0; for (const t of arr) { net += t.net; if (t.closeTime > last) last = t.closeTime; } const needMe = !!((ROS.flt.cov || {}).on || (ROS.flt.diff || {}).on); const needCov = !!(ROS.flt.cov || {}).on; const sx = arr.length ? stats(arr) : null; const tlr = rosToLoss(arr, rosLossX());
       let fcN = 0, fcS = null; if (ROS.mode === 'faders' && e.r === 'FADER' && arr.length) { const fcs = rosFirstCopies(rosPairs(e, arr)); fcN = fcs.length; fcS = fcN ? stats(fcs) : null; }   // the matched first copies of the route: the comparable population
-      return { e, arr, net, n: arr.length, last, live: rosLiveOf(e), fcN, netFc: fcS ? fcS.net : NaN, ddFc: fcS ? fcS.maxDD : NaN, effFc: fcS && fcS.maxDD > 0 ? fcS.net / fcS.maxDD : NaN, netAll: arr.length ? net : NaN, tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: e._arr ? rosFirstOf(e, arr) : FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null, covM: needCov && sx && e.r === 'FADER' ? rosMissing(e, arr) : null }; });
+      return { e, arr, net, n: arr.length, last, live: rosLiveOf(e), fcN, netFc: fcS ? fcS.net : NaN, ddFc: fcS ? fcS.maxDD : NaN, effFc: fcS && fcS.maxDD > 0 ? fcS.net / fcS.maxDD : NaN, netAll: arr.length ? net : NaN, tlN: tlr.n, tpN: rosToProfit(arr, rosProfX()).n, first: e._arr ? rosFirstOf(e, arr) : FM.get(e.a + '|' + e.m), payoff: sx ? sx.payoff : NaN, dd: sx ? sx.maxDD : NaN, eff: sx && sx.maxDD > 0 ? sx.net / sx.maxDD : NaN, sx, me: needMe && sx && e.r === 'FADER' ? masterExtra(arr) : null, covM: needCov && sx && e.r === 'FADER' ? rosMissing(e, arr) : null }; }));
   const active = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== '') && !(/Fc$/.test(k) && ROS.mode !== 'faders'));
   const rowsAll = rows.length;
   if (active.length) rows = rows.filter((r) => {
