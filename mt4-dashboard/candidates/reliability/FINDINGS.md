@@ -88,9 +88,9 @@ The Faders tab also gains the 60 configured faders with closes but no recognised
 
 | | live page | candidate f |
 |---|---:|---:|
-| open positions, sum of the 999 route cards | 14,559 · −$5,476.91 (the magic-level figure repeated on every route of the fader) | 4,158 · −$2,847.08 attributed once (4,124 · −$2,813.27 on faders with closes + 34 on 2 open-only faders) |
-| of these, in a current snapshot (shown) | — | **769 · −$1,164.65** on 739 of 999 routes |
-| of these, in a stale or missing snapshot (not shown) | shown as if current | 3,355 · −$1,648.62 (snapshots 3 to 10 weeks behind the newest terminal data, or none) |
+| open positions, sum of the 999 route cards | 14,559 · −$5,476.91 (the magic-level figure repeated on every route of the fader; column sums `magic_open_count` / `magic_open_net` of `route_scope.csv`) | 4,158 · −$2,847.08 attributed once: 4,124 · −$2,813.27 on faders with closes (equal to the column sums `route_open_count` / `route_open_net`) + 34 on 2 open-only faders |
+| of these, in a current snapshot (shown) | — | **769 · −$1,164.65** (on the 739 routes whose account snapshot is current) |
+| of these, in a stale or missing snapshot (not shown) | shown as if current | 3,355 · −$1,648.62 (snapshots 461 to 1,680 trading hours, about 4 to 14 weeks, behind the newest terminal data, or none) |
 | T10 48754085 / 7713 | −$25.78 on all ten routes | −$25.78 once, on 26041763 |
 | routes whose own last activity is earlier than the fader's | all showed the fader's date | **419 of 999** (179 of 628 with 50+, 27 by more than 7 days, 2 by more than 14 days) |
 | T20 48752374 / 7674 ← 2604196 | Dec 11 | route last close 2026-10-29 13:52:18 · fader last activity 2026-12-11 19:00:07 |
@@ -142,7 +142,7 @@ The reviewer's pack (`FOR_CLAUDE.md`, fixtures, `staging_only.patch`) was treate
 ### 4.3 What the partial patch leaves open, quantified (all fixed in candidate f)
 
 1. The route cards still show the magic-level floating P/L on every sibling route (14,559 positions summed over 999 cards against 4,158 real).
-2. Even a correct attribution is mostly **not current**: 3,355 of 4,124 attributed positions (−$1,648.62 of −$2,813.27) are in snapshots 3 to 10 weeks old. They are now blank, with the snapshot age shown.
+2. Even a correct attribution is mostly **not current**: 3,355 of 4,124 attributed positions (−$1,648.62 of −$2,813.27) are in snapshots about 4 to 14 weeks old (461 to 1,680 trading hours). They are now blank, with the snapshot age shown.
 3. Every route still inherits the fader's last trade, so the Trading / Quiet / Silent filters, the sort and the Excel columns of the route rows are wrong (Trading routes: 102 shown, 49 by their own last trade).
 4. The static "NEW TEST" label (275 of the 446, 354 of the 628) is replaced by a badge from the first trade date.
 5. The population shown is not written anywhere: table title and workbook now say what is in them, and the configured-only filter the pack asked for is kept.
