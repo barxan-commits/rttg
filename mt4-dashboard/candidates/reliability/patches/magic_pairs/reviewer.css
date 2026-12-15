@@ -1,0 +1,49 @@
+/* Magic Split • scope every rule to the local panel. */
+#magicPairs{border:1px solid var(--grid);background:var(--surface-1);border-radius:12px;padding:16px;margin:6px 0 19px;font-variant-numeric:tabular-nums;font-size:14px;line-height:1.45}
+#magicPairs .mpRow{display:flex;align-items:center;gap:9px 14px;flex-wrap:wrap}
+#magicPairs h2,#magicPairs h3,#magicPairs p{margin:0}
+#magicPairs h2{font-size:20px;letter-spacing:-.3px}
+#magicPairs h3{font-size:16px}
+#magicPairs .mpBar{margin:14px 0 10px}
+#magicPairs .mpRight{margin-left:auto}
+#magicPairs .mpSub,#magicPairs small{font-size:12.5px;color:var(--text-secondary);display:block;font-weight:400}
+#magicPairs .mpSub{margin:8px 0}
+#magicPairs .mpWarning{background:var(--warn-bg);color:var(--warn-ink);border-radius:5px;padding:7px 10px;margin:9px 0}
+#magicPairs .mpMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--grid);border:1px solid var(--grid);border-radius:9px;overflow:hidden;margin-top:13px}
+#magicPairs .mpMetric{padding:9px 13px;background:var(--surface-2)}
+#magicPairs .mpMetric b{display:block;font-size:clamp(16px,1.55vw,23px);letter-spacing:-.4px}
+#magicPairs .mpMetric:last-child{box-shadow:inset 0 3px var(--accent)}
+#magicPairs table{font-size:13.5px;line-height:1.4;min-width:100%;width:100%;table-layout:auto}
+#magicPairs td,#magicPairs th{padding:8px 10px;text-align:right;max-width:none;overflow:visible}
+#magicPairs th{cursor:default;white-space:normal;line-height:1.3;vertical-align:bottom}
+#magicPairs td:first-child,#magicPairs th:first-child{text-align:left}
+#magicPairs td:first-child{white-space:normal;min-width:135px}
+#magicPairs td small{font-size:12px}
+#magicPairs .mpBtn{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;background:transparent;color:inherit;cursor:pointer;border:0;padding:0;text-align:left;font:inherit;font-weight:650}
+#magicPairs .mpBtn::before{content:'›';color:var(--accent);font-size:18px;line-height:1}
+#magicPairs .mpBtn[aria-expanded=true]::before{content:'⌄'}
+#magicPairs .mpBtn:hover{text-decoration:underline}
+#magicPairs .mpTap{cursor:pointer}
+#magicPairs .mpPairs :is(th,td):is(:nth-child(3),:nth-child(5),:nth-child(9)){border-left:1px solid var(--grid)}
+#magicPairs .mpPairs th:nth-child(-n+2){box-shadow:inset 0 3px var(--series-1)}
+#magicPairs .mpPairs th:nth-child(n+3):nth-child(-n+4){box-shadow:inset 0 3px var(--series-2)}
+#magicPairs .mpPairs th:nth-child(n+5):nth-child(-n+8){box-shadow:inset 0 3px var(--series-3)}
+#magicPairs .mpTap:hover td,#magicPairs .mpTap.mpSel td{background:color-mix(in srgb,var(--accent) 11%,var(--surface-1))}
+#magicPairs .mpDetail>td{padding:14px;background:var(--surface-2);white-space:normal;box-shadow:inset 3px 0 var(--accent)}
+#magicPairs .mpDetail p{margin:6px 0}
+#magicPairs .mpDetail .mpRow{align-items:flex-start}
+#magicPairs .mpDetail .mpRow>div{flex:1 1 290px;min-width:210px}
+#magicPairs .mpDetail dl{display:grid;grid-template-columns:minmax(120px,1fr) auto;margin:6px 0;column-gap:12px}
+#magicPairs .mpDetail dt,#magicPairs .mpDetail dd{padding:3px 0;margin:0;border-bottom:1px solid var(--border)}
+#magicPairs .mpDetail dd{text-align:right}
+#magicPairs .mpDetail dt{white-space:normal}
+#magicPairs .mpGroup{display:flex;flex-wrap:wrap;gap:4px}
+#magicPairs .mpGroup button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+#magicPairs .mpSelect{max-width:100%}
+#magicPairs .mpTrend{display:inline-block;padding:2px 6px;border-radius:4px;font-size:12px;background:var(--surface-2);color:var(--text-secondary)}
+#magicPairs .mpLabel{font-weight:600}
+#magicPairs .mpWrap{overflow:auto;border-radius:8px;border:1px solid var(--grid);max-height:70vh}
+#magicPairs .mpNum{font-weight:650}
+#magicPairs .mpDetail .mpSmall{font-size:12px;color:var(--text-secondary)}
+#magicPairs .mpSelect:focus-visible,#magicPairs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:900px){#magicPairs{padding:9px}#magicPairs .mpMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#magicPairs .mpMetric{padding:9px}#magicPairs .mpRight{margin-left:0}#magicPairs td,#magicPairs th{padding:7px 6px}}
