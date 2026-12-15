@@ -61,6 +61,17 @@ for mode in ('grouped', 'split'):
     fN = {k for k, r in feed.items() if r['n'] > 0}; cN = {k for k, c in cards.items() if c['tiles'].get('Net · all orders') is not None}; xN = {k for k, r in xl.items() if (r.get('Orders') or 0) > 0}
     for nm, a, b in (('Feed vs Roster', fN, cN), ('Feed vs workbook', fN, xN)):
         chk('S2 ' + mode + ' keys with orders: ' + nm, a == b, 'only first: %s | only second: %s' % (sorted(a - b)[:6], sorted(b - a)[:6]))
+    # 50 or more closes: the same population on every surface (and in the ledger), after the grouping
+    f50 = {k for k in fN if feed[k]['n'] >= 50}; c50 = {k for k in cN if (money(cards[k]['tiles'].get('Net · all orders') is not None) is not None) and k in f50} ; x50 = {k for k in xN if (xl[k].get('Orders') or 0) >= 50}
+    chk('S2 ' + mode + ' rows with 50 or more closes: Feed vs workbook', f50 == x50, 'only Feed: %s | only workbook: %s' % (sorted(f50 - x50)[:6], sorted(x50 - f50)[:6]))
+    if ledger is not None:
+        if mode == 'split': l50 = {k for k, r in ledger.items() if r['n'] >= 50}
+        else:
+            tot = collections.Counter()
+            for k, r in ledger.items(): tot['|'.join(k.split('|')[:2])] += r['n']
+            l50 = {k for k, n in tot.items() if n >= 50}
+        chk('S2 ' + mode + ' rows with 50 or more closes: Feed vs independent ledger', f50 == l50, 'only Feed: %s | only ledger: %s' % (sorted(f50 - l50)[:6], sorted(l50 - f50)[:6]))
+    print(f'    {mode}: {len(f50)} rows with 50 or more closes')
     print(f'[{mode}] rows: Feed {len(feed)} ({len(fN)} with orders) · Roster cards {len(cards)} ({len(cN)} with orders) · workbook {len(xl)} ({len(xN)} with orders) · workbook sheet "{[k for k in wb if k.startswith("Roster ")][0]}"')
     if ledger is not None:
         if mode == 'split': exp = {k for k, r in ledger.items() if r['n'] > 0}

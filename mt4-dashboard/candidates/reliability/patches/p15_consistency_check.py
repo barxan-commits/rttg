@@ -103,8 +103,10 @@ function consistencyRun() {
   CONS = { sig: consSig(), at: Date.now(), ms: Math.round(performance.now() - t0), rows: res, pass, fail, info: res.length - pass - fail, expected: expected.size, pop, grouped: g.length, routes: s.length };
   return CONS;
 }
+let CONS_POP = null;
 function consLive() {   // cheap: from what the screen just drew, no recalculation
-  const pop = faderPopulation(curByAM(CUR)), out = { pop, bits: [] };
+  if (!CONS_POP || CONS_POP.cur !== CUR || CONS_POP.k !== GEN_KEY()) CONS_POP = { cur: CUR, k: GEN_KEY(), pop: faderPopulation(curByAM(CUR)) };
+  const pop = CONS_POP.pop, out = { pop, bits: [] };
   if (state.tab === 'faders' && CONS_FEED) { out.bits.push('Faders table: ' + CONS_FEED.shown + ' of ' + CONS_FEED.popRows + ' ' + (CONS_FEED.split ? 'routes' : 'faders') + ' shown' + (CONS_FEED.shown !== CONS_FEED.popRows ? ' (' + (CONS_FEED.popRows - CONS_FEED.shown) + ' hidden by the Roster-entry filter)' : '')); }
   if (state.tab === 'roster' && CONS_ROS) { out.bits.push('Roster ' + CONS_ROS.mode + (CONS_ROS.mode === 'faders' ? (CONS_ROS.fpm ? ' per route' : ' per fader') : '') + ': ' + CONS_ROS.shown + ' of ' + CONS_ROS.before + ' listed' + (CONS_ROS.shown !== CONS_ROS.before ? ' (' + (CONS_ROS.before - CONS_ROS.shown) + ' hidden by ' + [CONS_ROS.only ? 'Show: ' + CONS_ROS.only : '', CONS_ROS.q ? 'search' : '', CONS_ROS.term ? 'terminal' : '', CONS_ROS.filters ? CONS_ROS.filters + ' result filter(s)' : ''].filter(Boolean).join(', ') + ')' : '')); }
   return out;

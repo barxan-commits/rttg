@@ -23,7 +23,13 @@ const meta = await p.evaluate(async () => {
 });
 log('loaded', meta.build, meta.generation, meta.digest, 'trades', meta.trades, 'population', JSON.stringify(meta.pop));
 if (pendingCsv) { const text = readFileSync(pendingCsv, 'utf8'); await p.evaluate((t) => { PENDING = parsePending(t, 'pending_counts.csv'); COV = null; }, text); log('pending references loaded'); }
-const out = { meta, errors: errs }; let t0 = Date.now();
+// optional selection: CONS_FILTER='{"symbol":"EURUSD","from":"2026-12-01","account":"48754085"}' (the same filter inputs a person uses); the checks then run on THAT selection
+if (process.env.CONS_FILTER) {
+  const f = JSON.parse(process.env.CONS_FILTER);
+  await p.evaluate((f) => { if (f.symbol) state.symbol = f.symbol; if (f.account) state.account = f.account; if (f.magic) state.magic = f.magic; if (f.from) { $('#fFrom').value = f.from; $('#fFrom').dispatchEvent(new Event('change')); } if (f.to) { $('#fTo').value = f.to; $('#fTo').dispatchEvent(new Event('change')); } syncFilterInputs(); render(); }, f);
+  log('selection', JSON.stringify(f), 'CUR', await p.evaluate(() => CUR.length));
+}
+const out = { meta, errors: errs, filter: process.env.CONS_FILTER || '' }; let t0 = Date.now();
 const FEED_FIELDS = `({ key: x.key, a: x.account, m: String(x.magic), sa: x.sa, sm: x.sm, pop: x.pop, n: x.n, net: x.arr.reduce((s, t) => s + t.net, 0), ddA: Number.isFinite(x.cddA) ? -x.cddA : null, ddM: Number.isFinite(x.cdd) ? -x.cdd : null,
   ctk: x.ctk, cmn: x.cmn, cfn: x.cfn, ccovn: x.ccovn, ccovd: x.ccovd, cbroad: x.cbroad, cbcov: x.cbcov, copen: x.copen, copnl: x.copnl, copsn: x.copsn, lrt: x.lrt, lrtS: Number.isFinite(x.lrt) ? fmtTimeS(x.lrt) : null, lfad: x.lfad, lfadS: Number.isFinite(x.lfad) ? fmtTimeS(x.lfad) : null, lopen: x.lopen, last: x.last, cmasn: x.cmasn, cmas: x.cmas, cpend: x.cpend })`;
 for (const mode of ['grouped', 'split']) {

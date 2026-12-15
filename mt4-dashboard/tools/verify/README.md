@@ -167,3 +167,19 @@ Built from build d by `candidates/source-coverage/patches/build_candidate.sh`. T
   `bench_aggregate.mjs` prints the median and the worst of the pairs. `profile_load.mjs` = CPU profile of a load (self and inclusive time).
 * `builder_equiv_test.sh <pwsh> <deployed builder> <measurement builder> <Compare-DashboardOutputs.ps1> <work_dir>` — the measurement builder (`../../Build-DashboardData.measure.ps1`) against the deployed builder on a synthetic project tree: byte-identical outputs with the defaults,
   a 1 MB read buffer, local staging, a warm cache and after one changed input; the guards; the output comparer (`../../Compare-DashboardOutputs.ps1`) accepts identical output, accepts one added ticket in NoLoss mode only, refuses a changed value and a missing file.
+
+## Candidate f (reliability): consistency in both grouping modes, route scope, speed
+
+Candidate f (`candidates/reliability/`) adds one definition of the fader population, route-level open inventory and activity dates, master relationships, the broader eligibility population, optional pending
+historical references (never trades) and an in-page consistency check. These tools keep every one of those findings from coming back unnoticed. They read the generation through the page's own Drive loader
+(`stage_drive.mjs`), exactly like the release harness above; nothing is published and no figure is typed in.
+
+| step | script | what it proves |
+|---|---|---|
+| collect | `consistency_collect.mjs <index.html> <gen> <out> [pending_counts.csv]` (optional `CONS_FILTER='{"symbol":"EURUSD","from":"2026-12-01"}'`) | writes, for **both** grouping modes, the rows the Faders table is built from, the Roster cards as drawn (tiles and tooltips), the workbook that Export Excel saves, the Compare panel for 53 sample pairs (one observed fader included) and the page's own full consistency check |
+| check | `consistency_check.py <out> [--ledger ledger2.json] [--fixtures <dir>]` | S1 in-page check · S2 key sets in both directions (Feed / Roster / workbook / independent ledger, also the rows with 50 or more closes) · S3 every value equal on the Faders table, the Roster card and the workbook (orders, net, closed DD, matched tickets and nets, coverage, copied of all source tickets, open positions, floating P/L, last activity, masters, roster entry, pending references) · S4 Compare = Faders table · S5 fader = sum of its routes (orders, net, matched tickets, copied) · S6 independent ledger (`ledger2.py`) per route and per fader · S7 the reviewer's fixtures (`union_grouped.csv`, `union_split.csv`, `route_scope.csv`, the 126 coverage rows) |
+| synthetic cases | `scenario_test.mjs <index.html>` | open children (grouped coverage includes the open children of every route; a sibling route never gets one), unrecognised orders, absent parents, a stale open snapshot, an observed fader, the broader eligibility population: every expected number is derived from the data written in the script |
+| speed | `bench_ui.mjs <index.html> <gen> <out.json> [passes]` and `profile_ui.mjs <index.html> <gen> <out> "<snippet>"` | the page-frozen time of 15 interactions (open tab, switch grouping, sort, page, Show filter, search, global filter), twice in one page; a CPU profile (self and inclusive time) of one interaction |
+
+The fixtures are the expected outputs of a reviewer's local calculation: they are test cases, not an independent proof of the broker history. Results on the real generation 2026-12-13T17:02:03Z are in
+`candidates/reliability/README.md`.
