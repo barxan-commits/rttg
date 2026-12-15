@@ -4,7 +4,7 @@
   - faderPopulation(byAM): configured faders with closes + observed copy faders (copy orders in the data, no roster entry, settings unknown); configured faders without closes are counted
     apart, so 'N faders' always means the same thing on every screen (526 + 43 = 569 on the 2026-12-13T17:02:03Z generation; 34 configured faders have no closes there).
   - Faders tab: a population line above the table, a 'Roster entry' column (carried into the CSV), a filter (all / configured / observed) and a description that is right for BOTH views.
-  - Roster: a population line, two extra choices in Show (configured only / observed only), the observed card is titled 'Fader · Observed copy (not in the roster)' (it said 'Observed copy · Observed copy').
+  - Roster: a population line, two extra choices in Show (configured only / observed only), the observed card is titled 'Observed copy (not in the roster)' (it said 'Observed copy · Observed copy').
   - Roster workbook: a 'Fader population' row on the Info sheet and a last column 'Roster entry'. No existing column moves.
   - Speed: the selection is grouped by account + magic ONCE per selection (curByAM) instead of once per tab render; the Faders tab no longer builds a 700,000-element key array on every render."""
 import sys, os
@@ -78,7 +78,8 @@ P.rep("""    toolbarExtra: opt.compact ? null : (bar) => bar.appendChild(toggleB
     },""", name='toolbar: population filter')
 
 # ---- Roster
-P.rep("n: 'Observed copy', l: 'Observed copy',", "n: 'Observed copy (not in the roster)', l: 'Fader',", name='observed card title')
+P.rep("n: 'Observed copy', l: 'Observed copy',", "n: 'Observed copy (not in the roster)', l: 'Observed copy',", name='observed entry name')
+P.rep("const rosterTitle = (e) => (e.r === 'FADER' ? (e.l || 'Fader') + ' · ' + e.n : e.n);", "const rosterTitle = (e) => (e.r === 'FADER' ? (e._observed ? e.n : (e.l || 'Fader') + ' · ' + e.n) : e.n);   // an observed fader has no roster label: its title was 'Observed copy · Observed copy'", name='observed card title')
 P.rep("const byAM = groupBy(T, (t) => t.account + '|' + t.magic), byM = groupBy(T, (t) => t.magic); const observed = ROS.mode === 'faders' ? observedFaderEntries(byAM) : new Map();",
       "const byAM = curByAM(T), byM = ROS.mode === 'history' ? groupBy(T, (t) => t.magic) : new Map(); const observed = ROS.mode === 'faders' ? observedFaderEntries(byAM) : new Map();", name='roster: cached grouping, per-magic grouping only for History')
 P.rep("['covok', 'Complete source coverage only']]) { const o = el('option'", "['covok', 'Complete source coverage only']].concat(ROS.mode === 'faders' ? [['cfg', 'Configured in the roster only'], ['obs', 'Observed copy faders only (no roster entry, settings unknown)']] : [])) { const o = el('option'", name='roster: Show choices')

@@ -2808,6 +2808,7 @@ function renderFaders(host, T, opt) {
         const OP0 = rosOpenOf(er), LV0 = rosLiveOf(er), nan = NaN;
         rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, pop: cfgSet.has(a + '|' + m) ? 'configured' : 'observed', sa: o.unassigned ? 'unassigned' : o.sa, sm: o.unassigned ? '—' : o.sm, labels: '(open positions only: no closed order)', n: 0,
           ctk: 0, ccov: nan, ccovn: nan, ccovd: nan, cdef: 0, cmn: nan, cfn: nan, both: nan, ccap: nan, cnote: 'No closed orders', ccapa: nan, clegs: nan, cawait: nan, cunres: nan, cunm: nan, ctot: nan, cdd: nan, cnd: nan, cddA: nan, cndA: nan, days: 0, bsk: 0, fcost: nan, mcost: nan, last: nan, pw: '',
+          cbroad: nan, cbcov: nan, cmasn: rosMasterSummary(er).count, cmas: 'this route of ' + rosMasterSummary(er).count + ' master(s)',
           copen: OP0.shown ? OP0.n : nan, copnl: OP0.shown && OP0.n ? OP0.pnl : nan, copsn: rosOpenSnapText(OP0.snap), lrt: LV0.last, lfad: rosLive(a, m).last, lopen: OP0.shown && OP0.n ? OP0.last : nan });
         continue;
       }
@@ -2821,6 +2822,7 @@ function renderFaders(host, T, opt) {
         cmn: C.mnet, cfn: C.fnet, both: C.tickets ? C.fnet + C.mnet : NaN, ccap: C.capture, cnote: C.note, ccapa: C.captureAll, clegs: C.legsNet, cawait: C.awaitN ? C.awaitNet : NaN, cunres: C.unresolvedN ? C.unresolvedNet : NaN, cunm: C.unmatched, ctot: C.total,
         cdd: X.sM ? (X.sM.maxDD > 0 ? -X.sM.maxDD : 0) : NaN, cnd: X.sM && X.sM.maxDD > 0 ? X.sM.net / X.sM.maxDD : NaN, cddA: X.sA ? (X.sA.maxDD > 0 ? -X.sA.maxDD : 0) : NaN, cndA: X.sA && X.sA.maxDD > 0 ? X.sA.net / X.sA.maxDD : NaN, days: X.days, bsk: X.bsk, reclaim: C.capture,
         fcost: fsp + fcm + fsw, mcost: msp + mcm + msw, last: arr[arr.length - 1].closeTime, pw: C.pwOnlyParents || '',
+        cbroad: MS ? MS.broad : NaN, cbcov: MS && MS.broad ? MS.broadCopied / MS.broad : NaN, cmasn: rosMasterSummary(er).count, cmas: rosIsRoute(er) ? 'this route of ' + rosMasterSummary(er).count + ' master(s)' : rosMasterSummary(er).text + (rosMasterSummary(er).flags.length ? ' · ⚠ ' + rosMasterSummary(er).flags.join('; ') : ''),
         copen: X.OP.shown ? X.OP.n : NaN, copnl: X.OP.shown && X.OP.n ? X.OP.pnl : NaN, copsn: rosOpenSnapText(X.OP.snap), lopen: X.OP.shown && X.OP.n ? X.OP.last : NaN, lrt: X.LV.last, lfad: rosIsRoute(er) ? rosLive(a, m).last : X.LV.last });
     }
   }
@@ -2840,6 +2842,10 @@ function renderFaders(host, T, opt) {
     { key: 'ctk', label: 'Matched master tickets', num: true, title: 'Distinct CLOSED master trades with a first copy (the earliest base copy), each counted once.' },
     { key: 'ccov', label: 'Coverage %', num: true, f: pct, cls: (v) => (Number.isFinite(v) && v > 1.0000001 ? 'neg' : ''), title: 'Distinct master trades copied ÷ eligible master trades (same source account + magic + comment base, same symbol and dates, opened since the route\'s own first fill). Above 100% is an accounting defect and is shown, not clipped.' },
     { key: 'ccovn', label: 'Copied', num: true, title: 'Coverage numerator: eligible master trades that were copied' }, { key: 'ccovd', label: 'Eligible', num: true, title: 'Coverage denominator: eligible master trades' },
+    { key: 'cbroad', label: 'All source tickets (same symbols)', num: true, title: 'Every master trade of the same source account + magic, ANY comment base, on the symbols this row copied, opened since the same start, closed or still open. The known-eligible population above only holds the comment bases of copies that succeeded, so a base that was never copied cannot show up there.' },
+    { key: 'cbcov', label: 'Copied % of all source tickets', num: true, f: pct, title: 'Copied master trades ÷ all source tickets of the same source magic on the same symbols (the broader population). Next to Coverage % (copied ÷ known eligible).' },
+    { key: 'cmasn', label: 'Masters of this fader', num: true, title: 'Distinct masters (source account + master magic) with orders or open positions on this fader. Read from the master ticket in each order\'s own comment.' },
+    { key: 'cmas', label: 'Master list', title: 'The masters of the fader with their order counts, and what does not fit: orders with no usable master, configured masters never copied, copied masters the roster does not declare, masters on another account, no roster entry.' },
     { key: 'cmn', label: 'Matched master net $', num: true, f: money, cls: signCls, title: 'Net (after commission and swap) of the matched master trades, each ticket once.' },
     { key: 'cfn', label: 'Matched first-copy net $', num: true, f: money, cls: signCls, title: 'Net of the first copy (earliest base copy) of exactly those master trades.' },
     { key: 'both', label: 'First copy + master', num: true, f: money, cls: signCls, title: 'Matched first-copy net + matched master net: what the pair left after the fader reversed the master.' },
@@ -4778,7 +4784,7 @@ function rosterIndex() {
   ROS_IDX = { byAM, byM }; return ROS_IDX;
 }
 function rosterInfo(magic, account) { const ix = rosterIndex(); return ix ? ix.byAM.get(account + '|' + magic) || ix.byM.get(magic) || null : null; }
-const rosterTitle = (e) => (e.r === 'FADER' ? (e.l || 'Fader') + ' · ' + e.n : e.n);
+const rosterTitle = (e) => (e.r === 'FADER' ? (e._observed ? e.n : (e.l || 'Fader') + ' · ' + e.n) : e.n);   // an observed fader has no roster label: its title was 'Observed copy · Observed copy'
 // the Strategy / What it does columns of the tables: filled from the roster by magic number
 // role (Master / Fader) and who it is paired with: the roster says it; where the roster has nothing (or no fader yet) the copy links found in the trades do
 function rolePair(r) {
@@ -4908,6 +4914,23 @@ function rosMasterLive(e) {
   const cands = e._pm ? [[e._pa || e.a, e._pm]] : [...(rosSrcMagics(e.a, e.m) || [])].map((m) => [e.a, m]);
   let best = null; for (const [a, m] of cands) { const L = rosLive(a, m); if (Number.isFinite(L.last) && (!best || L.last > best.L.last)) best = { a, m, L }; }
   return best;
+}
+// ---------- the masters of a fader ----------
+// Read from the master ticket in each order's own comment (never guessed). A master is declared when its magic is in the roster's source list of this fader; an observed fader has no roster entry (declared unknown).
+const ROS_MS = new WeakMap();
+function rosMasterSummary(e) {
+  const T0 = curByAM(CUR).get(e.a + '|' + e.m) || []; const hit = ROS_MS.get(T0); if (hit && hit.key === GEN_KEY() + '|' + DB.open.length) return hit.v;
+  const fe = rosFaderEntry(e.a, e.m), cfg = ROSTER && ROSTER.faders.some((x) => x.a === e.a && x.m === e.m);
+  const declared = cfg && fe.src ? new Set(String(fe.src).split(',').map((x) => x.trim()).filter(Boolean)) : null;
+  const routes = rosRoutes({ a: e.a, m: e.m, src: cfg ? fe.src : '' }, new Map([[e.a + '|' + e.m, T0]]));
+  const list = routes.filter((o) => !o.unassigned).map((o) => ({ sa: o.sa, sm: String(o.sm), n: o.arr.length, never: !o.arr.length && !o.openOnly, openOnly: !!o.openOnly, declared: declared ? declared.has(String(o.sm)) : null, cross: !!o.sa && o.sa !== e.a }))
+    .sort((p, q) => q.n - p.n || (p.sm < q.sm ? -1 : p.sm > q.sm ? 1 : 0));
+  const un = routes.find((o) => o.unassigned);
+  const used = list.filter((x) => x.n || x.openOnly);
+  const v = { list, used, count: used.length, multiple: used.length > 1, unassigned: un ? un.arr.length : 0, never: list.filter((x) => x.never), undeclared: declared ? used.filter((x) => x.declared === false) : [], cross: used.filter((x) => x.cross), cfg, declaredN: declared ? declared.size : null };
+  v.text = used.length ? used.slice(0, 4).map((x) => x.sm + (x.cross ? ' (acct ' + x.sa + ')' : '') + ' ×' + x.n).join(' · ') + (used.length > 4 ? ' · +' + (used.length - 4) + ' more' : '') : '(no master linked)';
+  v.flags = [v.unassigned ? v.unassigned + ' order(s) with no usable master ticket' : '', v.never.length ? v.never.length + ' configured master(s) never copied: ' + v.never.map((x) => x.sm).join(', ') : '', v.undeclared.length ? v.undeclared.length + ' copied master(s) not declared in the roster: ' + v.undeclared.map((x) => x.sm).join(', ') : '', v.cross.length ? v.cross.length + ' master(s) on another account' : '', !cfg ? 'no roster entry: declared masters unknown' : ''].filter(Boolean);
+  ROS_MS.set(T0, { key: GEN_KEY() + '|' + DB.open.length, v }); return v;
 }
 // ---------- open inventory by route, activity by route ----------
 // ONE attribution for every surface (Roster card tiles and Details, Compare, both workbooks, the Faders table, the consistency check).
@@ -5083,7 +5106,7 @@ function observedFaderEntries(byAM) {
   for (const [key, trades] of byAM) {
     if (configured.has(key) || !trades.some(t => faderOf(t).is)) continue;
     const [a, m] = key.split('|');
-    observed.set(key, {a, m, t: FD_TERM_KEY(a) || a, r: 'FADER', n: 'Observed copy (not in the roster)', l: 'Fader',
+    observed.set(key, {a, m, t: FD_TERM_KEY(a) || a, r: 'FADER', n: 'Observed copy (not in the roster)', l: 'Observed copy',
       d: 'Copy evidence from the feed. Settings and deployment unknown.', st: ['Observed from trades', 'neutral'],
       p: [], k: [], src: '', _observed: true});
   }
@@ -5122,6 +5145,10 @@ function rosMetricRows(e, arr, first) {
   add('Closed drawdown · all orders', s.maxDD > 0 ? money(-s.maxDD) : money(0), -s.maxDD, 'high', signCls(-s.maxDD), 'All closed orders of the route, close time then ticket.'); add('Net ÷ closed drawdown · all orders', s.maxDD > 0 ? fmtNum(s.net / s.maxDD, 2) : '–', s.maxDD > 0 ? s.net / s.maxDD : NaN, 'high', s.maxDD > 0 ? signCls(s.net) : '', 'Net of all closed orders ÷ their closed drawdown. The comparable route measure is the matched-first-copy ratio in the matched section.'); add('Worst basket', bst.fin ? money(bst.worst) : '–', bst.worst, 'high', '', 'Result of the whole basket (every leg), finished baskets only; ' + bst.partial + ' partial, ' + bst.unfinished + ' unfinished at the cutoff');
   add('Best basket', bst.fin ? money(bst.best) : '–', bst.best, 'high', '', 'Result of the whole basket (every leg), finished baskets only'); add('Worst trade', money(s.maxLoss), s.maxLoss, 'high', signCls(s.maxLoss)); add('Best trade', money(s.maxWin), s.maxWin, 'high', signCls(s.maxWin));
   // (the older whole-period Master $ / Difference $ / Ratio copy / Coverage rows are not shown here: the policy review below uses matched trades on both sides)
+  if (e.r === 'FADER') { let MSx = null; try { MSx = rosMissing(e, arr); } catch (x) { MSx = null; }
+    if (MSx) { add('Eligible: all source tickets (same symbols)', MSx.broad ? String(MSx.broad) : '–', MSx.broad || NaN, undefined, '', 'Every master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open.');
+      add('Copied % of all source tickets', MSx.broad ? pct(MSx.broadCopied / MSx.broad) : '–', MSx.broad ? MSx.broadCopied / MSx.broad : NaN, 'high', '', 'Copied master trades ÷ all source tickets of the same source magic on the same symbols. Next to the coverage % against the known-eligible population.'); }
+    const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
   { const O = rosOpenOf(e), LV = rosLiveOf(e), isR = rosIsRoute(e), sfx = isR ? ' (this route)' : '';
     add('Open positions' + sfx, O.shown ? String(O.n) : O.snap.state === 'stale' ? 'stale' : 'unknown', O.shown ? O.n : NaN, undefined, O.shown ? '' : 'muted', rosOpenWhy(e, O));
     add('Floating P/L' + sfx, O.shown ? (O.n ? money(O.pnl) + (O.noPnl ? '*' : '') : '–') : O.snap.state === 'stale' ? 'stale' : 'unknown', O.shown && O.n ? O.pnl : NaN, 'high', O.shown && O.n ? signCls(O.pnl) : 'muted', rosOpenWhy(e, O));
@@ -5617,6 +5644,12 @@ function masterTradesByKey() {
   for (const o of DB.open) { if (state.to !== null && Number.isFinite(o.openTime) && o.openTime >= state.to) continue; push(o); }   /* a position that opened after the cutoff did not exist at the cutoff: it is neither an eligible master trade nor a copied one */
   ROS_MT = m; ROS_MT_KEY = key; return m;
 }
+let ROS_MA = null, ROS_MA_KEY = '';
+function masterTradesByAM() {   // the same master trades as masterTradesByKey, grouped by source account|magic only (any comment base)
+  const key = state.from + '|' + state.to + '|' + GEN_KEY(); if (ROS_MA && ROS_MA_KEY === key) return ROS_MA;
+  const m = new Map(); for (const l of masterTradesByKey().values()) { const k = l[0].account + '|' + l[0].magic; let a = m.get(k); if (!a) m.set(k, a = []); for (const x of l) a.push(x); }
+  ROS_MA = m; ROS_MA_KEY = key; return m;
+}
 const rosOpenT = (x) => (Number.isFinite(x.openTime) ? x.openTime : x.closeTime);
 // ---------- missing copies ----------
 function rosNearSnap(acc, t, tol) {
@@ -5629,13 +5662,14 @@ function rosMissing(e, arr, rFrom, rTo) {
   // coverage of ONE route: the master trades (same source account + magic + comment base, same symbol / time filters) opened since the route's own first fill,
   // against the distinct master trades this route copied. Open children of a SIBLING route never enter it.
   const R0 = rosPairs(e, arr); const copiedSrc = new Set(), keys = new Set(); let sinceR = Infinity; const route = e._rk && !e._all ? { sa: e._pa, sm: e._pm, un: !!e._unassigned } : null;
-  const take = (s0) => { copiedSrc.add(srcKey(s0)); keys.add(masterKeyOf(s0)); const ot = rosOpenT(s0); if (ot < sinceR) sinceR = ot; };
+  const symSet = new Set(), amSet = new Set();   // symbols and source account|magic of the copied master trades: the scope of the broader population
+  const take = (s0) => { copiedSrc.add(srcKey(s0)); keys.add(masterKeyOf(s0)); symSet.add(s0.symbol); amSet.add(s0.account + '|' + s0.magic); const ot = rosOpenT(s0); if (ot < sinceR) sinceR = ot; };
   for (const o of R0.parents.values()) take(o.src);
   for (const o of R0.pwOnly.parents.values()) take(o.src);
   for (const s0 of R0.await.parents.values()) take(s0);
   for (const o of R0.pre.values()) take(o.src);
   for (const o of openFiltered()) { if (o.account !== e.a || o.magic !== e.m) continue; const f = faderOf(o); if (!f.is || f.extra || !f.master) continue; const m = srcOf(o); if (!m) continue; if (route && (route.un || m.account !== route.sa || String(m.magic) !== route.sm)) continue; take(m); }
-  const out = { copied: copiedSrc.size, copiedIn: 0, copiedAll: 0, cands: 0, since: NaN, cats: new Map(), unexplained: [], masters: keys.size, filter: '', minAge: 0, defect: 0, pwOnly: R0.pwOnly.parents.size };
+  const out = { copied: copiedSrc.size, copiedIn: 0, copiedAll: 0, cands: 0, since: NaN, cats: new Map(), unexplained: [], masters: keys.size, filter: '', minAge: 0, defect: 0, pwOnly: R0.pwOnly.parents.size, broad: 0, broadCopied: 0 };
   if (!keys.size) return out;
   const since = route ? sinceR : faderSince().get(e.a + '|' + e.m); out.since = since;
   const sel = /Comment contains (.+)/.exec(rosKVof(e, 'Trade selection')); out.filter = sel ? sel[1].trim() : '';
@@ -5650,6 +5684,11 @@ function rosMissing(e, arr, rFrom, rTo) {
     const t0 = rosOpenT(m); if (errs.some((h) => t0 >= h.first - 30 * 60000 && t0 <= (Number.isFinite(h.last) ? h.last : h.first) + 30 * 60000)) { cat('Order error logged around that time (possible rejection)'); continue; }
     cat('Unexplained missing'); out.unexplained.push(m);
   }
+  { const MA = masterTradesByAM();   // the broader population: any comment base, the symbols this entry copied, from the same start, closed or still open
+    for (const am of amSet) for (const m of MA.get(am) || []) {
+      if (rosOpenT(m) < since || (rFrom !== undefined && (rosOpenT(m) < rFrom || rosOpenT(m) > rTo)) || (state.symbol && m.symbol !== state.symbol) || !symSet.has(m.symbol)) continue;
+      out.broad++; if (copiedSrc.has(srcKey(m))) out.broadCopied++;
+    } }
   out.copiedAll = out.copied; out.copied = out.copiedIn; out.defect = Math.max(0, out.copiedAll - out.copiedIn);   // copied = master trades of the eligible population that were copied; a copied master trade outside the eligible population is an accounting defect, never hidden
   return out;
 }
@@ -5835,9 +5874,9 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
 }
 function rosterXlsx(rows) {
   const t = (e) => (ROSTER.pretty && ROSTER.pretty[e.t]) || e.t, fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null), tm = (v) => (Number.isFinite(v) && v > 0 ? fmtTimeS(v) : '');
-  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does', 'Roster entry', 'Scope of the activity and open columns', 'Fader last trade, all routes (server time)', 'Open positions attributed', 'Floating P/L attributed', 'Open positions without a P/L value', 'Open positions of the whole fader', 'Floating P/L of the whole fader', 'Open snapshot (server time)', 'Open snapshot trading hours behind', 'Open snapshot state']);
+  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does', 'Roster entry', 'Scope of the activity and open columns', 'Fader last trade, all routes (server time)', 'Open positions attributed', 'Floating P/L attributed', 'Open positions without a P/L value', 'Open positions of the whole fader', 'Floating P/L of the whole fader', 'Open snapshot (server time)', 'Open snapshot trading hours behind', 'Open snapshot state', 'Eligible: all source tickets (same symbols)', 'Copied of all source tickets', 'Copied % of all source tickets', 'Masters of this fader', 'Master list', 'Master relationship flags']);
   const out = rows.map((r) => { const e = r.e, sx = r.sx;
-    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e._observed ? '' : e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLiveOf(e), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '', e._observed ? 'observed (not in the roster; settings unknown)' : 'configured', ...((O, FV) => [rosIsRoute(e) ? 'route: ' + rosRouteName(e) : 'whole fader / magic', tm(FV.last), O.shown ? O.n : null, O.shown && O.n ? fin(O.pnl) : null, O.shown ? O.noPnl : null, O.shown ? O.whole.n : null, O.shown && O.whole.n ? fin(O.whole.pnl) : null, tm(O.snap.at), fin(Number.isFinite(O.snap.ageH) ? +O.snap.ageH.toFixed(2) : NaN), O.snap.state])(rosOpenOf(e), rosLive(e.a, e.m))]; });
+    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e._observed ? '' : e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLiveOf(e), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '', e._observed ? 'observed (not in the roster; settings unknown)' : 'configured', ...((O, FV) => [rosIsRoute(e) ? 'route: ' + rosRouteName(e) : 'whole fader / magic', tm(FV.last), O.shown ? O.n : null, O.shown && O.n ? fin(O.pnl) : null, O.shown ? O.noPnl : null, O.shown ? O.whole.n : null, O.shown && O.whole.n ? fin(O.whole.pnl) : null, tm(O.snap.at), fin(Number.isFinite(O.snap.ageH) ? +O.snap.ageH.toFixed(2) : NaN), O.snap.state])(rosOpenOf(e), rosLive(e.a, e.m)), ...((MX, MM) => [MX ? MX.broad : null, MX ? MX.broadCopied : null, MX && MX.broad ? fin(MX.broadCopied / MX.broad * 100) : null, MM ? MM.count : null, MM ? MM.text : '', MM ? MM.flags.join('; ') : ''])(e.r === 'FADER' && r.n ? (() => { try { return rosMissing(e, r.arr); } catch (x) { return null; } })() : null, e.r === 'FADER' ? rosMasterSummary(e) : null)]; });
   const sheets = [{ name: 'Roster ' + ROS.mode, headers: heads, rows: out }];
   let kids = 0; for (const r of rows) kids += r.arr.length; let note;
   if (ROS.mode === 'faders' && kids <= 150000) { const tr = []; for (const r of rows) if (r.arr.length) for (const x of rosTicketRows(r.e, r.arr)) tr.push(x); sheets.push({ name: 'Tickets', headers: ROS_TICKET_HEADS, rows: tr }); note = tr.length + ' child orders, one row each, with the bucket they are counted in'; }
@@ -5868,6 +5907,13 @@ function rosterCard(e, arr, CB, mode, first) {
       if (isM) pr.appendChild(el('strong', { class: 'neg', title: tl2 + ' of ' + tot + ' closed trades lost money (net of commission and swap), selected dates' }, 'Loss ' + r1(tl2 / tot) + '%'));
     } else pr.appendChild(el('span', { class: 'muted' }, 'no closed trades in the selected dates'));
     card.appendChild(pr);
+  }
+  if (mode === 'faders' && e.r === 'FADER') {   // the masters of this fader, from the master ticket in each order's own comment
+    const MSm = rosMasterSummary(e), ml = el('div', { class: 'ros-pairs', title: 'Masters are read from the master ticket in each order\'s own comment, never guessed.' + (MSm.flags.length ? '\n' + MSm.flags.join('\n') : '') });
+    ml.appendChild(el('span', { class: 'muted' }, rosIsRoute(e) ? 'This route ' : 'Masters '));
+    ml.appendChild(el('strong', null, rosIsRoute(e) ? rosRouteName(e) + ' · fader has ' + MSm.count + ' master' + (MSm.count === 1 ? '' : 's') : MSm.count + ' · ' + MSm.text));
+    if (MSm.flags.length) ml.appendChild(el('span', { class: 'badge stale', title: MSm.flags.join('\n') }, '⚠ ' + MSm.flags[0] + (MSm.flags.length > 1 ? ' (+' + (MSm.flags.length - 1) + ')' : '')));
+    card.appendChild(ml);
   }
   // main card: only net, floating P/L, avg win / avg loss, PF, closed drawdown, trading days, unique parents and verified copy coverage; everything else is under Details
   const tiles = el('div', { class: 'ros-tiles' }); const more = [];
@@ -5902,7 +5948,8 @@ function rosterCard(e, arr, CB, mode, first) {
     tl('Days traded', String(rosSecDays(arr)), '', 'Distinct days with at least one closed trade in the selected period', true);
     if (mode === 'faders') {
       tl('Master trades copied', String(rosParents(e, arr).size), '', 'Distinct source (master) trades this fader copied, by source account + source ticket. More parents = more independent evidence.', true);
-      { const MS = rosMissing(e, arr); tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : '–', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' : 'No master trades linked to this fader in this selection', true); }
+      { const MS = rosMissing(e, arr); tl('Copied % · all source tickets', MS.broad ? pct(MS.broadCopied / MS.broad) : '–', '', MS.broad ? MS.broadCopied + ' of ' + MS.broad + ' source tickets were copied. Population: EVERY master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open. Next to Copied % (known eligible: only the comment bases of copies that succeeded).' : 'No master trades linked to this entry in this selection', true);
+      tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : '–', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' : 'No master trades linked to this fader in this selection', true); }
     } else if (mode === 'masters') {
       const conf = e.fby ? e.fby.split(',').filter(Boolean).length : 0; const fn = CB ? CB.reduce((a, x) => a + x.net, 0) : 0, fx = CB ? CB.reduce((a, x) => a + x.xnet, 0) : 0, cn = CB ? CB.reduce((a, x) => a + x.n, 0) : 0, cx = CB ? CB.reduce((a, x) => a + x.xn, 0) : 0;
       tl('Followers in roster', String(conf), '', 'Faders the roster lists as following this master magic. A configured follower may never have copied anything.');
