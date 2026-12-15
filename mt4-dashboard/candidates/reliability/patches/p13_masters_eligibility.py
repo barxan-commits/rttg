@@ -41,13 +41,16 @@ function rosMasterSummary(e) {
   const fe = rosFaderEntry(e.a, e.m), cfg = ROSTER && ROSTER.faders.some((x) => x.a === e.a && x.m === e.m);
   const declared = cfg && fe.src ? new Set(String(fe.src).split(',').map((x) => x.trim()).filter(Boolean)) : null;
   const routes = rosRoutes({ a: e.a, m: e.m, src: cfg ? fe.src : '' }, new Map([[e.a + '|' + e.m, T0]]));
-  const list = routes.filter((o) => !o.unassigned).map((o) => ({ sa: o.sa, sm: String(o.sm), n: o.arr.length, never: !o.arr.length && !o.openOnly, openOnly: !!o.openOnly, declared: declared ? declared.has(String(o.sm)) : null, cross: !!o.sa && o.sa !== e.a }))
+  const list = routes.filter((o) => !o.unassigned).map((o) => ({ sa: o.sa, sm: String(o.sm), n: o.arr.length, net: o.arr.reduce((a, t) => a + t.net, 0), never: !o.arr.length && !o.openOnly, openOnly: !!o.openOnly, declared: declared ? declared.has(String(o.sm)) : null, cross: !!o.sa && o.sa !== e.a }))
     .sort((p, q) => q.n - p.n || (p.sm < q.sm ? -1 : p.sm > q.sm ? 1 : 0));
   const un = routes.find((o) => o.unassigned);
   const used = list.filter((x) => x.n || x.openOnly);
   const v = { list, used, count: used.length, multiple: used.length > 1, unassigned: un ? un.arr.length : 0, never: list.filter((x) => x.never), undeclared: declared ? used.filter((x) => x.declared === false) : [], cross: used.filter((x) => x.cross), cfg, declaredN: declared ? declared.size : null };
   v.text = used.length ? used.slice(0, 4).map((x) => x.sm + (x.cross ? ' (acct ' + x.sa + ')' : '') + ' ×' + x.n).join(' · ') + (used.length > 4 ? ' · +' + (used.length - 4) + ' more' : '') : '(no master linked)';
-  v.flags = [v.unassigned ? v.unassigned + ' order(s) with no usable master ticket' : '', v.never.length ? v.never.length + ' configured master(s) never copied: ' + v.never.map((x) => x.sm).join(', ') : '', v.undeclared.length ? v.undeclared.length + ' copied master(s) not declared in the roster: ' + v.undeclared.map((x) => x.sm).join(', ') : '', v.cross.length ? v.cross.length + ' master(s) on another account' : '', !cfg ? 'no roster entry: declared masters unknown' : ''].filter(Boolean);
+  { const tot = used.reduce((a, x) => a + x.net, 0), pos = used.filter((x) => x.net > 0); v.net = tot;
+    v.netText = used.slice().sort((p, q) => q.net - p.net).slice(0, 4).map((x) => x.sm + ' ' + money(x.net)).join(' · ') + (used.length > 4 ? ' · +' + (used.length - 4) + ' more' : '');
+    v.onlyOne = used.length > 1 && tot > 0 && pos.length === 1 ? pos[0] : null; }
+  v.flags = [v.onlyOne ? 'the profit comes from ONE master only: ' + v.onlyOne.sm + ' (' + money(v.onlyOne.net) + ' of ' + money(v.net) + ' on all orders; the other ' + (used.length - 1) + ' master(s) together ' + money(v.net - v.onlyOne.net) + ')' : '', v.unassigned ? v.unassigned + ' order(s) with no usable master ticket' : '', v.never.length ? v.never.length + ' configured master(s) never copied: ' + v.never.map((x) => x.sm).join(', ') : '', v.undeclared.length ? v.undeclared.length + ' copied master(s) not declared in the roster: ' + v.undeclared.map((x) => x.sm).join(', ') : '', v.cross.length ? v.cross.length + ' master(s) on another account' : '', !cfg ? 'no roster entry: declared masters unknown' : ''].filter(Boolean);
   ROS_MS.set(T0, { key: GEN_KEY() + '|' + DB.open.length, v }); return v;
 }
 // ---------- open inventory by route, activity by route ----------""", name='rosMasterSummary')
@@ -71,7 +74,7 @@ P.rep("""    card.appendChild(pr);
   }""", """    card.appendChild(pr);
   }
   if (mode === 'faders' && e.r === 'FADER') {   // the masters of this fader, from the master ticket in each order's own comment
-    const MSm = rosMasterSummary(e), ml = el('div', { class: 'ros-pairs', title: 'Masters are read from the master ticket in each order\\'s own comment, never guessed.' + (MSm.flags.length ? '\\n' + MSm.flags.join('\\n') : '') });
+    const MSm = rosMasterSummary(e), ml = el('div', { class: 'ros-pairs', title: 'Masters are read from the master ticket in each order\\'s own comment, never guessed. Net of all orders by master: ' + MSm.netText + (MSm.flags.length ? '\\n' + MSm.flags.join('\\n') : '') });
     ml.appendChild(el('span', { class: 'muted' }, rosIsRoute(e) ? 'This route ' : 'Masters '));
     ml.appendChild(el('strong', null, rosIsRoute(e) ? rosRouteName(e) + ' · fader has ' + MSm.count + ' master' + (MSm.count === 1 ? '' : 's') : MSm.count + ' · ' + MSm.text));
     if (MSm.flags.length) ml.appendChild(el('span', { class: 'badge stale', title: MSm.flags.join('\\n') }, '⚠ ' + MSm.flags[0] + (MSm.flags.length > 1 ? ' (+' + (MSm.flags.length - 1) + ')' : '')));
@@ -82,7 +85,7 @@ P.rep("""    card.appendChild(pr);
 P.rep("""  { const O = rosOpenOf(e), LV = rosLiveOf(e), isR = rosIsRoute(e), sfx = isR ? ' (this route)' : '';""", """  if (e.r === 'FADER') { let MSx = null; try { MSx = rosMissing(e, arr); } catch (x) { MSx = null; }
     if (MSx) { add('Eligible: all source tickets (same symbols)', MSx.broad ? String(MSx.broad) : '–', MSx.broad || NaN, undefined, '', 'Every master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open.');
       add('Copied % of all source tickets', MSx.broad ? pct(MSx.broadCopied / MSx.broad) : '–', MSx.broad ? MSx.broadCopied / MSx.broad : NaN, 'high', '', 'Copied master trades ÷ all source tickets of the same source magic on the same symbols. Next to the coverage % against the known-eligible population.'); }
-    const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
+    const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + ' · net by master: ' + MM.netText + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
   { const O = rosOpenOf(e), LV = rosLiveOf(e), isR = rosIsRoute(e), sfx = isR ? ' (this route)' : '';""", name='Compare: broader population and masters')
 
 # ---- Roster workbook: trailing columns

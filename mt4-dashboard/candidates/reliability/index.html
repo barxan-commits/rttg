@@ -4968,13 +4968,16 @@ function rosMasterSummary(e) {
   const fe = rosFaderEntry(e.a, e.m), cfg = ROSTER && ROSTER.faders.some((x) => x.a === e.a && x.m === e.m);
   const declared = cfg && fe.src ? new Set(String(fe.src).split(',').map((x) => x.trim()).filter(Boolean)) : null;
   const routes = rosRoutes({ a: e.a, m: e.m, src: cfg ? fe.src : '' }, new Map([[e.a + '|' + e.m, T0]]));
-  const list = routes.filter((o) => !o.unassigned).map((o) => ({ sa: o.sa, sm: String(o.sm), n: o.arr.length, never: !o.arr.length && !o.openOnly, openOnly: !!o.openOnly, declared: declared ? declared.has(String(o.sm)) : null, cross: !!o.sa && o.sa !== e.a }))
+  const list = routes.filter((o) => !o.unassigned).map((o) => ({ sa: o.sa, sm: String(o.sm), n: o.arr.length, net: o.arr.reduce((a, t) => a + t.net, 0), never: !o.arr.length && !o.openOnly, openOnly: !!o.openOnly, declared: declared ? declared.has(String(o.sm)) : null, cross: !!o.sa && o.sa !== e.a }))
     .sort((p, q) => q.n - p.n || (p.sm < q.sm ? -1 : p.sm > q.sm ? 1 : 0));
   const un = routes.find((o) => o.unassigned);
   const used = list.filter((x) => x.n || x.openOnly);
   const v = { list, used, count: used.length, multiple: used.length > 1, unassigned: un ? un.arr.length : 0, never: list.filter((x) => x.never), undeclared: declared ? used.filter((x) => x.declared === false) : [], cross: used.filter((x) => x.cross), cfg, declaredN: declared ? declared.size : null };
   v.text = used.length ? used.slice(0, 4).map((x) => x.sm + (x.cross ? ' (acct ' + x.sa + ')' : '') + ' ×' + x.n).join(' · ') + (used.length > 4 ? ' · +' + (used.length - 4) + ' more' : '') : '(no master linked)';
-  v.flags = [v.unassigned ? v.unassigned + ' order(s) with no usable master ticket' : '', v.never.length ? v.never.length + ' configured master(s) never copied: ' + v.never.map((x) => x.sm).join(', ') : '', v.undeclared.length ? v.undeclared.length + ' copied master(s) not declared in the roster: ' + v.undeclared.map((x) => x.sm).join(', ') : '', v.cross.length ? v.cross.length + ' master(s) on another account' : '', !cfg ? 'no roster entry: declared masters unknown' : ''].filter(Boolean);
+  { const tot = used.reduce((a, x) => a + x.net, 0), pos = used.filter((x) => x.net > 0); v.net = tot;
+    v.netText = used.slice().sort((p, q) => q.net - p.net).slice(0, 4).map((x) => x.sm + ' ' + money(x.net)).join(' · ') + (used.length > 4 ? ' · +' + (used.length - 4) + ' more' : '');
+    v.onlyOne = used.length > 1 && tot > 0 && pos.length === 1 ? pos[0] : null; }
+  v.flags = [v.onlyOne ? 'the profit comes from ONE master only: ' + v.onlyOne.sm + ' (' + money(v.onlyOne.net) + ' of ' + money(v.net) + ' on all orders; the other ' + (used.length - 1) + ' master(s) together ' + money(v.net - v.onlyOne.net) + ')' : '', v.unassigned ? v.unassigned + ' order(s) with no usable master ticket' : '', v.never.length ? v.never.length + ' configured master(s) never copied: ' + v.never.map((x) => x.sm).join(', ') : '', v.undeclared.length ? v.undeclared.length + ' copied master(s) not declared in the roster: ' + v.undeclared.map((x) => x.sm).join(', ') : '', v.cross.length ? v.cross.length + ' master(s) on another account' : '', !cfg ? 'no roster entry: declared masters unknown' : ''].filter(Boolean);
   ROS_MS.set(T0, { key: GEN_KEY() + '|' + DB.open.length, v }); return v;
 }
 // ---------- open inventory by route, activity by route ----------
@@ -5107,7 +5110,7 @@ function consistencyRun() {
     add('unres', 'info', 'Unresolved · pending historical references', PENDING ? covN(PENDING.total) + ' ticket references with no broker record (' + covN(PENDING.identified) + ' tied to ' + PENDING.byAM.size + ' faders, ' + covN(PENDING.unk) + ' of unknown magic): not trades, in no figure, not a cash discrepancy' : 'no pending-references file loaded (Files → Source coverage)');
     const lc = ledgerCheck(); add('unres', 'info', 'Unresolved · reference ledger', lc ? covN(lc.absent) + ' ledger ticket(s) absent from the loaded data, ' + covN(lc.present) + ' present' : 'no reference ledger loaded: PROOF UNAVAILABLE that every closed ticket is in the generation'); }
   // the generation
-  { const dup = DB.gen.conflicts || 0; add('gen', DB.gen.complete ? 'pass' : 'fail', 'Generation · complete and pinned', (DB.gen.manifest || 'no manifest') + ' · digest ' + (DB.gen.digest || '') + ' · open ' + (DB.gen.openDigest || '') + ' · ' + archLabel() + ' · ' + covN(DB.trades.length) + ' closed trades · same-ticket conflicts ' + dup + ' · build ' + DASH_BUILD, DB.gen.complete ? [] : (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text));
+  { const dup = DB.gen.conflicts || 0; add('gen', DB.gen.complete ? 'pass' : 'fail', 'Generation · complete and pinned', (DB.gen.manifest || 'no manifest') + ' · digest ' + (DB.gen.digest || '') + ' · open ' + (DB.gen.openDigest || '') + ' · ' + archLabel() + ' · ' + covN(DB.trades.length) + ' closed trades · same-ticket conflicts ' + dup + ' · build ' + DASH_BUILD + (PAGE_FP && PAGE_FP.script ? ' · main script SHA-256 ' + PAGE_FP.script.hash : ''), DB.gen.complete ? [] : (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text));
     add('gen', 'info', 'Convention · closed drawdown and ordering', 'Closed drawdown = the largest fall of the cumulative net of the orders in close-time order, ties by ticket, on the same population as the figure beside it; a ratio with no measured drawdown is blank and sorts last; times are broker server time to the second; account equity drawdown is never used for a route.'); }
   const pass = res.filter((r) => r.status === 'pass').length, fail = res.filter((r) => r.status === 'fail').length;
   CONS = { sig: consSig(), at: Date.now(), ms: Math.round(performance.now() - t0), rows: res, pass, fail, info: res.length - pass - fail, expected: expected.size, pop, grouped: g.length, routes: s.length };
@@ -5127,8 +5130,10 @@ function consCsv() {
   const lines = [head.map(csvCell).join(',')]; for (const r of CONS.rows) lines.push([r.id, r.status.toUpperCase(), r.what, r.detail, r.samples.join(' | '), pv.generation, pv.archive, pv.build, sel].map(csvCell).join(','));
   return lines.join('\r\n') + '\r\n';
 }
+let PAGE_FP_BUSY = false;
 function renderConsistency() {
   const host = $('#cons'); if (!host) return;
+  if (!PAGE_FP && !PAGE_FP_BUSY && typeof pageFingerprints === 'function') { PAGE_FP_BUSY = true; pageFingerprints().then((f) => { PAGE_FP = f; }).catch(() => { PAGE_FP_BUSY = false; }); }
   if (!DB.trades.length || !ROSTER) { host.hidden = true; return; }
   host.hidden = false; host.textContent = '';
   const live = consLive(), P0 = live.pop, fresh = CONS && CONS.sig === consSig();
@@ -5311,7 +5316,7 @@ function rosMetricRows(e, arr, first) {
   if (e.r === 'FADER') { let MSx = null; try { MSx = rosMissing(e, arr); } catch (x) { MSx = null; }
     if (MSx) { add('Eligible: all source tickets (same symbols)', MSx.broad ? String(MSx.broad) : '–', MSx.broad || NaN, undefined, '', 'Every master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open.');
       add('Copied % of all source tickets', MSx.broad ? pct(MSx.broadCopied / MSx.broad) : '–', MSx.broad ? MSx.broadCopied / MSx.broad : NaN, 'high', '', 'Copied master trades ÷ all source tickets of the same source magic on the same symbols. Next to the coverage % against the known-eligible population.'); }
-    const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
+    const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + ' · net by master: ' + MM.netText + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
   { const O = rosOpenOf(e), LV = rosLiveOf(e), isR = rosIsRoute(e), sfx = isR ? ' (this route)' : '';
     add('Open positions' + sfx, O.shown ? String(O.n) : O.snap.state === 'stale' ? 'stale' : 'unknown', O.shown ? O.n : NaN, undefined, O.shown ? '' : 'muted', rosOpenWhy(e, O));
     add('Floating P/L' + sfx, O.shown ? (O.n ? money(O.pnl) + (O.noPnl ? '*' : '') : '–') : O.snap.state === 'stale' ? 'stale' : 'unknown', O.shown && O.n ? O.pnl : NaN, 'high', O.shown && O.n ? signCls(O.pnl) : 'muted', rosOpenWhy(e, O));
@@ -6031,7 +6036,8 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
     ['Data generation digest', DB.gen.digest + ' · open ' + DB.gen.openDigest], ['Generation complete', DB.gen.complete ? 'yes' : 'NO: ' + (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text).join(' · ')], ['Tickets with different values in two files', DB.gen.conflicts || 0], ['Files in the folder but not in the manifest', DB.gen.orphans || 0],
     ['Selected dates (server time)', (Number.isFinite(state.from) ? fmtTimeS(state.from) : 'from the start of the data') + '  →  ' + (Number.isFinite(state.to) ? 'before ' + fmtTimeS(state.to) + ' (cutoff)' : 'latest data (cutoff = now)')],
     ['Cutoff rule', 'a master trade counts only if it closed before the cutoff; otherwise its copies are "awaiting master close"'], ['Other filters', filt], ['Excluded magics', (state.exclude || []).join(', ') || 'none'],
-    ['Currencies in the loaded data', [...accs].join(', ')], ['Roster', 'updated ' + (ROSTER ? ROSTER.updated : '')], ['Roster mode · one row per route', ROS.mode + ' · ' + (ROS.fpm ? 'on' : 'off')], ['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''], ['Routes in the Roster sheet', nRoutes], ['Child orders behind them', nChildren], ['Tickets sheet', ticketsNote],
+    ['Currencies in the loaded data', [...accs].join(', ')], ['Roster', 'updated ' + (ROSTER ? ROSTER.updated : '')], ['Roster mode · one row per route', ROS.mode + ' · ' + (ROS.fpm ? 'on' : 'off')], ['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''], ['Dashboard file fingerprint', PAGE_FP ? fpText(PAGE_FP) : 'not computed yet (it is computed a moment after the page opens)'],
+    ['Open inventory and activity (columns at the end)', 'An open position belongs to the route named by the master ticket in its own comment (source account + source magic); a position with no usable master belongs to the whole fader and to its unassigned route, never to a sibling route. The open snapshot of an account is current (<= 1 trading hour behind the newest terminal data), behind (<= 24 trading hours, figure kept), stale (more) or unknown (no snapshot): stale and unknown figures are blank here and not shown on the screens. Last trade, last entry and the alive verdict of a route row are those of the ROUTE (its own closed orders and the open positions attributed to it, all loaded data); the whole fader is in its own column. Pending historical references are counts of ticket numbers with no broker record, never trades.'], ['Routes in the Roster sheet', nRoutes], ['Child orders behind them', nChildren], ['Tickets sheet', ticketsNote],
     ['Route', 'receiver account + fader magic + source account + master magic. Orders with no usable master are in the "unassigned" row of their fader.'],
     ['First copy', 'the earliest base copy of a master trade (entry time, then ticket). Repeated base copies, PREWIN (PW) copies and explicit extras (+#) are legs, counted separately.'],
     ['Loss captured %', 'matched first-copy net ÷ (−matched master net) × 100, only where the matched master trades lost money; net of commission and swap on both sides; each master ticket once. Blank for a profitable / flat / missing master (see Capture note). Negative = the fader lost money on a losing master.'],
@@ -6078,7 +6084,7 @@ function rosterCard(e, arr, CB, mode, first) {
     card.appendChild(pr);
   }
   if (mode === 'faders' && e.r === 'FADER') {   // the masters of this fader, from the master ticket in each order's own comment
-    const MSm = rosMasterSummary(e), ml = el('div', { class: 'ros-pairs', title: 'Masters are read from the master ticket in each order\'s own comment, never guessed.' + (MSm.flags.length ? '\n' + MSm.flags.join('\n') : '') });
+    const MSm = rosMasterSummary(e), ml = el('div', { class: 'ros-pairs', title: 'Masters are read from the master ticket in each order\'s own comment, never guessed. Net of all orders by master: ' + MSm.netText + (MSm.flags.length ? '\n' + MSm.flags.join('\n') : '') });
     ml.appendChild(el('span', { class: 'muted' }, rosIsRoute(e) ? 'This route ' : 'Masters '));
     ml.appendChild(el('strong', null, rosIsRoute(e) ? rosRouteName(e) + ' · fader has ' + MSm.count + ' master' + (MSm.count === 1 ? '' : 's') : MSm.count + ' · ' + MSm.text));
     if (MSm.flags.length) ml.appendChild(el('span', { class: 'badge stale', title: MSm.flags.join('\n') }, '⚠ ' + MSm.flags[0] + (MSm.flags.length > 1 ? ' (+' + (MSm.flags.length - 1) + ')' : '')));

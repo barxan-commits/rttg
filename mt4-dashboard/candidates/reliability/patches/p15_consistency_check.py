@@ -97,7 +97,7 @@ function consistencyRun() {
     add('unres', 'info', 'Unresolved · pending historical references', PENDING ? covN(PENDING.total) + ' ticket references with no broker record (' + covN(PENDING.identified) + ' tied to ' + PENDING.byAM.size + ' faders, ' + covN(PENDING.unk) + ' of unknown magic): not trades, in no figure, not a cash discrepancy' : 'no pending-references file loaded (Files → Source coverage)');
     const lc = ledgerCheck(); add('unres', 'info', 'Unresolved · reference ledger', lc ? covN(lc.absent) + ' ledger ticket(s) absent from the loaded data, ' + covN(lc.present) + ' present' : 'no reference ledger loaded: PROOF UNAVAILABLE that every closed ticket is in the generation'); }
   // the generation
-  { const dup = DB.gen.conflicts || 0; add('gen', DB.gen.complete ? 'pass' : 'fail', 'Generation · complete and pinned', (DB.gen.manifest || 'no manifest') + ' · digest ' + (DB.gen.digest || '') + ' · open ' + (DB.gen.openDigest || '') + ' · ' + archLabel() + ' · ' + covN(DB.trades.length) + ' closed trades · same-ticket conflicts ' + dup + ' · build ' + DASH_BUILD, DB.gen.complete ? [] : (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text));
+  { const dup = DB.gen.conflicts || 0; add('gen', DB.gen.complete ? 'pass' : 'fail', 'Generation · complete and pinned', (DB.gen.manifest || 'no manifest') + ' · digest ' + (DB.gen.digest || '') + ' · open ' + (DB.gen.openDigest || '') + ' · ' + archLabel() + ' · ' + covN(DB.trades.length) + ' closed trades · same-ticket conflicts ' + dup + ' · build ' + DASH_BUILD + (PAGE_FP && PAGE_FP.script ? ' · main script SHA-256 ' + PAGE_FP.script.hash : ''), DB.gen.complete ? [] : (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text));
     add('gen', 'info', 'Convention · closed drawdown and ordering', 'Closed drawdown = the largest fall of the cumulative net of the orders in close-time order, ties by ticket, on the same population as the figure beside it; a ratio with no measured drawdown is blank and sorts last; times are broker server time to the second; account equity drawdown is never used for a route.'); }
   const pass = res.filter((r) => r.status === 'pass').length, fail = res.filter((r) => r.status === 'fail').length;
   CONS = { sig: consSig(), at: Date.now(), ms: Math.round(performance.now() - t0), rows: res, pass, fail, info: res.length - pass - fail, expected: expected.size, pop, grouped: g.length, routes: s.length };
@@ -117,8 +117,10 @@ function consCsv() {
   const lines = [head.map(csvCell).join(',')]; for (const r of CONS.rows) lines.push([r.id, r.status.toUpperCase(), r.what, r.detail, r.samples.join(' | '), pv.generation, pv.archive, pv.build, sel].map(csvCell).join(','));
   return lines.join('\\r\\n') + '\\r\\n';
 }
+let PAGE_FP_BUSY = false;
 function renderConsistency() {
   const host = $('#cons'); if (!host) return;
+  if (!PAGE_FP && !PAGE_FP_BUSY && typeof pageFingerprints === 'function') { PAGE_FP_BUSY = true; pageFingerprints().then((f) => { PAGE_FP = f; }).catch(() => { PAGE_FP_BUSY = false; }); }
   if (!DB.trades.length || !ROSTER) { host.hidden = true; return; }
   host.hidden = false; host.textContent = '';
   const live = consLive(), P0 = live.pop, fresh = CONS && CONS.sig === consSig();
@@ -148,4 +150,6 @@ function renderConsistency() {
   host.appendChild(det);
 }
 function rosTermsOf(account) {""", name='consistency check')
+P.rep("""['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''],""", """['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''], ['Dashboard file fingerprint', PAGE_FP ? fpText(PAGE_FP) : 'not computed yet (it is computed a moment after the page opens)'],
+    ['Open inventory and activity (columns at the end)', 'An open position belongs to the route named by the master ticket in its own comment (source account + source magic); a position with no usable master belongs to the whole fader and to its unassigned route, never to a sibling route. The open snapshot of an account is current (<= 1 trading hour behind the newest terminal data), behind (<= 24 trading hours, figure kept), stale (more) or unknown (no snapshot): stale and unknown figures are blank here and not shown on the screens. Last trade, last entry and the alive verdict of a route row are those of the ROUTE (its own closed orders and the open positions attributed to it, all loaded data); the whole fader is in its own column. Pending historical references are counts of ticket numbers with no broker record, never trades.'],""", name='workbook: fingerprint and legend rows')
 P.save()

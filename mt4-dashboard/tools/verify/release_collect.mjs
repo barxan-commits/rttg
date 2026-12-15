@@ -26,15 +26,15 @@ const t0 = Date.now();
 out.feed = await p.evaluate(() => {
   state.tab = 'faders'; SPLIT.fm = true; renderTab();
   const tbl = document.querySelector('#tabBody table'); const heads = [...tbl.querySelectorAll('thead th')].map((th) => th.childNodes[0] ? th.childNodes[0].textContent.trim() : th.textContent.trim());
-  const rows = {};
+  const rows = {}; let dupKeys = 0, shown = 0;
   for (const tr of tbl.querySelectorAll('tbody tr')) {
     const cells = [...tr.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim()); const o = {}; heads.forEach((h, i) => { o[h] = cells[i]; });
     const a = o['Receiver account'], m = o['Fader (magic)'], sa = o['Source account'], sm = o['Master magic'];
-    if (!a || !m) continue;
+    if (!a || !m) continue; shown++;
     const key = a + '|' + m + '|' + (sa === 'unassigned' || sa === 'all routes' ? '' : sa) + '|' + (sm === '—' || sm === '' ? '' : sm);
-    rows[key] = o;
+    if (rows[key]) dupKeys++; rows[key] = o;
   }
-  return { heads, rows };
+  return { heads, rows, total: FD_ROWS.length, pages: Math.max(1, Math.ceil(FD_ROWS.length / 500)), shown, dupKeys };
 });
 console.log('feed rows', Object.keys(out.feed.rows).length, 'ms', Date.now() - t0);
 
@@ -42,17 +42,19 @@ console.log('feed rows', Object.keys(out.feed.rows).length, 'ms', Date.now() - t
 const t1 = Date.now();
 out.roster = await p.evaluate(() => {
   state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = ''; ROS.limit = 100000; ROS.cmp = []; renderTab();
-  const cards = {}; const want = /^(Loss captured|Matched trades|Missing copies)/;
-  for (const c of document.querySelectorAll('.ros-card[data-route]')) {
-    const o = { tiles: {}, tips: {}, rows: [] };
-    for (const t of c.querySelectorAll('.ros-tile')) { const l = t.querySelector('.label').textContent.trim(); o.tiles[l] = t.querySelector('.value').textContent.trim(); o.tips[l] = t.title || ''; }
+  const cards = {}; const dups = []; const want = /^(Loss captured|Matched trades|Missing copies)/; const all = [...document.querySelectorAll('.ros-card[data-route]')];
+  const txt = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  for (const c of all) {
+    const o = { tiles: {}, tips: {}, cls: {}, rows: [], name: txt(c.querySelector('.ros-name')), chips: [...c.querySelectorAll('.ros-chip')].map(txt) };
+    for (const t of c.querySelectorAll('.ros-tile')) { const l = t.querySelector('.label').textContent.trim(); o.tiles[l] = t.querySelector('.value').textContent.trim(); o.tips[l] = t.title || ''; o.cls[l] = t.className + ' | ' + t.querySelector('.value').className; }
     const det = c.querySelector('details.ros-det');
     if (det) { det.open = true; det.dispatchEvent(new Event('toggle')); for (const d of det.querySelectorAll('details')) { const sm = d.querySelector('summary'); if (sm && want.test(sm.textContent)) { d.open = true; d.dispatchEvent(new Event('toggle')); } } }
     for (const tr of c.querySelectorAll('details.ros-det tr')) { const cells = [...tr.children].map((x) => x.textContent.replace(/\s+/g, ' ').trim()); if (cells.length >= 2 && cells[0]) o.rows.push([cells[0], cells.slice(1)]); }
-    cards[c.getAttribute('data-route')] = o;
+    const k = c.getAttribute('data-route'); if (cards[k]) dups.push(k); cards[k] = o;
   }
-  return cards;
+  return { cards, meta: { count: all.length, unique: Object.keys(cards).length, dups } };
 });
+out.rosterMeta = out.roster.meta; out.roster = out.roster.cards;
 console.log('roster cards', Object.keys(out.roster).length, 'ms', Date.now() - t1);
 
 // ---------------- C. Compare: pairs of routes of the same receiver account
