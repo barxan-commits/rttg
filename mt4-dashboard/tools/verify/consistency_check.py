@@ -102,7 +102,18 @@ for mode in ('grouped', 'split'):
         both('open positions', f['copen'], 'skip', x.get('Open positions attributed'))
         both('masters', f['cmasn'], 'skip', x.get('Masters of this fader'), True)
         both('roster entry', 'observed (not in the roster; settings unknown)' if f['pop'] == 'observed' else 'configured', 'skip', x.get('Roster entry'), False)
-        if f.get('cpend') is not None: both('pending references', f['cpend'], 'skip', x.get('Pending historical references (fader)'))
+        # pending references: a number where the counts can be used on this generation, 'not checked' (never 0) where not; the same on the Feed and in the workbook
+        xp = x.get('Pending historical references (fader)')
+        chk('S3 ' + mode + ' pending references: not checked is never zero (Feed = workbook)', (f.get('cpend') is None and xp == 'not checked') or (f.get('cpend') is not None and isinstance(xp, (int, float)) and abs(xp - f['cpend']) < 1e-9), '%s feed %r workbook %r' % (k, f.get('cpend'), xp))
+        # labels: NEW and NOT VERIFIED are separate and equal on every surface
+        badges = c.get('badge', '').split('|'); card_new = any(b.startswith('NEW') for b in badges); card_unv = 'NOT VERIFIED' in badges
+        both('new route label', f.get('lnew') or '', 'NEW' if card_new else '', x.get('New route (first trade within 14 days of the newest data)') or '', False)
+        chk('S3 ' + mode + ' NOT VERIFIED badge on the card exactly when the Feed row has a reason', card_unv == bool(f.get('lunv')), '%s card %s feed %r' % (k, card_unv, f.get('lunv')))
+        chk('S3 ' + mode + ' result-not-verified reasons: Feed = workbook', (f.get('lunv') or '') == (x.get('Result not verified because') or ''), '%s feed %r workbook %r' % (k, f.get('lunv'), x.get('Result not verified because')))
+        # 0 of 0 coverage is said in words on every surface, never 0% or a blank
+        if f['ccovd'] == 0:
+            chk('S3 ' + mode + ' coverage 0 of 0 is "unavailable" on the card', t.get('Copied %') in ('unavailable', None) , '%s card %r' % (k, t.get('Copied %')))
+            chk('S3 ' + mode + ' coverage 0 of 0 is "unavailable" in the workbook', x.get('Coverage %') == 'unavailable', '%s workbook %r' % (k, x.get('Coverage %')))
         # open state text agrees across surfaces
         st = (x.get('Open snapshot state') or ''); chk('S3 ' + mode + ' open snapshot state in workbook is one of the four states', st in ('current', 'behind', 'stale', 'unknown'), '%s %r' % (k, st))
         chk('S3 ' + mode + ' Feed open columns blank exactly when the snapshot is stale or unknown', (f['copen'] is None) == (st in ('stale', 'unknown')), '%s feed copen %r state %r' % (k, f['copen'], st))

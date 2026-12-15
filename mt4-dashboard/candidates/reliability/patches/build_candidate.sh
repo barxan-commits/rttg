@@ -1,6 +1,6 @@
 #!/bin/bash
 # usage: build_candidate.sh <candidate e index.html> <output index.html>
-# Applies the patches p10…p19 in order to the exact candidate-e file; every edit must match exactly once or the build stops.
+# Applies the patches p10…p99 in order to the exact candidate-e file; every edit must match exactly once or the build stops.
 set -e
 D=$(cd "$(dirname "$0")" && pwd)
 BASE=$1; OUT=$2

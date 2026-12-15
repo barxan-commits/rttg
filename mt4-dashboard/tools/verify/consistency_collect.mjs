@@ -1,4 +1,5 @@
-// usage: node consistency_collect.mjs <index.html> <gen_dir> <out_dir> [pending_counts.csv]
+// usage: node consistency_collect.mjs <index.html> <gen_dir> <out_dir> [pending_counts.csv] [reference_ledger.csv]
+//   a reference ledger (account, ticket) is loaded BEFORE the optional counts file: the pending references are then recomputed for the generation and the counts file is used only where it matches
 // The permanent consistency collection (candidate f and later). Opens the page the way claude.ai opens a Drive-connected artifact (stage_drive.mjs: the page reads the real
 // generation by itself) and writes, for BOTH grouping modes (one row per fader / one row per route):
 //   feed_<mode>     the rows the Faders table is built from, with every field a surface shows (population, orders, net, closed DD, matched tickets, coverage, all-source-ticket coverage, open
@@ -11,7 +12,7 @@
 // Nothing is published; the page reads only the generation folder you give it. Needs Node 18+ and Playwright (PLAYWRIGHT_PATH).
 import { writeFileSync, mkdirSync, readFileSync } from 'fs';
 import { openStaged } from './stage_drive.mjs';
-const [pagePath, gen, outDir, pendingCsv] = process.argv.slice(2);
+const [pagePath, gen, outDir, pendingCsv, ledgerCsv] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outDir + '/stage' });
 const p = S.page; const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -22,7 +23,8 @@ const meta = await p.evaluate(async () => {
   return { build: DASH_BUILD, fingerprint: fp, generation: DB.gen.manifest, digest: DB.gen.digest, openDigest: DB.gen.openDigest, archive: archLabel(), complete: DB.gen.complete, trades: DB.trades.length, pop: { cfgWith: pop.cfgWith, obsWith: pop.obsWith, cfgNone: pop.cfgNone, cfgNoCopy: pop.cfgNoCopy, withCloses: pop.withCloses }, open: DB.open.length, pageSha: null };
 });
 log('loaded', meta.build, meta.generation, meta.digest, 'trades', meta.trades, 'population', JSON.stringify(meta.pop));
-if (pendingCsv) { const text = readFileSync(pendingCsv, 'utf8'); await p.evaluate((t) => { PENDING = parsePending(t, 'pending_counts.csv'); COV = null; }, text); log('pending references loaded'); }
+if (ledgerCsv) { const text = readFileSync(ledgerCsv, 'utf8'); const r = await p.evaluate((t) => { LEDGER = parseLedger(t, 'reference_ledger.csv'); LC = null; COV = null; const lc = ledgerCheck(); return { n: LEDGER.n, absent: lc.absent, present: lc.present }; }, text); log('reference ledger loaded', JSON.stringify(r)); }
+if (pendingCsv) { const text = readFileSync(pendingCsv, 'utf8'); const r = await p.evaluate((t) => { PENDING = parsePending(t, 'pending_counts.csv'); COV = null; const M = pendingModel(); return { state: M.state, used: M.used, unused: M.unused, tied: M.tied, current: M.current }; }, text); log('pending references loaded', JSON.stringify(r)); }
 // optional selection: CONS_FILTER='{"symbol":"EURUSD","from":"2026-12-01","account":"48754085"}' (the same filter inputs a person uses); the checks then run on THAT selection
 if (process.env.CONS_FILTER) {
   const f = JSON.parse(process.env.CONS_FILTER);
@@ -30,7 +32,7 @@ if (process.env.CONS_FILTER) {
   log('selection', JSON.stringify(f), 'CUR', await p.evaluate(() => CUR.length));
 }
 const out = { meta, errors: errs, filter: process.env.CONS_FILTER || '' }; let t0 = Date.now();
-const FEED_FIELDS = `({ key: x.key, a: x.account, m: String(x.magic), sa: x.sa, sm: x.sm, pop: x.pop, n: x.n, net: x.arr.reduce((s, t) => s + t.net, 0), ddA: Number.isFinite(x.cddA) ? -x.cddA : null, ddM: Number.isFinite(x.cdd) ? -x.cdd : null,
+const FEED_FIELDS = `({ key: x.key, a: x.account, m: String(x.magic), sa: x.sa, sm: x.sm, pop: x.pop, lnew: x.lnew, lunv: x.lunv, n: x.n, net: x.arr.reduce((s, t) => s + t.net, 0), ddA: Number.isFinite(x.cddA) ? -x.cddA : null, ddM: Number.isFinite(x.cdd) ? -x.cdd : null,
   ctk: x.ctk, cmn: x.cmn, cfn: x.cfn, ccovn: x.ccovn, ccovd: x.ccovd, cbroad: x.cbroad, cbcov: x.cbcov, copen: x.copen, copnl: x.copnl, copsn: x.copsn, lrt: x.lrt, lrtS: Number.isFinite(x.lrt) ? fmtTimeS(x.lrt) : null, lfad: x.lfad, lfadS: Number.isFinite(x.lfad) ? fmtTimeS(x.lfad) : null, lopen: x.lopen, last: x.last, cmasn: x.cmasn, cmas: x.cmas, cpend: x.cpend })`;
 for (const mode of ['grouped', 'split']) {
   const split = mode === 'split'; t0 = Date.now();

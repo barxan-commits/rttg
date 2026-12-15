@@ -159,6 +159,16 @@ def link(child, ref):
                 return okeys[0], 'exact-open-cross-account'
             return (None, 'ambiguous') if okeys else (None, 'gone')
         return None, 'ambiguous'
+    # A ticket shorter than 10 digits is usually a CUT ticket (the comment is too short for it). On a server whose tickets are short (8 digits, e.g. account 7013972) it is the COMPLETE ticket: when exactly
+    # one trade of the receiving account has exactly this ticket, the same symbol and was opened no later than the copy, the link is exact (a cut prefix of a 10-digit ticket cannot equal an older full ticket
+    # of one server). Faders that are not in the roster file (new, observed) need this, because a cut ticket is otherwise only resolved through the roster's source magics.
+    same_short = [k for k in by_ticket.get(tk, []) if k[0] == child['acct'] and T[k]['symbol'] == child['symbol'] and T[k]['open'] <= child['open']]
+    if len(same_short) == 1:
+        return same_short[0], 'exact-short'
+    if not same_short:
+        osame_short = [k for k in open_by_ticket.get(tk, []) if k[0] == child['acct'] and T[k]['symbol'] == child['symbol'] and T[k]['open'] <= child['open']]
+        if len(osame_short) == 1:
+            return osame_short[0], 'exact-short-open'
     srcm = src_by_fader.get((child['acct'], child['magic']))
     if srcm is None:
         return None, 'cut-no-roster-source'       # a cut ticket is only resolved through the roster's source magics of that fader

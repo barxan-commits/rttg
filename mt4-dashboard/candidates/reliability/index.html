@@ -410,6 +410,56 @@ table.ros-sub tr.tot td { font-weight: 600; background: var(--surface-2); }
 .term-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-1); min-width: 0; }
 .term-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; flex-wrap: wrap; }
 .term-head:hover { color: var(--accent); }
+/* Magic Split • scope every rule to the local panel. */
+#magicPairs{border:1px solid var(--grid);background:var(--surface-1);border-radius:12px;padding:16px;margin:6px 0 19px;font-variant-numeric:tabular-nums;font-size:14px;line-height:1.45}
+#magicPairs .mpRow{display:flex;align-items:center;gap:9px 14px;flex-wrap:wrap}
+#magicPairs h2,#magicPairs h3,#magicPairs p{margin:0}
+#magicPairs h2{font-size:20px;letter-spacing:-.3px}
+#magicPairs h3{font-size:16px}
+#magicPairs .mpBar{margin:14px 0 10px}
+#magicPairs .mpRight{margin-left:auto}
+#magicPairs .mpSub,#magicPairs small{font-size:12.5px;color:var(--text-secondary);display:block;font-weight:400}
+#magicPairs .mpSub{margin:8px 0}
+#magicPairs .mpWarning{background:var(--warn-bg);color:var(--warn-ink);border-radius:5px;padding:7px 10px;margin:9px 0}
+#magicPairs .mpMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--grid);border:1px solid var(--grid);border-radius:9px;overflow:hidden;margin-top:13px}
+#magicPairs .mpMetric{padding:9px 13px;background:var(--surface-2)}
+#magicPairs .mpMetric b{display:block;font-size:clamp(16px,1.55vw,23px);letter-spacing:-.4px}
+#magicPairs .mpMetric:last-child{box-shadow:inset 0 3px var(--accent)}
+#magicPairs table{font-size:13.5px;line-height:1.4;min-width:100%;width:100%;table-layout:auto}
+#magicPairs td,#magicPairs th{padding:8px 10px;text-align:right;max-width:none;overflow:visible}
+#magicPairs th{cursor:default;white-space:normal;line-height:1.3;vertical-align:bottom}
+#magicPairs td:first-child,#magicPairs th:first-child{text-align:left}
+#magicPairs td:first-child{white-space:normal;min-width:135px}
+#magicPairs td small{font-size:12px}
+#magicPairs .mpBtn{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;background:transparent;color:inherit;cursor:pointer;border:0;padding:0;text-align:left;font:inherit;font-weight:650}
+#magicPairs .mpBtn::before{content:'›';color:var(--accent);font-size:18px;line-height:1}
+#magicPairs .mpBtn[aria-expanded=true]::before{content:'⌄'}
+#magicPairs .mpBtn:hover{text-decoration:underline}
+#magicPairs .mpTap{cursor:pointer}
+#magicPairs .mpPairs :is(th,td):is(:nth-child(3),:nth-child(5),:nth-child(9)){border-left:1px solid var(--grid)}
+#magicPairs .mpPairs th:nth-child(-n+2){box-shadow:inset 0 3px var(--series-1)}
+#magicPairs .mpPairs th:nth-child(n+3):nth-child(-n+4){box-shadow:inset 0 3px var(--series-2)}
+#magicPairs .mpPairs th:nth-child(n+5):nth-child(-n+8){box-shadow:inset 0 3px var(--series-3)}
+#magicPairs .mpTap:hover td,#magicPairs .mpTap.mpSel td{background:color-mix(in srgb,var(--accent) 11%,var(--surface-1))}
+#magicPairs .mpDetail>td{padding:14px;background:var(--surface-2);white-space:normal;box-shadow:inset 3px 0 var(--accent)}
+#magicPairs .mpDetail p{margin:6px 0}
+#magicPairs .mpDetail .mpRow{align-items:flex-start}
+#magicPairs .mpDetail .mpRow>div{flex:1 1 290px;min-width:210px}
+#magicPairs .mpDetail dl{display:grid;grid-template-columns:minmax(120px,1fr) auto;margin:6px 0;column-gap:12px}
+#magicPairs .mpDetail dt,#magicPairs .mpDetail dd{padding:3px 0;margin:0;border-bottom:1px solid var(--border)}
+#magicPairs .mpDetail dd{text-align:right}
+#magicPairs .mpDetail dt{white-space:normal}
+#magicPairs .mpGroup{display:flex;flex-wrap:wrap;gap:4px}
+#magicPairs .mpGroup button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+#magicPairs .mpSelect{max-width:100%}
+#magicPairs .mpTrend{display:inline-block;padding:2px 6px;border-radius:4px;font-size:12px;background:var(--surface-2);color:var(--text-secondary)}
+#magicPairs .mpLabel{font-weight:600}
+#magicPairs .mpWrap{overflow:auto;border-radius:8px;border:1px solid var(--grid);max-height:70vh}
+#magicPairs .mpNum{font-weight:650}
+#magicPairs .mpDetail .mpSmall{font-size:12px;color:var(--text-secondary)}
+#magicPairs .mpSelect:focus-visible,#magicPairs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:900px){#magicPairs{padding:9px}#magicPairs .mpMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#magicPairs .mpMetric{padding:9px}#magicPairs .mpRight{margin-left:0}#magicPairs td,#magicPairs th{padding:7px 6px}}
+
 </style>
 </head>
 <body>
@@ -522,7 +572,7 @@ table.ros-sub tr.tot td { font-weight: 600; background: var(--surface-2); }
    ===================================================================== */
 const $ = (s) => document.querySelector(s);
 const DAY = 86400000;
-const DASH_BUILD = 'v160-f (2026-12-15)';   // reported in the Files tab and in every Excel export
+const DASH_BUILD = 'v161-f (2026-12-15)';   // reported in the Files tab and in every Excel export
 
 const DB = {
   trades: [],            // deduped closed trades, sorted by closeTime
@@ -1066,7 +1116,8 @@ const SRC_LABEL = { drive: 'Google Drive (managed: pinned to the build manifest)
 const srcLabel = (s) => { const k = (s || SOURCE || {}).kind; return SRC_LABEL[k === 'local' ? 'manual' : k] || String(k || ''); };
 let REFRESH = { ok: true, at: 0, reason: '', attempted: '' };   // what the last refresh attempt did; kept apart from DB because DB is swapped back to the older generation when an attempt fails
 const stampUtc = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-function refreshText() {
+function refreshText() { return refreshTextBase() + genAgeSuffix(); }
+function refreshTextBase() {
   if (SOURCE && SOURCE.kind === 'manual') return 'manual import: no automatic refresh';
   if (REFRESH.ok) return 'ok' + (REFRESH.at ? ' (last read ' + stampUtc(REFRESH.at) + ' by the PC clock)' : '');
   const shown = DB.genNote ? 'showing the last complete generation' + (DB.gen && DB.gen.manifest ? ' built ' + DB.gen.manifest : '') + ' with its original source' : 'no earlier complete generation: the figures on screen are NOT complete';
@@ -1295,6 +1346,7 @@ function renderSummary() {
       host.appendChild(document.createTextNode(' · Drive data built ' + localStamp(builtMs) + ' your time (' + (age < 1 ? 'just now' : fmtDur(age * 60) + ' ago') + ')' + SUMMARY.builtOn));
       host.appendChild(age <= 60 ? markSpan('ok', 'The VPS built the data recently (it builds every 30 minutes).') : age <= STALE_BUILD_MIN ? markSpan('warn', 'The build is late; a build runs every 30 minutes and takes up to about 15.') : markSpan('bad', 'The build on the VPS has stopped or is stuck: this data is old.'));
     } else host.appendChild(document.createTextNode(' · Drive data built ' + SOURCE.manifest.generatedAt + SUMMARY.builtOn));
+    { const A = genAgeInfo(); if (Number.isFinite(A.feed)) { host.appendChild(document.createTextNode(' · newest data file changed ' + fmtDur((A.now - A.feed) / 1000) + ' ago')); host.appendChild(markSpan(A.level === 'unknown' ? 'warn' : A.level, genAgeText(A))); } }
     const loadAge = (Date.now() - SUMMARY.loadedAt) / 60000;
     host.appendChild(document.createTextNode(' · page loaded ' + localStamp(SUMMARY.loadedAt) + ' your time'));
     host.appendChild(loadAge <= 20 ? markSpan('ok', 'This page read Drive recently (it refreshes every 15 minutes).') : loadAge <= 40 ? markSpan('warn', 'This page has not refreshed for a while. Press Refresh from Drive.') : markSpan('bad', 'This page has not refreshed for a long time. Press Refresh from Drive or reload.'));
@@ -1344,6 +1396,37 @@ function buildAgeMinutes() {
   const ms = builtMillis();
   return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 60000) : NaN;
 }
+// ---------- how old the generation on screen is, against the clock of the person reading it ----------
+// The build time alone can look fresh while the terminals behind it have stopped (the build keeps running and rewrites the manifest). So the newest change of any DATA file of the generation
+// (closed trades, account snapshots, open positions; Drive's own modified time, real UTC) is read against the clock too, in trading hours: Saturdays and Sundays (UTC) are not counted.
+const FEED_OK_H = 1.5, FEED_LATE_H = 6;   // trading hours: up to 1.5 current (the build runs every 30 minutes and takes up to 15), up to 6 late, beyond that the feed looks stopped
+function genAgeInfo() {
+  const now = Date.now(), bm = builtMillis(); let newest = -Infinity, name = '', n = 0;
+  for (const f of DB.files) { if (f.arch || (f.kind !== 'trades' && f.kind !== 'snaps' && f.kind !== 'open')) continue; const t = Date.parse(f.mtime); if (!Number.isFinite(t)) continue; n++; if (t > newest) { newest = t; name = f.name; } }
+  const o = { now, built: Number.isFinite(bm) ? bm : NaN, feed: n ? newest : NaN, feedFile: name, files: n, feedH: NaN, builtH: NaN, level: 'unknown' };
+  if (Number.isFinite(o.feed)) { o.feedH = tradeHours(o.feed, now); o.level = o.feedH <= FEED_OK_H ? 'ok' : o.feedH <= FEED_LATE_H ? 'warn' : 'bad'; }
+  if (Number.isFinite(o.built)) o.builtH = tradeHours(o.built, now);
+  return o;
+}
+function genAgeText(A) {
+  const ago = (t) => fmtDur((A.now - t) / 1000) + ' ago', bits = [];
+  if (SOURCE && SOURCE.kind === 'manual') return 'unknown: a manual import has no Drive time, so the age of the data cannot be read against the clock';
+  if (Number.isFinite(A.built)) bits.push('built ' + stampUtc(A.built) + ' (' + ago(A.built) + ')');
+  if (Number.isFinite(A.feed)) bits.push('newest change of a data file ' + stampUtc(A.feed) + ' (' + ago(A.feed) + ' = ' + fmtDur(A.feedH * 3600) + ' of trading time; newest file ' + A.feedFile + ')');
+  else bits.push('the data files carry no Drive time: the age of the feed is unknown');
+  if (DB.gen && DB.gen.at) bits.push('this page read it ' + ago(DB.gen.at));
+  bits.push(A.level === 'ok' ? 'current (at most ' + FEED_OK_H + ' trading hours since a data file changed)' : A.level === 'warn' ? 'LATE: more than ' + FEED_OK_H + ' and at most ' + FEED_LATE_H + ' trading hours since a data file changed' : A.level === 'bad' ? 'STOPPED?: more than ' + FEED_LATE_H + ' trading hours since any data file changed: the terminals or the sync may have stopped, nothing here is current' : 'age unknown');
+  return bits.join(' · ');
+}
+// appended to the export provenance: nothing while the feed is current, the facts when it is late or stopped or when the newest refresh failed
+function genAgeSuffix() {
+  if (!SOURCE || SOURCE.kind === 'manual' || !DB.gen) return '';
+  const A = genAgeInfo(); if (!Number.isFinite(A.feed) && !Number.isFinite(A.built)) return '';
+  const fd = Number.isFinite(A.feed) ? 'newest data file changed ' + fmtDur((A.now - A.feed) / 1000) + ' ago' : '', bd = Number.isFinite(A.built) ? 'built ' + fmtDur((A.now - A.built) / 1000) + ' ago' : '';
+  if (!REFRESH.ok) return ' · generation on screen: ' + [bd, fd].filter(Boolean).join(', ');
+  return A.level === 'bad' ? ' · FEED STOPPED?: ' + fd : A.level === 'warn' ? ' · feed late: ' + fd : '';
+}
+function genAgeSentence() { const A = genAgeInfo(); return ' The generation on screen: ' + genAgeText(A) + '.'; }
 function showProgress(t) { const p = $('#progress'); p.hidden = false; p.textContent = t; }
 function hideProgress() { $('#progress').hidden = true; }
 
@@ -1797,9 +1880,10 @@ function renderWarnings(T) {
   const w = $('#warn'); const msgs = [];
   const cur = new Set(T.map((t) => t.currency).filter(Boolean));
   if (cur.size > 1) msgs.push('The selection mixes account currencies (' + [...cur].join(', ') + '). Money totals, rankings and exports add these currencies together as if they were one, so they are NOT exact; filter by account (one currency) before comparing.');
-  if (DB.genNote) msgs.push(DB.genNote);
+  if (DB.genNote) msgs.push(DB.genNote + genAgeSentence());
   else if (DB.gen && DB.gen.problems && !DB.gen.partial) { const bad = DB.gen.problems.filter((p) => p.level === 'fail'); if (bad.length) msgs.push('This data generation is NOT complete: ' + bad.map((p) => p.text).join(' · ') + (DB.gen.partial ? '' : ' Figures may be incomplete or mixed; the page retries by itself.')); }
   if (DB.staleWarning) msgs.push(DB.staleWarning);
+  { const A = genAgeInfo(); if (A.level === 'bad') msgs.push('The newest data file of this generation changed ' + fmtDur((A.now - A.feed) / 1000) + ' ago (' + fmtDur(A.feedH * 3600) + ' of trading time): the terminals or the sync may have stopped. A recent build time does not make the data current; everything here is as of that change.'); }
   if (DB.loadWarning) msgs.push(DB.loadWarning);
   if (DB.other) msgs.push(DB.other + ' non BUY/SELL rows (pending orders etc.) were excluded from statistics.');
   if (DB.gen && DB.gen.staged > 0) msgs.unshift('STAGED broker evidence "' + STAGED.name + '" is inside every figure below (' + DB.gen.staged + ' trades). It is NOT in the published generation, so none of this is a published result. Exports are switched off; switch it off in Files → Source coverage.');
@@ -2404,6 +2488,7 @@ function table(host, cols, rows, opts) {
   for (let ci = 0; ci < cols.length; ci++) {
     const c = cols[ci];
     const th = el('th', { class: c.num ? 'num' : '', title: (c.title ? c.title + '\n' : '') + 'Drag the header sideways to move this column' }, c.label);
+    if (opts.magicLabels) mpLegacyLabel(th,c);
     if (st.key === c.key) th.appendChild(el('span', { class: 'arrow' }, st.dir === 'asc' ? ' ▲' : ' ▼'));
     th.addEventListener('click', () => {
       if (th._noClick) { th._noClick = false; return; }
@@ -2475,7 +2560,9 @@ function table(host, cols, rows, opts) {
     const tr = el('tr', rc ? { class: rc } : null);
     for (const c of cols) {
       const v = r[c.key]; const td = el('td', { class: (c.num ? 'num ' : '') + (c.cls ? c.cls(v) : '') });
-      if (c.render) c.render(td, v, r); else td.textContent = c.f ? c.f(v) : (v ?? '');
+      if (c.render) c.render(td, v, r);
+      else if (typeof v === 'number' && !Number.isFinite(v) && (c.na !== undefined || !c.f)) { td.textContent = c.na !== undefined ? c.na : ''; if (c.na) td.classList.add('muted'); }   // a number that is not available is named (c.na) or blank, never "NaN"; a column with its own formatter keeps it
+      else td.textContent = c.f ? c.f(v) : (v ?? '');
       tr.appendChild(td);
     }
     // marking text in a cell (to copy it) must not count as a click on the row: that filtered the page and scrolled it to the top
@@ -2513,6 +2600,7 @@ function exportCSV(cols, rows, name, enrich) {
   const isT = (c) => c.f === fmtTime || c.key === 'first' || c.key === 'last' || c.key === 'lastSeen' || /time|Time$/.test(c.key);   // every time column: broker server time, to the second
   const plain = (c, v) => {
     if (v === null || v === undefined) return '';
+    if (c.na !== undefined && typeof v === 'number' && !Number.isFinite(v)) return c.na;   // "not checked" / "unavailable": the file says what the empty cell would have hidden
     if (isT(c)) return Number.isFinite(v) ? fmtTimeS(v) : v;
     if (typeof v === 'number') return Number.isFinite(v) ? +v.toFixed(6) : (v === Infinity ? 'inf' : '');
     return v;
@@ -2627,12 +2715,269 @@ function renderTerminalCharts(host, T) {
     lineChart(ch, [{ name: x.label, color: cssVar(x.net >= 0 ? '--series-1' : '--series-8'), pts: downsample(pts, 300) }], { height: 130, zero: true, label: 'cumulative profit of ' + x.label });
   }
 }
+// Magic Split staging. A route is destination account + fader + source account + master.
+// Original CSV, existing sorting and the dashboard's shared route calculations are retained.
+const mpState={account:'',view:'pairs',order:'dd',role:'All'};
+function mpLegacyLabel(th,c) {
+  const labels={
+   master:['Parent net · linked','Closed parents referenced by non-extra copies, each parent counted once. See Pairs for the full master and matched first copies.'],
+   masterN:['Linked parents','Distinct closed parents referenced by non-extra copies.'],
+   masterDiff:['Linked sum','Linked master net plus resolved non-extra copies, including repeats and PREWIN.'],
+   firstN:['Non-extra orders','Includes repeats, PREWIN and unlinked non-extra orders.'],
+   firsts:['Non-extra net','Includes repeats, PREWIN and unlinked non-extra orders.'],
+   mratio:['Cash vs |parent net|','Positive resolved non-extra net divided by the absolute linked master net. For first-copy loss recovery or sizing, use Pairs.'],
+   mcov:['Legacy coverage','Includes open trades. Uses the earliest copy for the fader. The Pairs detail shows the Roster route definition.'],
+   masterStatus:['Parent lookup','Checks references on copies. Uncopied master orders are a separate question.']
+  };
+  const v=labels[c.key];if(v){th.textContent=v[0];th.title=v[1];}
+}
+const mpKey=t=>t.account+'|'+t.magic;
+const mpCash=n=>Number.isFinite(n)?(n>=0.005?'+':'')+money(Math.abs(n)<0.005?0:n):'—';
+const mpRatio=v=>Number.isFinite(v)?v.toFixed(2)+'×':'—';
+const mpPct=v=>Number.isFinite(v)?(v*100).toFixed(2)+'%':'—';
+const mpN=v=>Number.isFinite(v)?v.toLocaleString('en-US'):'—';
+const mpSum=ts=>ts.reduce((s,t)=>s+Math.round(t.net*100),0)/100;
+const mpID=(a,m)=>rosterIndex()?.byAM.get(a+'|'+m);
+// current floating P/L of ONE route (a route entry) or of a whole magic ({a,m}) from the open snapshot of its account: blank when the snapshot is stale or unknown (candidate f rule)
+function mpOpen(e){const O=rosOpenOf(e);return {O,n:O.shown?O.n:null,pnl:O.shown&&O.n?O.pnl:null,state:O.snap.state+(O.snap.state==='stale'||O.snap.state==='behind'?' ('+(O.snap.ageH>=48?Math.round(O.snap.ageH/24)+' d':O.snap.ageH.toFixed(1)+' h')+')':''),noPnl:O.noPnl};}
+const mpOpenText=z=>z.n===null?'not shown · snapshot '+z.state:z.n?mpN(z.n)+' open · '+mpCash(z.pnl)+(z.noPnl?' *':''):'none open';
+function mpStats(ts) {
+  if(!ts?.length)return null;
+  const s=stats(ts),days=new Map(),sizes=new Map();
+  for(const t of ts){
+    const day=fmtDate(t.closeTime),v=Math.round(t.net*100);
+    days.set(day,(days.get(day)||0)+v);
+    if(t.lots>0&&!t._m?.noLots)sizes.set(t.lots,(sizes.get(t.lots)||0)+v);
+  }
+  const best=[...days].sort((a,b)=>b[1]-a[1])[0],net=mpSum(ts);
+  const size=sizes.size&&!ts.some(t=>!(t.lots>0)||t._m?.noLots)?Math.max(...sizes.keys()):null;
+  return {n:s.n,net,dd:s.maxDD,score:s.maxDD>0.005?net/s.maxDD:null,win:s.winRate,payoff:s.payoff,days:days.size,
+    good:[...days.values()].filter(v=>v>0).length,first:fmtDate(s.first),last:fmtDate(s.last),best:best[0],bestNet:best[1]/100,
+    ex:net-best[1]/100,top:size,topNet:size?sizes.get(size)/100:null,smaller:size&&sizes.size>1?net-sizes.get(size)/100:null,
+    buy:s.buyNet,sell:s.sellNet,cost:s.comm+s.swap,syms:[...s.symbols].join(', '),ts};
+}
+function mpCollect(T,a) {
+  const picked=T.filter(t=>t.account===a);
+  const groups=groupBy(picked,mpKey),keys=new Set(),routes=[],whole=[],used=new Map(),sources=new Map(),noClosed={openOnly:0,never:0};
+  const booked=new Map((ROSTER?.faders||[]).filter(e=>e.a===a).map(e=>[String(e.m),e]));
+  // Identify roles by exact account. Never borrow a roster entry from a different terminal.
+  for(const [key,ts] of groups) {
+    const m=String(ts[0].magic),cfg=booked.get(m);
+    if(!cfg&&!ts.some(t=>faderOf(t).is))continue;
+    const entry=cfg||{a,m,r:'FADER',_observed:true};
+    for(const o of rosRoutes(entry,groups)) {
+      if(!o.arr.length){if(o.openOnly)noClosed.openOnly++;else if(o.configured)noClosed.never++;continue;}
+      const e=rosRouteEntry(entry,o),R=rosPairs(e,o.arr),k=o.sa+'|'+o.sm;
+      routes.push({f:m,a,sa:o.sa,sm:o.sm,entry:e,r:R,fs:mpStats(o.arr),k});
+      if(o.sm){keys.add(k);used.set(k,(used.get(k)||0)+1);}
+    }
+  }
+  // Source cash is shown only when selected by the same filters. Matched parents come
+  // from the shared roster ledger and may sit outside the user's account or side filter.
+  for(const t of T)if(keys.has(mpKey(t))){const k=mpKey(t);if(!sources.has(k))sources.set(k,[]);sources.get(k).push(t);}
+  const src=new Map();
+  for(const [key,ts] of sources)src.set(key,{ms:mpStats(ts),ids:new Set(ts.map(srcKey))});
+  for(const row of routes){
+    const who=src.get(row.k),r=row.r;
+    row.ms=who?.ms;row.repeated=used.get(row.k)>1;
+    row.comparable=!!who&&[...r.parents.keys()].every(k=>who.ids.has(k));
+    row.rest=row.comparable?row.ms.n-r.fN:null;
+    row.restCash=row.comparable?row.ms.net-r.mnet:null;
+    row.coverage=row.comparable? r.fN/row.ms.n:null;
+    row.pairNet=r.fN?r.fnet+r.mnet:null;
+    row.firstNet=r.fN?r.fnet:null;
+    row.masterNet=r.fN?r.mnet:null;
+    row.miss=r.unm.n+r.other.n;
+  }
+  const fkeys=new Set(routes.map(o=>o.f));
+  for(const [k,ts] of groups){
+    const m=String(ts[0].magic),info=mpID(a,m),f=fkeys.has(m),master=keys.has(k)||info?.r==='MASTER';
+    const role=f&&master?'Mixed':f?(info?.r==='COPIER'?'Copier':'Fader'):master?'Master':info?.r==='COPIER'?'Copier':'Other';
+    whole.push({a,m,role,s:src.get(k)?.ms||mpStats(ts),name:info?.n||'',f,master});
+  }
+  const cents=v=>Math.round(v*100);
+  const net=mpSum(picked);
+  const total=role=>whole.filter(x=>x.role===role).reduce((v,x)=>v+cents(x.s.net),0)/100;
+  const masters=total('Master'),faders=total('Fader'),other=net-masters-faders;
+  const consistent=routes.reduce((v,x)=>v+x.fs.n,0)===whole.filter(x=>x.f).reduce((v,x)=>v+x.s.n,0)
+    &&routes.reduce((v,x)=>v+cents(x.fs.net),0)===whole.filter(x=>x.f).reduce((v,x)=>v+cents(x.s.net),0)
+    &&routes.every(x=>cents(x.r.total)===cents(x.fs.net));
+  routes.sort((x,y)=>y.fs.syms.localeCompare(x.fs.syms)||x.sa.localeCompare(y.sa)||x.sm.localeCompare(y.sm)||x.f.localeCompare(y.f));
+  return {a,net,masters,faders,other,consistent,whole,routes,picked,noClosed,currencies:[...new Set(picked.map(t=>t.currency||'unknown'))]};
+}
+function mpSignal(row){
+  const e=mpID(row.sa,row.sm);
+  const label=(e?.p||[]).map(x=>x[0]).find(x=>/^Signal:\s*(M\d+|H\d+|D1|W1)\b/i.test(x));
+  return label?label.replace(/^Signal:\s*/i,''):'';
+}
+function mpOpenCols(z,what){return {['Open positions (now, '+what+')']:z.n,['Current floating P/L ('+what+', open snapshot)']:z.pnl,['Open snapshot (account)']:z.state};}
+function mpExport(data,list,pairMode){
+  const exportRows=list.map(x=>{
+    const r=x.r,z=x.s;
+    const basic={Account:x.a,Currency:data.currencies.join(', ')};
+    if(!pairMode)return {...basic,Magic:x.m,Role:x.role,Symbols:z.syms,Closes:z.n,Net:z.net,'Max closed DD (magnitude)':z.dd,'Net / closed DD':z.score,'Win %':z.win*100,'Avg win / avg loss':z.payoff,'Closing days':z.days,'Positive days':z.good,'Best day':z.best,'Best day net':z.bestNet,'Net without best day':z.ex,'Largest order size':z.top,'Net at largest size':z.topNet,'Smaller size net':z.smaller,'Buy net':z.buy,'Sell net':z.sell,'Commission + swap':z.cost,'First close date':z.first,'Last close date':z.last,...mpOpenCols(mpOpen({a:x.a,m:x.m}),'magic')};
+    return {...basic,Symbols:x.fs.syms,'Master account':x.sa,'Master magic':x.sm,'Saved signal':mpSignal(x),'Shared master in this view':x.repeated?'yes':'no','Selected master closes (reference only)':x.ms?.n,'Selected master net (reference only)':x.ms?.net,'Master max closed DD':x.ms?.dd,
+      'Fader magic':x.f,'Route closes':x.fs.n,'Route net all orders':x.fs.net,'Route max closed DD':x.fs.dd,'Route net without best day':x.fs.ex,
+      'Matched first copies':r.fN,'Matched master net':x.masterNet,'Matched first-copy net':x.firstNet,'Matched sum':x.pairNet,'Source closes outside matched firsts':x.rest,'Source net outside matched firsts':x.restCash,
+      'Matched firsts / selected source closes %':x.coverage==null?null:x.coverage*100,'Lot multiplier (matched firsts)':r.lotRatio,'Master net loss recovered %':r.cap.capture*100,
+      'Verified links':r.ver.length,'Reconstructed links':r.rec.length,'Awaiting parent close':r.await.n,'Unresolved':r.unm.n,'Not recognized as copies':r.other.n,'Source opened before period':r.preAll.n,'Route net outside firsts':x.fs.net-r.fnet,...mpOpenCols(mpOpen(x.entry),'route')};
+  });
+  if(!exportRows.length)return;
+  exportCSV(Object.keys(exportRows[0]).map(key=>({key,label:key})),exportRows,pairMode?'magicPairs':'magicStrategies');
+}
+function mpLegacyInfo(host){
+  host.appendChild(el('h2',null,'Original By magic table'));
+  host.appendChild(el('p',{class:'sub'},'Independent rows sorted by the selected column. Adjacent rows can belong to different pairs. The controls below apply to this table only. Its CSV keeps the original headings and units.'));
+}
+function mpAdd(parent,tag,cls,text){const q=el(tag,cls?{class:cls}:null,text);parent.appendChild(q);return q;}
+function mpButton(parent,label,click,cls='btn small'){
+  const b=mpAdd(parent,'button',cls,label);b.type='button';b.addEventListener('click',click);return b;
+}
+function mpPick(parent,label,values,value,act){
+  const select=mpAdd(parent,'select','mpSelect');select.setAttribute('aria-label',label);
+  for(const [k,l]of values){const o=mpAdd(select,'option','',l);o.value=k;}
+  select.value=value;select.addEventListener('change',()=>act(select.value));return select;
+}
+function mpBox(parent,title){
+  const p=mpAdd(parent,'div');mpAdd(p,'h3','',title);const dl=mpAdd(p,'dl');
+  return (k,v,c)=>{mpAdd(dl,'dt','',k);mpAdd(dl,'dd',c||'',v);};
+}
+function mpDetail(x,t){
+  const line=(parent,s)=>mpAdd(parent,'p','mpSmall',s);
+  if(!x.r){
+    const z=x.s,bs=basketStats(baskets(z.ts));
+    mpAdd(t,'h3','',x.m+' · '+(x.name||x.role)+' · '+z.syms);
+    const side=mpAdd(t,'div','mpRow');
+    const a=mpBox(side,'Sample'),b=mpBox(side,'Profit concentration'),c=mpBox(side,'Closed results');
+    a('First close',z.first);a('Last close',z.last);a('Positive days',z.good+' of '+z.days);
+    a('Finished baskets',bs.fin+' of '+bs.n);a('Worst finished basket',mpCash(bs.worst));a('Best finished basket',mpCash(bs.best));
+    b('Best day · '+z.best,mpCash(z.bestNet));b('Without best day',mpCash(z.ex),signCls(z.ex));
+    b('Largest order in lots',money(z.top));b('At that size',mpCash(z.topNet));b('All smaller orders',mpCash(z.smaller),signCls(z.smaller));
+    c('Buy net',mpCash(z.buy));c('Sell net',mpCash(z.sell));c('Commission + swap',mpCash(z.cost));
+    c('Average win / loss size',mpRatio(z.payoff));c('Closed drawdown',money(z.dd));const op=mpOpen({a:x.a,m:x.m});c('Open now (this magic)',mpOpenText(op));
+    line(t,'All amounts include costs. Removing a day or grouping by size describes the recorded trades only. Unfinished baskets and open positions can still change the outcome. Closed drawdown, floating P/L now and the account\'s floating drawdown are three different things: the collector records floating P/L per account only, so no floating drawdown is shown for a magic.');
+    return;
+  }
+  const r=x.r,br=r.bridge;
+  mpAdd(t,'h3','',x.sm?'Master '+x.sa+' / '+x.sm+'  →  fader '+x.a+' / '+x.f:'No resolved source for '+x.a+' / '+x.f);
+  if(x.repeated)line(t,'This master feeds several rows. Count its full result once in All strategies.');
+  if(!x.comparable&&x.sm)line(t,'The current account or filters hide some or all parent trades. Matched references use the source ledger. No missing count is inferred.');
+  const side=mpAdd(t,'div','mpRow'),a=mpBox(side,'Master orders'),b=mpBox(side,'Fader orders'),c=mpBox(side,'Same first copies');
+  a('Selected closed orders',mpN(x.ms?.n));a('Selected net',mpCash(x.ms?.net));a('Matched net',mpCash(x.masterNet));
+  a('Without first match',mpN(x.rest));a('Net without first match',mpCash(x.restCash));a('Firsts / selected closes',mpPct(x.coverage));
+  b('Closed on this route',mpN(x.fs.n));b('All orders net',mpCash(x.fs.net));b('Matched firsts net',mpCash(x.firstNet));b('Other orders net',mpCash(x.fs.net-r.fnet));b('Closed drawdown',money(x.fs.dd));b('Without best day',mpCash(x.fs.ex),signCls(x.fs.ex));
+  const op=mpOpen(x.entry);b('Open now (this route)',mpOpenText(op));
+  c('Verified / reconstructed',r.ver.length+' / '+r.rec.length);c('Master / fader lots',r.fN?money(r.mlots)+' / '+money(r.flots):'—');
+  c('Fader lots ÷ master lots',mpRatio(r.lotRatio));c('Loss recovered',mpPct(r.cap.capture));c('Combined net',mpCash(x.pairNet),signCls(x.pairNet));
+  if(r.fN&&br.valid){
+    const costs=br.masterCosts+br.faderCosts,prices=br.entryEffect+br.exitEffect+br.otherGrossEffect;
+    line(t,'Matched sum = '+mpCash(costs)+' commission and swap, '+mpCash(br.lotEffect)+' from sizing, '+mpCash(prices)+' from fills, currency and remaining gross effects.'+(br.mismatch||Math.abs(br.residual)>.01?' Check the cash fields before comparing.':''));
+  }
+  const other=rosBuckets(r).filter(z=>z[1]&&z[3]!=='first');
+  if(other.length)line(t,other.map(([name,n,net])=>name+' · '+n+' orders · '+mpCash(net)).join('  /  '));
+  line(t,'Open now is the current floating P/L of the open positions attributed to this route by the master ticket in their own comment (snapshot '+op.state+'). A route has no floating drawdown of its own: none is inferred from closed results or from the account snapshot.');
+  const ms=rosMissing(x.entry,x.fs.ts);
+  if(ms?.cands)line(t,'Roster coverage including open trades · '+mpN(ms.copied)+' / '+mpN(ms.cands)+' ('+mpPct(ms.copied/ms.cands)+') from the route start.'+(ms.defect?' Check coverage exceptions.':'')+' A source trade outside the closed matches may be pending, filtered or never copied.');
+}
+function mpTable(parent,headers,list,pairs){
+  const wrap=mpAdd(parent,'div','mpWrap'),table=mpAdd(wrap,'table',pairs?'mpPairs':''),tr=mpAdd(mpAdd(table,'thead'),'tr');
+  for(const name of headers){const th=mpAdd(tr,'th','',name);th.scope='col';}
+  const tb=mpAdd(table,'tbody');
+  for(const x of list){
+    const row=mpAdd(tb,'tr','mpTap');
+    const cell=(v,sub,cls)=>{const td=mpAdd(row,'td',cls||'',v);if(sub)mpAdd(td,'small','',sub);return td;};
+    const cash=(v,sub)=>cell(mpCash(v),sub,'mpNum '+signCls(v));
+    const label=pairs?(x.sm||'Unassigned'):x.m;
+    const name=cell(''),btn=mpButton(name,label,()=>toggle(),'mpBtn');btn.setAttribute('aria-expanded','false');
+    const sub=pairs?[x.fs.syms,mpSignal(x),x.sa&&x.sa!==x.a?'from '+x.sa:'',x.repeated?'shared':''].filter(Boolean).join(' · '):[x.role,x.s.syms,x.role==='Master'?mpSignal({sa:x.a,sm:x.m}):''].filter(Boolean).join(' · ');
+    mpAdd(name,'small','',sub);
+    if(pairs){
+      cash(x.ms?.net,x.ms?mpN(x.ms.n)+' closes':x.sm?'outside selection':'unknown');
+      cell(x.f,mpN(x.fs.n)+' closes','mpLabel');cash(x.fs.net,x.fs.n!==x.r.fN?'includes other orders':'');
+      cell(mpN(x.r.fN),x.miss?mpN(x.miss)+' unresolved / other':x.rest!=null?mpN(x.rest)+' unmatched':'');
+      cash(x.masterNet);cash(x.firstNet);cash(x.pairNet);
+      cell(mpRatio(x.r.lotRatio),null);cell(mpPct(x.r.cap.capture),x.masterNet>0?'master gained':'');
+    }else{
+      const z=x.s;
+      cell(mpN(z.n),z.days+' days');cash(z.net);cell(money(z.dd));cell(mpRatio(z.score));cell(mpPct(z.win));cell(mpRatio(z.payoff));
+      cash(z.ex,z.net>0&&z.ex<=0?'profit disappears':'');cell(z.last);
+    }
+    let detail;
+    function toggle(){
+      if(detail){detail.remove();detail=null;btn.setAttribute('aria-expanded','false');row.classList.remove('mpSel');return;}
+      detail=el('tr',{class:'mpDetail'});const td=mpAdd(detail,'td');td.colSpan=headers.length;
+      mpDetail(x,td);row.after(detail);btn.setAttribute('aria-expanded','true');row.classList.add('mpSel');
+    }
+    row.addEventListener('click',ev=>{if(!btn.contains(ev.target)&&!String(window.getSelection()||'').trim())toggle();});
+  }
+  if(!list.length)mpAdd(parent,'p','mpSub',pairs?'No closed copy rows for this selection. See All strategies for masters and independent results.':'No closed orders for this role.');
+}
+function mpPanel(host,T){
+  const box=mpAdd(host,'section');box.id='magicPairs';
+  const names=[...new Set(T.map(t=>t.account))].sort(),single=names.length===1;
+  const label=a=>((DB.accounts.get(a)||{}).terminal||'Account')+' · '+a;
+  function draw(){
+    box.textContent='';
+    const a=single?names[0]:names.includes(mpState.account)?mpState.account:'';
+    const head=mpAdd(box,'div','mpRow');
+    mpAdd(head,'h2','',single?label(a):'Master and fader pairs');
+    if(!single)mpPick(head,'Inspect one account',[['','Choose a terminal…'],...names.map(k=>[k,label(k)])],a,v=>{mpState.account=v;draw();});
+    mpAdd(head,'span','mpTrend mpRight','Private staging');
+    if(!a){mpAdd(box,'p','mpSub',names.length?'Pick an account to compare each fader with its source. The original table below keeps your full selection.':'No closed trades in these filters. Check the original roster rows below.');return;}
+    const data=mpCollect(T,a);
+    if(!data.consistent||data.currencies.length!==1||data.currencies[0]==='unknown'){
+      mpAdd(box,'p','mpWarning','Comparison withheld. Check currency and route totals in the original data.');return;
+    }
+    if(!DB.gen?.complete||DB.gen.partial||DB.gen.staged||DB.staleWarning||DB.genNote)mpAdd(box,'p','mpWarning','Use for inspection only. Check Files for incomplete, staged or stale data.');
+    const others=data.whole.filter(x=>!['Master','Fader'].includes(x.role));
+    mpAdd(box,'p','mpSub','Closed results in '+data.currencies[0]+' after commission and swap · '+mpN(data.picked.length)+' orders · '+fmtDate(data.picked[0].closeTime)+' to '+fmtDate(data.picked.at(-1).closeTime)+' · Open profit and floating drawdown are not in these closed results. Timeframes come from saved settings.'+(data.noClosed.openOnly||data.noClosed.never?' · No closed order, so not listed: '+[data.noClosed.openOnly?mpN(data.noClosed.openOnly)+' route(s) with open positions only':'',data.noClosed.never?mpN(data.noClosed.never)+' configured master(s) never copied':''].filter(Boolean).join(', ')+'.':''));
+    const metrics=mpAdd(box,'div','mpMetrics');
+    function metric(label,v,sub){const node=mpAdd(metrics,'div','mpMetric');mpAdd(node,'small','',label);mpAdd(node,'b',signCls(v),mpCash(v));mpAdd(node,'small','',sub);}
+    for(const [k,v] of [['Master',data.masters],['Fader',data.faders]]){
+      const a=data.whole.filter(x=>x.role===k);metric(k+'s',a.length?v:null,a.filter(x=>x.s.net>0).length+' of '+a.length+' positive');
+    }
+    if(others.length)metric('Other / mixed',data.other,others.length+' strategy IDs');
+    else{
+      const m=mpAdd(metrics,'div','mpMetric'),rs=data.routes.filter(x=>x.r.fN);
+      mpAdd(m,'small','','Matched pairs');mpAdd(m,'b','',rs.filter(x=>x.pairNet>0).length+' of '+rs.length+' positive');
+      mpAdd(m,'small','','Both sides on shared tickets');
+    }
+    metric('Selected net',data.net,'Each closed order counted once');
+    const body=mpAdd(box,'div');
+    function switchView(){
+      body.textContent='';
+      const pair=mpState.view==='pairs',bar=mpAdd(body,'div','mpRow mpBar'),tg=mpAdd(bar,'div','mpGroup');
+      for(const [k,l]of [['pairs','Pairs'],['whole','All strategies']]){
+        const btn=mpButton(tg,l,()=>{mpState.view=k;switchView();});btn.setAttribute('aria-pressed',String(k===mpState.view));
+      }
+      if(!pair){
+        mpPick(bar,'Strategy role',['All','Master','Fader','Copier','Mixed','Other'].map(k=>[k,k==='All'?'All roles':k]),mpState.role,v=>{mpState.role=v;switchView();});
+        mpPick(bar,'Rank strategies',[['dd','Net ÷ closed DD'],['net','Highest net'],['ex','Without best day'],['n','Most trades']],mpState.order,v=>{mpState.order=v;switchView();});
+      }
+      const val=x=>(mpState.order==='dd'?x.s.score:x.s[mpState.order])??-Infinity;
+      const list=pair?data.routes:data.whole.filter(x=>mpState.role==='All'||mpState.role===x.role).sort((x,y)=>val(y)-val(x)||x.m.localeCompare(y.m));
+      const exp=mpButton(bar,pair?'Export pairs CSV':'Export strategies CSV',()=>mpExport(data,list,pair),'btn small mpRight');exp.disabled=!list.length;
+      mpAdd(body,'p','mpSub',pair?'Each row puts a master beside its own fader. Compare the two matched columns on the same source tickets. Select a row for costs and coverage.':'Each magic appears once, including masters with no fader. Select a row for order sizes, best day and finished baskets. Totals above keep every role.');
+      mpTable(body,pair?['Master','Master net · all','Fader','Fader net · all','First matches','Master · matched','Fader · matched','Matched sum','Lot multiple','Loss recovered']:['Magic','Closes','Net','Closed DD','Net / DD','Win rate','Avg win / loss','Without best day','Last close'],list,pair);
+      mpAdd(body,'p','mpSub',pair?'Matched sum adds both sides of first matches only. Lot multiple compares volumes. Loss recovered compares cash only when the matched master lost. Unmatched counts selected master closes with no matched first copy here. Shared master totals repeat. Closed drawdown in the detail follows the same order: close time, then ticket.':'DD measures the largest decline in cumulative closed profit, orders taken by close time and then by ticket (orders closed in the same second are not added together). A dash means the ratio or result is unavailable. Removing the best closing day is a sensitivity check.');
+    }
+    switchView();
+  }
+  draw();
+}
+function renderMagicPairs(host,T){
+  const block=mpAdd(host,'div');
+  try{mpPanel(block,T);}catch(err){block.textContent='Pair view unavailable. The original table is below.';console.error('By magic comparison',err);}
+  mpLegacyInfo(host);
+}
+
 function renderTab() {
   const host = $('#tabBody'); host.textContent = ''; tip.hide();
   const T = CUR; const id = state.tab;
   const setF = (k) => (r) => { state[k] = r.key; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   if (id === 'magic') {
     // the same magic number can run on several accounts (e.g. one fader on two terminals): "Split by account" shows one row per account
+    renderMagicPairs(host, T);
     const split = SPLIT.magic; const CB = copiedByMap();
     const g = groupBy(T, (t) => (split ? t.account + '|' : '') + t.magic);
     const buildRow = (k, arr, lab) => {
@@ -2665,8 +3010,13 @@ function renderTab() {
       bar.appendChild(toggleBtn('Roster entries without trades', SPLIT.nt, (v) => { SPLIT.nt = v; renderTab(); }, 'Also list every master and fader of the roster that has no trades in the selected dates (shown without numbers)'));
     };
     if (split) rows.sort((a, b) => b.net - a.net);   // inside one magic: best account first (the table sort below is stable)
+    for (let j=0; j<cols.length; j++) {
+      const c=cols[j];
+      if(c.key==='mratio') cols[j]={...c,f:v=>Number.isFinite(v)?(v*100).toFixed(2)+'%':'—'};
+      if(c.key==='masterStatus') cols[j]={...c,render:(td,v,r)=>{td.textContent=v==='all masters found'?(r.masterN>0?'Parent references resolved':'No matched base parent'):(v||'');}};
+    }
     let prevMagic = null, shade = 0;
-    table(host, cols, rows, { tabId: split ? 'magicSplit' : id, defKey: 'net', defDir: 'desc', toolbarExtra: extra, footer: totalsFooter(T, 'label'),
+    table(host, cols, rows, { tabId: split ? 'magicSplit' : id, magicLabels: true, defKey: 'net', defDir: 'desc', toolbarExtra: extra, footer: totalsFooter(T, 'label'),
       rowClass: split ? (r) => { if (r.magic !== prevMagic) { shade ^= 1; prevMagic = r.magic; } return 'grp' + shade; } : null,
       onRow: (r) => { if (r.noTrades) { const e = rosterInfo(r.magic, r.account); ROS.q = String(r.magic); ROS.mode = e && e.r === 'FADER' ? 'faders' : 'masters'; state.tab = 'roster'; renderTabsNav(); renderTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
         if (split) { state.account = r.account; state.magic = r.magic; syncFilterInputs(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else setF('magic')(r); } });
@@ -2797,12 +3147,12 @@ function renderFaders(host, T, opt) {
     for (const e of ROSTER.faders) { const key = e.a + '|' + e.m; if (all.has(key)) fm.add(key); }
     popNote = host.appendChild(el('p', { class: 'sub' }));
   }
-  if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, (SPLIT.fm ? '' : 'One row per FADER (receiver account + fader magic, all of its masters together; a master trade that was copied is counted once). "One row per route" switches to the route view described next. ') + 'One row per ROUTE = receiver account + fader magic + source account + master magic (the same unit as Roster → Faders, Compare and the Excel export; the comment labels are only detail). Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>", "+#<ticket>" for an explicit extra, "PW#<ticket>" for a PREWIN copy). First copy = the earliest base copy of a master trade; repeated base copies, PREWIN copies and extras are linked legs. Master $ counts each closed master trade once, net of commission and swap. Orders with no usable master ticket are in a visible "unassigned" row per fader, so the rows add up to the fader.'));
+  if (!opt.compact) host.appendChild(el('p', { class: 'sub' }, (SPLIT.fm ? '' : 'One row per FADER (receiver account + fader magic, all of its masters together; a master trade that was copied is counted once). "One row per route" switches to the route view described next. ') + 'One row per ROUTE = receiver account + fader magic + source account + master magic (the same unit as Roster → Faders, Compare and the Excel export; the comment labels are only detail). Faders are copies of a master trade: the comment ends with the master ticket ("<type> <source> #<master ticket>", also "#BIG<ticket>", "+#<ticket>" for an explicit extra, "PW#<ticket>" for a PREWIN copy). First copy = the earliest base copy of a master trade; repeated base copies, PREWIN copies and extras are linked legs. Master $ counts each closed master trade once, net of commission and swap. Orders with no usable master ticket are in a visible "unassigned" row per fader, so the rows add up to the fader. Closed drawdown columns walk the orders by close time, orders closed in the same second by ticket (so a ranking repeats exactly). Coverage that has nothing to measure (0 of 0) says "unavailable", not 0%.'));
   if (!fm.size) { if (popNote) popNote.textContent = faderPopulation(all).text; host.appendChild(el('p', { class: 'muted' }, 'No fader trades in this selection.')); return; }
   const split = SPLIT.fm && !opt.compact;   // one row per route; off = one row per fader
   const byAM = new Map(); for (const [k, arr] of all) if (fm.has(k)) byAM.set(k, arr);   // same keys, same order, same arrays as before: no second pass over every trade
   let rows = []; const cfgSet = new Set(ROSTER ? ROSTER.faders.map((e) => e.a + '|' + e.m) : []);
-  const fdKey = GEN_KEY() + '|' + DB.open.length + '|' + (split ? 1 : 0) + '|' + (PENDING ? PENDING.rev : 0), useCache = !opt.compact && FD_CACHE && FD_CACHE.cur === T && FD_CACHE.key === fdKey;   // same selection, grouping and data: the rows are the same
+  const fdKey = GEN_KEY() + '|' + DB.open.length + '|' + (split ? 1 : 0) + '|' + pendingKey(), useCache = !opt.compact && FD_CACHE && FD_CACHE.cur === T && FD_CACHE.key === fdKey;   // same selection, grouping and data: the rows are the same
   if (useCache) rows = FD_CACHE.rows;
   for (const [fk, arr0] of (useCache ? [] : byAM)) {
     const [a, m] = [arr0[0].account, arr0[0].magic]; const base = rosFaderEntry(a, m);
@@ -2813,9 +3163,10 @@ function renderFaders(host, T, opt) {
       if (!arr.length) {   // a route that exists only through open positions: listed, with its open inventory, never dropped
         if (!o.openOnly) continue;
         const OP0 = rosOpenOf(er), LV0 = rosLiveOf(er), nan = NaN;
-        rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, pop: cfgSet.has(a + '|' + m) ? 'configured' : 'observed', sa: o.unassigned ? 'unassigned' : o.sa, sm: o.unassigned ? '—' : o.sm, labels: '(open positions only: no closed order)', n: 0,
+        const L0 = rosLabels(er, NaN, !cfgSet.has(a + '|' + m), true);
+        rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, pop: cfgSet.has(a + '|' + m) ? 'configured' : 'observed', lnew: '', lunv: L0.un.join('; '), sa: o.unassigned ? 'unassigned' : o.sa, sm: o.unassigned ? '—' : o.sm, labels: '(open positions only: no closed order)', n: 0,
           ctk: 0, ccov: nan, ccovn: nan, ccovd: nan, cdef: 0, cmn: nan, cfn: nan, both: nan, ccap: nan, cnote: 'No closed orders', ccapa: nan, clegs: nan, cawait: nan, cunres: nan, cunm: nan, ctot: nan, cdd: nan, cnd: nan, cddA: nan, cndA: nan, days: 0, bsk: 0, fcost: nan, mcost: nan, last: nan, pw: '',
-          cpend: PENDING ? PENDING.byAM.get(a + '|' + m) || 0 : nan, cbroad: nan, cbcov: nan, cmasn: rosMasterSummary(er).count, cmas: 'this route of ' + rosMasterSummary(er).count + ' master(s)',
+          cpend: pendingFader(a, m), cbroad: nan, cbcov: nan, cmasn: rosMasterSummary(er).count, cmas: 'this route of ' + rosMasterSummary(er).count + ' master(s)',
           copen: OP0.shown ? OP0.n : nan, copnl: OP0.shown && OP0.n ? OP0.pnl : nan, copsn: rosOpenSnapText(OP0.snap), lrt: LV0.last, lfad: rosLive(a, m).last, lopen: OP0.shown && OP0.n ? OP0.last : nan });
         continue;
       }
@@ -2824,12 +3175,13 @@ function renderFaders(host, T, opt) {
       const lbl = [...labels].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => k + ' ×' + v).join(' · ') + (labels.size > 3 ? ' · +' + (labels.size - 3) + ' more' : '');
       let fsp = 0, fcm = 0, fsw = 0, msp = 0, mcm = 0, msw = 0; for (const p of R.parents.values()) { const t = p.first; fsp -= t.spreadCost || 0; fcm += t.commission || 0; fsw += t.swap || 0; msp -= p.src.spreadCost || 0; mcm += p.src.commission || 0; msw += p.src.swap || 0; }
       const an = o.all ? 'all routes' : o.unassigned ? 'unassigned' : o.sa;
-      rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, pop: cfgSet.has(a + '|' + m) ? 'configured' : 'observed', sa: an, sm: o.all ? '' : o.unassigned ? '—' : o.sm, labels: lbl, n: arr.length,
+      const LB = rosLabels(er, rosIsRoute(er) ? rosFirstOf(er, arr) : rosterFirst().get(a + '|' + m), !cfgSet.has(a + '|' + m));
+      rows.push({ key: rosKey(er), e: er, arr, terminal: FD_TERM_KEY(a), account: a, magic: m, pop: cfgSet.has(a + '|' + m) ? 'configured' : 'observed', lnew: LB.isNew ? 'NEW' : '', lunv: LB.un.join('; '), sa: an, sm: o.all ? '' : o.unassigned ? '—' : o.sm, labels: lbl, n: arr.length,
         ctk: C.tickets, ccov: MS && MS.cands ? MS.copied / MS.cands : NaN, ccovn: MS ? MS.copied : NaN, ccovd: MS ? MS.cands : NaN, cdef: MS ? MS.defect : 0,
         cmn: C.mnet, cfn: C.fnet, both: C.tickets ? C.fnet + C.mnet : NaN, ccap: C.capture, cnote: C.note, ccapa: C.captureAll, clegs: C.legsNet, cawait: C.awaitN ? C.awaitNet : NaN, cunres: C.unresolvedN ? C.unresolvedNet : NaN, cunm: C.unmatched, ctot: C.total,
         cdd: X.sM ? (X.sM.maxDD > 0 ? -X.sM.maxDD : 0) : NaN, cnd: X.sM && X.sM.maxDD > 0 ? X.sM.net / X.sM.maxDD : NaN, cddA: X.sA ? (X.sA.maxDD > 0 ? -X.sA.maxDD : 0) : NaN, cndA: X.sA && X.sA.maxDD > 0 ? X.sA.net / X.sA.maxDD : NaN, days: X.days, bsk: X.bsk, reclaim: C.capture,
         fcost: fsp + fcm + fsw, mcost: msp + mcm + msw, last: arr[arr.length - 1].closeTime, pw: C.pwOnlyParents || '',
-        cpend: PENDING ? PENDING.byAM.get(a + '|' + m) || 0 : NaN, cbroad: MS ? MS.broad : NaN, cbcov: MS && MS.broad ? MS.broadCopied / MS.broad : NaN, cmasn: rosMasterSummary(er).count, cmas: rosIsRoute(er) ? 'this route of ' + rosMasterSummary(er).count + ' master(s)' : rosMasterSummary(er).text + (rosMasterSummary(er).flags.length ? ' · ⚠ ' + rosMasterSummary(er).flags.join('; ') : ''),
+        cpend: pendingFader(a, m), cbroad: MS ? MS.broad : NaN, cbcov: MS && MS.broad ? MS.broadCopied / MS.broad : NaN, cmasn: rosMasterSummary(er).count, cmas: rosIsRoute(er) ? 'this route of ' + rosMasterSummary(er).count + ' master(s)' : rosMasterSummary(er).text + (rosMasterSummary(er).flags.length ? ' · ⚠ ' + rosMasterSummary(er).flags.join('; ') : ''),
         copen: X.OP.shown ? X.OP.n : NaN, copnl: X.OP.shown && X.OP.n ? X.OP.pnl : NaN, copsn: rosOpenSnapText(X.OP.snap), lopen: X.OP.shown && X.OP.n ? X.OP.last : NaN, lrt: X.LV.last, lfad: rosIsRoute(er) ? rosLive(a, m).last : X.LV.last });
     }
   }
@@ -2846,15 +3198,17 @@ function renderFaders(host, T, opt) {
   const full = [
     { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Receiver account' }, { key: 'magic', label: 'Fader (magic)' },
     { key: 'pop', label: 'Roster entry', title: 'configured = this fader is in the roster file (settings known). observed = copy orders of this magic are in the data but the roster has no entry for it: settings unknown, never invented.' },
+    { key: 'lnew', label: 'New route', title: 'NEW = the first trade of this row (the route, or the whole fader when one row per fader is shown) is within 14 days of the newest data, in everything loaded (any period). It only says how little history there is; it is separate from "Result not verified because".' },
+    { key: 'lunv', label: 'Result not verified because', title: 'Why this row cannot be taken as a verified result (separate from the status line of the Roster card, which is about heartbeats in the Experts logs): no roster entry (settings unknown), orders with no usable master (unassigned), source coverage incomplete (account gap or pending references), or no closed order in this selection. Empty = none of these applies; it is not a certificate of quality.' },
     ...(split ? [{ key: 'sa', label: 'Source account', title: 'The account of the master trades this route copies. "unassigned" = orders with no usable master ticket (no ticket in the comment, master not in the loaded data, cut ticket that fits several master trades) and orders that are not copies.' }, { key: 'sm', label: 'Master magic' }] : []),
     { key: 'labels', label: 'Comment labels', title: 'The comment labels under this route (type + source label, with the number of orders). Labels are detail, never a separate strategy.' },
     { key: 'n', label: 'Orders', num: true, title: 'All closed orders of this route in the selected dates.' },
     { key: 'ctk', label: 'Matched master tickets', num: true, title: 'Distinct CLOSED master trades with a first copy (the earliest base copy), each counted once.' },
-    { key: 'ccov', label: 'Coverage %', num: true, f: pct, cls: (v) => (Number.isFinite(v) && v > 1.0000001 ? 'neg' : ''), title: 'Distinct master trades copied ÷ eligible master trades (same source account + magic + comment base, same symbol and dates, opened since the route\'s own first fill). Above 100% is an accounting defect and is shown, not clipped.' },
+    { key: 'ccov', label: 'Coverage %', num: true, f: pct, na: 'unavailable', cls: (v) => (Number.isFinite(v) && v > 1.0000001 ? 'neg' : ''), title: 'unavailable = no eligible master trade (0 of 0): a percentage of nothing is not 0%. Distinct master trades copied ÷ eligible master trades (same source account + magic + comment base, same symbol and dates, opened since the route\'s own first fill). Above 100% is an accounting defect and is shown, not clipped.' },
     { key: 'ccovn', label: 'Copied', num: true, title: 'Coverage numerator: eligible master trades that were copied' }, { key: 'ccovd', label: 'Eligible', num: true, title: 'Coverage denominator: eligible master trades' },
     { key: 'cbroad', label: 'All source tickets (same symbols)', num: true, title: 'Every master trade of the same source account + magic, ANY comment base, on the symbols this row copied, opened since the same start, closed or still open. The known-eligible population above only holds the comment bases of copies that succeeded, so a base that was never copied cannot show up there.' },
-    { key: 'cbcov', label: 'Copied % of all source tickets', num: true, f: pct, title: 'Copied master trades ÷ all source tickets of the same source magic on the same symbols (the broader population). Next to Coverage % (copied ÷ known eligible).' },
-    { key: 'cpend', label: 'Pending references (fader)', num: true, title: 'Historical ticket references with a magic hint for this fader and no broker record yet (from the optional pending-references file). They are not trades and are in no figure; blank when no file is loaded. Unknown-magic references are counted once per account on the Files tab.' },
+    { key: 'cbcov', label: 'Copied % of all source tickets', num: true, f: pct, na: 'unavailable', title: 'unavailable = no source ticket on those symbols (0 of 0). Copied master trades ÷ all source tickets of the same source magic on the same symbols (the broader population). Next to Coverage % (copied ÷ known eligible).' },
+    { key: 'cpend', label: 'Pending references (fader)', num: true, na: 'not checked', title: 'Ticket references with a magic hint for this fader that are still absent on THIS generation: seen in EA / journal logs, no broker record yet. Not trades, in no figure. Needs the reference list (Files > Source coverage) and a counts file that matches this account on this generation; otherwise "not checked". Unknown is never zero. References of unknown magic are counted once per account on the Files tab.' },
     { key: 'cmasn', label: 'Masters of this fader', num: true, title: 'Distinct masters (source account + master magic) with orders or open positions on this fader. Read from the master ticket in each order\'s own comment.' },
     { key: 'cmas', label: 'Master list', title: 'The masters of the fader with their order counts, and what does not fit: orders with no usable master, configured masters never copied, copied masters the roster does not declare, masters on another account, no roster entry.' },
     { key: 'cmn', label: 'Matched master net $', num: true, f: money, cls: signCls, title: 'Net (after commission and swap) of the matched master trades, each ticket once.' },
@@ -3699,7 +4053,7 @@ function covFlagsForEntry(e) {
   const cv = covModel(), out = [];
   const a1 = cv.acc.get(e.a); if (a1) for (const r of a1.reasons) out.push('account ' + e.a + ': ' + r.text);
   if (e._pa && e._pa !== e.a) { const a2 = cv.acc.get(e._pa); if (a2) for (const r of a2.reasons) out.push('source account ' + e._pa + ': ' + r.text); }
-  if (PENDING && e.r === 'FADER') { const n = PENDING.byAM.get(e.a + '|' + e.m) || 0; if (n) out.push('fader ' + e.m + ': ' + n + ' historical reference(s) pending, no broker record yet (not trades, in no figure; the history of this fader may be incomplete)'); }
+  if (e.r === 'FADER') { const n = pendingFader(e.a, e.m); if (n > 0) out.push('fader ' + e.m + ': ' + n + ' historical reference(s) pending, no broker record yet (not trades, in no figure; the history of this fader may be incomplete)'); }
   return out;
 }
 // copy orders whose master trade is not in the loaded data (or whose comment names no master ticket): counted, never assigned to a master. On demand: it needs the ticket index.
@@ -3801,8 +4155,15 @@ function exceptionsCsv() {
   for (const [a, o] of cv.acc) if (o.reasons.some((r) => r.kind === 'notrades')) row('NO_TRADES_LOADED', a, '', '', '', '', '', o.reasons.find((r) => r.kind === 'notrades').text);
   if (lc) { for (const x of lc.absentList) row('LEDGER_ABSENT', x.account, '', x.ticket, '', '', '', 'In the reference ledger (' + (x.evidence || 'no evidence column') + '), not in the loaded data. No master or route is assigned.');
     for (const x of lc.stagedList) row('LEDGER_STAGED_ONLY', x.account, '', x.ticket, '', '', '', 'In the loaded data only through STAGED broker evidence (not in the published generation).'); }
-  if (PENDING) { for (const [k, n] of PENDING.byAM) { const [a, m] = k.split('|'); row('PENDING_REFERENCES', a, m, '', '', '', n, 'Historical ticket references seen in EA / journal logs with no broker record yet (' + PENDING.name + '). Not trades: not in any figure, not assigned to a master.'); }
-    for (const [a, n] of PENDING.unknown) row('PENDING_REFERENCES_UNKNOWN_MAGIC', a, '', '', '', '', n, 'Historical ticket references of unknown magic with no broker record yet (' + PENDING.name + '). Counted once for the account; never assigned to a fader or master.'); }
+  { const M = pendingModel(), Q = M.Q, g = genText(M.gen) || 'this generation';
+    if (M.state === 'none') row('PENDING_NOT_CHECKED', '', '', '', '', '', '', 'Pending historical references were NOT checked on this generation (' + g + '): no reference list is loaded. Not checked is not zero.');
+    else if (M.state === 'unstamped') row('PENDING_NOT_CHECKED', '', '', '', '', '', Q.total, 'Counts file ' + Q.name + ' lists ' + Q.total + ' reference(s), but no reference list is loaded and the file has no stamp of this generation (' + g + '): it is used nowhere. Not checked is not zero.');
+    else if (M.state === 'older') row('PENDING_COUNTS_FILE_OTHER_GENERATION', '', '', '', '', '', Q.total, 'Counts file ' + Q.name + ' is stamped for generation ' + genText(Q.stamp) + ', this generation is ' + g + ': left out of every total and every fader.');
+    if (Q && M.state !== 'older' && M.state !== 'unstamped') {
+      for (const [k, n] of Q.byAM) { const [a, m] = k.split('|'); if (M.usable(a)) row('PENDING_REFERENCES', a, m, '', '', '', n, 'Ticket references seen in EA / journal logs with no broker record yet (' + Q.name + '; ' + (M.lc ? 'its total for this account equals the reference list on this generation' : 'stamped for this generation') + '). Not trades: not in any figure, not assigned to a master.'); }
+      for (const [a, n] of Q.unknown) if (M.usable(a)) row('PENDING_REFERENCES_UNKNOWN_MAGIC', a, '', '', '', '', n, 'Ticket references of unknown magic with no broker record yet (' + Q.name + '). Counted once for the account; never assigned to a fader or master.');
+      for (const o of M.rows) if (o.file && !o.ok) row('PENDING_COUNTS_NOT_USED', o.account, '', '', '', '', o.file, 'Counts file ' + Q.name + ': ' + o.why + '. Its per-fader counts for this account are not used (the faders show "not checked").');
+    } }
   for (const x of STAGED.rejected) row('STAGED_REJECTED', x.account, '', x.ticket, '', '', '', 'Staged evidence line ' + x.line + ' of ' + STAGED.name + ': ' + x.why);
   for (const c of CONFLICTS) row('CONFLICT', c.account, '', c.ticket, '', '', '', c.a + ' says ' + money(c.an) + ', ' + c.b + ' says ' + money(c.bn) + ' -> kept ' + c.kept);
   { const u = covUnassigned(); for (const [k, nn] of u.by) { const [a, m] = k.split('|'); row('UNASSIGNED_ORDERS', a, m, '', '', '', nn, 'Copy orders whose master ticket is not in the loaded data: not assigned to any master.'); }
@@ -3816,22 +4177,82 @@ function saveExceptions() {
     catch (e) { flash('The exception list could not be built: ' + ((e && e.message) || e)); }
   }, 30);
 }
-// ---------- pending historical references (aggregate counts; never trades) ----------
-let PENDING = null, PENDING_REV = 0;
+// ---------- pending historical references: ticket references with no broker record yet (never trades) ----------
+// The CURRENT figure is recomputed on every generation from the reference list (Reference ledger: account + ticket): a ticket that is in the loaded trades is not pending any more.
+// The optional counts file (account, magic_hint, unconfirmed_references) only adds the MAGIC HINT. It is used for an account only when it carries the stamp of this generation, or, with a
+// reference list loaded, when its total for that account equals what the reference list says is absent now. A file of another generation shows its date and is left out of every total.
+// Not checked, unknown or unavailable is never zero.
+let PENDING = null, PENDING_REV = 0, PM = null;
+const genDigits = (s) => String(s || '').replace(/\D+/g, '').slice(0, 14);   // 2026-12-15T21:02:05Z -> 20261215210205
+const genText = (d) => (d && d.length >= 14 ? d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + ' ' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14) + ' UTC' : '');
 function parsePending(text, name) {
-  const rows = parseCSV(text.replace(/^\ufeff/, '')); if (rows.length < 2) throw new Error('the file has no data rows');
+  let t = text.replace(/^﻿/, ''), stamp = '';
+  for (;;) {   // optional leading comment lines: "# generation 2026-12-15T21:02:05Z" names the generation the counts belong to
+    const m = /^[ \t]*#([^\r\n]*)(?:\r?\n|$)/.exec(t); if (!m) break;
+    const g = /(?:generation|manifest|snapshot)\D*(\d{4}-?\d{2}-?\d{2}[T ]\d{2}:?\d{2}:?\d{2})/i.exec(m[1]); if (g && !stamp) stamp = genDigits(g[1]);
+    t = t.slice(m[0].length);
+  }
+  const rows = parseCSV(t); if (rows.length < 2) throw new Error('the file has no data rows');
   const idx = headerIndex(rows[0]), need = ['account', 'magic_hint', 'unconfirmed_references'];
   if (need.some((k) => idx[k] === undefined)) throw new Error('the file needs the columns ' + need.join(', ') + ' (found: ' + rows[0].map((h) => h.trim()).join(', ').slice(0, 120) + ')');
-  const byAM = new Map(), unknown = new Map(), accounts = new Set(); let total = 0, bad = 0, dup = 0; const seen = new Set();
+  const byAM = new Map(), unknown = new Map(), tot = new Map(), accounts = new Set(), stamps = new Set(); let total = 0, bad = 0, dup = 0; const seen = new Set();
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i], a = (r[idx.account] || '').trim(), h = (r[idx.magic_hint] || '').trim(), n = (r[idx.unconfirmed_references] || '').trim();
     if (!/^\d+$/.test(a) || !/^\d+$/.test(n) || !(h === 'unknown' || /^\d+$/.test(h))) { bad++; continue; }
     const k = a + '|' + h; if (seen.has(k)) { dup++; continue; } seen.add(k);
-    accounts.add(a); total += +n; if (h === 'unknown') unknown.set(a, (unknown.get(a) || 0) + +n); else byAM.set(a + '|' + h, +n);
+    if (idx.generation !== undefined) { const s = genDigits(r[idx.generation]); if (s) stamps.add(s); }
+    accounts.add(a); total += +n; tot.set(a, (tot.get(a) || 0) + +n); if (h === 'unknown') unknown.set(a, (unknown.get(a) || 0) + +n); else byAM.set(a + '|' + h, +n);
   }
   if (!total) throw new Error('no usable line in the file');
+  if (stamps.size === 1 && !stamp) stamp = [...stamps][0];
+  const mixed = stamps.size > 1 || (stamps.size === 1 && !!stamp && !stamps.has(stamp)); if (mixed) stamp = '';   // lines that name different generations name none
+  const nm = /(\d{4})-?(\d{2})-?(\d{2})[T_ -]?(\d{2})(\d{2})(\d{2})Z/.exec(name || ''), tm = /(?:^|[^0-9])(\d{2})(\d{2})(\d{2})Z/.exec(name || '');
+  const nameAt = nm ? nm[1] + '-' + nm[2] + '-' + nm[3] + ' ' + nm[4] + ':' + nm[5] + ':' + nm[6] + ' UTC' : tm ? tm[1] + ':' + tm[2] + ':' + tm[3] + ' UTC, no date in the name' : '';
   let identified = 0; for (const v of byAM.values()) identified += v; let unk = 0; for (const v of unknown.values()) unk += v;
-  return { name, at: Date.now(), byAM, unknown, accounts, total, identified, unk, bad, dup, rev: ++PENDING_REV };
+  return { name, at: Date.now(), byAM, unknown, tot, accounts, total, identified, unk, bad, dup, stamp, mixed, nameAt, rev: ++PENDING_REV };
+}
+const pendingKey = () => (LEDGER ? LEDGER.rev : 0) + ':' + (PENDING ? PENDING.rev : 0);
+// state: none (no reference list, no usable file: not checked) | ledger (reference list only) | verified | partly | mismatch (file vs reference list, per account) | older (file stamped for another generation)
+//        | stamped (file stamped for this generation, no reference list) | unstamped (file without stamp, no reference list: not checked)
+function pendingModel() {
+  const key = GEN_KEY() + '|' + pendingKey() + '|' + STAGED.rev;
+  if (PM && PM.key === key) return PM;
+  const lc = ledgerCheck(), Q = PENDING, gen = genDigits(DB.gen && DB.gen.manifest);
+  const M = { key, lc, Q, gen, other: !!(Q && Q.stamp && gen && Q.stamp !== gen), stampOk: !!(Q && Q.stamp && gen && Q.stamp === gen), rows: [], used: 0, unused: 0, tied: 0, unkN: 0, state: 'none', current: NaN };
+  const now = (a) => (lc ? ((lc.per.get(a) || {}).absent || 0) : NaN);
+  M.usable = (a) => !!Q && !M.other && (lc ? (Q.tot.get(a) || 0) === now(a) : M.stampOk);
+  const accs = new Set(); if (Q) for (const a of Q.accounts) accs.add(a); if (lc) for (const [a, o] of lc.per) if (o.absent) accs.add(a);
+  for (const a of [...accs].sort()) {
+    const file = Q ? Q.tot.get(a) || 0 : NaN, ok = M.usable(a); let idn = 0; if (Q) for (const [k, n] of Q.byAM) if (k.startsWith(a + '|')) idn += n;
+    const unk = Q ? Q.unknown.get(a) || 0 : NaN;
+    const why = !Q || ok ? '' : M.other ? 'the file is stamped for generation ' + genText(Q.stamp) : lc ? 'the file lists ' + file + ' and the reference list says ' + now(a) + ' still absent' : 'no reference list is loaded and the file has no stamp of this generation';
+    M.rows.push({ key: a, account: a, now: now(a), file, idn, unk, ok, why });
+    if (Q && file) { if (ok) { M.used++; M.tied += idn; M.unkN += unk; } else M.unused++; }
+  }
+  M.state = !Q ? (lc ? 'ledger' : 'none') : M.other ? 'older' : lc ? (M.unused ? (M.used ? 'partly' : 'mismatch') : 'verified') : M.stampOk ? 'stamped' : 'unstamped';
+  M.current = lc ? lc.absent : M.state === 'stamped' ? Q.total : NaN;
+  PM = M; return M;
+}
+const pendingUsable = (a) => pendingModel().usable(a);
+const pendingFader = (a, m) => (pendingUsable(a) ? PENDING.byAM.get(a + '|' + m) || 0 : NaN);   // NaN = not checked: never zero
+function pendingRowText(M) {
+  const Q = M.Q, lc = M.lc, g = genText(M.gen) || 'this generation';
+  const dated = Q ? Q.name + ' (' + (Q.stamp ? 'stamped for ' + genText(Q.stamp) : Q.nameAt ? 'name says ' + Q.nameAt : 'no date in the file') + ')' : '';
+  if (M.state === 'none') return 'not checked: no reference list is loaded, so the page cannot say which references are still absent on this generation (' + g + ')';
+  if (M.state === 'unstamped') return 'not checked: counts file ' + dated + ' lists ' + covN(Q.total) + ' reference(s), but no reference list is loaded and the file has no stamp of this generation (' + g + '), so it is used nowhere';
+  const bits = [];
+  if (lc) bits.push(covN(lc.absent) + ' of ' + covN(lc.n) + ' reference(s) of the reference list are still absent on this generation (' + g + ')' + (lc.absent ? ' on ' + M.rows.filter((r) => r.now > 0).length + ' account(s)' : '') + ', recomputed by account + ticket');
+  if (M.state === 'ledger') bits.push('no counts file loaded: counted per account, not per fader');
+  else if (M.state === 'verified') bits.push('counts file ' + dated + ' equals the reference list on all ' + M.used + ' account(s): ' + covN(M.tied) + ' tied to a fader by the magic hint, ' + covN(M.unkN) + ' of unknown magic (counted once per account)');
+  else if (M.state === 'partly') bits.push('counts file ' + dated + ' used for ' + M.used + ' account(s), NOT used for ' + M.unused + ' account(s) where its total differs from the reference list on this generation (their faders show "not checked")');
+  else if (M.state === 'mismatch') bits.push('counts file ' + dated + ' matches no account on this generation: not used (faders show "not checked")');
+  else if (M.state === 'older') bits.push('counts file ' + dated + ' is for another generation (this one is ' + g + '): left out of every total and every fader' + (lc ? '' : ' · not checked'));
+  else if (M.state === 'stamped') bits.push(covN(Q.total) + ' reference(s) on ' + Q.accounts.size + ' account(s) listed by counts file ' + dated + ' for this generation (' + covN(M.tied) + ' tied to a fader, ' + covN(M.unkN) + ' of unknown magic); no reference list is loaded, so this is the file\'s count, not recomputed by account + ticket');
+  return bits.join(' · ') + ' · not trades: in no figure, never assigned to a master or spread over sources';
+}
+function pendingChip() {
+  const M = pendingModel(); if (M.state === 'none') return '';
+  return Number.isFinite(M.current) ? ' · ' + covN(M.current) + ' pending reference(s) still absent (not trades)' : ' · pending references: not checked';
 }
 function pickTextFile(accept, then) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.style.display = 'none'; document.body.appendChild(inp);
@@ -3860,8 +4281,8 @@ function renderCoverage(host) {
     if (!(UNA && UNA.key === GEN_KEY())) { const b = el('button', { type: 'button', class: 'btn small' }, 'Count them'); b.addEventListener('click', () => { b.disabled = true; setTimeout(() => { covUnassigned(); renderTab(); }, 20); }); r.appendChild(b); } }
   { const r = kv('Exception list', 'one new CSV for the day (no existing export is changed)');
     const b = el('button', { type: 'button', class: 'btn small', title: 'Unmapped and not-syncing sources, stale terminals, accounts without trades, ledger tickets still absent or only staged, staged rejections, conflicts, unassigned copy orders and the affected routes.' }, 'Save the exceptions (CSV)'); b.addEventListener('click', saveExceptions); r.appendChild(b); }
-  { const Q = PENDING, r = kv('Pending historical references', Q ? Q.name + ' · ' + covN(Q.total) + ' unconfirmed reference(s) on ' + Q.accounts.size + ' account(s) · tied to a fader by the magic hint: ' + covN(Q.identified) + ' (' + Q.byAM.size + ' fader(s)) · magic unknown: ' + covN(Q.unk) + ' (counted once per account in the table below) · NOT trades: no fill, no profit or loss, never assigned to a master or distributed over sources' + (Q.dup ? ' · ' + Q.dup + ' duplicate line(s) ignored' : '') + (Q.bad ? ' · ' + Q.bad + ' unusable line(s)' : '') : 'none loaded (optional: a CSV with account, magic_hint, unconfirmed_references: ticket numbers seen in EA or journal logs that have no broker record yet. Aggregate counts only.)', Q ? 'neg' : '');
-    const b = el('button', { type: 'button', class: 'btn small', title: 'Choose a CSV with the columns account, magic_hint (a magic number or unknown) and unconfirmed_references. The counts are shown next to the faders and accounts they belong to; nothing is added to the data and no figure of the page changes.' }, Q ? 'Load another file…' : 'Load pending references (CSV)…');
+  { const M = pendingModel(), Q = M.Q, r = kv('Pending historical references', pendingRowText(M), Number.isFinite(M.current) && M.current > 0 ? 'neg' : '');
+    const b = el('button', { type: 'button', class: 'btn small', title: 'Optional. Choose a CSV with the columns account, magic_hint (a magic number or unknown) and unconfirmed_references (a line "# generation 2026-12-15T21:02:05Z" or a column generation names the generation it belongs to). It only adds the magic hint: the current figure is recomputed from the reference list on every generation. A file of another generation is shown with its date and left out. Nothing is added to the data and no figure of the page changes.' }, Q ? 'Load another counts file…' : 'Load a pending-counts file (CSV)…');
     b.addEventListener('click', () => pickTextFile('.csv,.txt,text/csv', (text, name) => { try { PENDING = parsePending(text, name); COV = null; renderSummary(); renderTab(); } catch (e) { flash('That file cannot be used: ' + ((e && e.message) || e)); } })); r.appendChild(b);
     if (Q) { const x = el('button', { type: 'button', class: 'btn small', style: 'margin-left:6px' }, 'Remove'); x.addEventListener('click', () => { PENDING = null; COV = null; renderSummary(); renderTab(); }); r.appendChild(x); } }
   // staged broker evidence
@@ -3876,15 +4297,14 @@ function renderCoverage(host) {
     if (STAGED.rejected.length) { const d = el('details'); d.appendChild(el('summary', null, 'Rejected staged lines (' + STAGED.rejected.length + ')')); const ul = el('ul'); for (const x of STAGED.rejected.slice(0, 200)) ul.appendChild(el('li', null, 'line ' + x.line + ' · account ' + x.account + ' · ticket ' + x.ticket + ': ' + x.why)); d.appendChild(ul); box.appendChild(d); }
   }
   host.appendChild(box);
-  if (PENDING) {
-    const per = new Map(); const slot = (a) => { let o = per.get(a); if (!o) per.set(a, o = { key: a, account: a, terminal: FD_TERM_KEY(a), idn: 0, fad: 0, unk: 0 }); return o; };
-    for (const [k, n] of PENDING.byAM) { const o = slot(k.split('|')[0]); o.idn += n; o.fad++; } for (const [a, n] of PENDING.unknown) slot(a).unk += n;
-    const rows = [...per.values()].map((o) => Object.assign(o, { tot: o.idn + o.unk, trades: 0 })); const cnt = new Map(); for (const t of DB.trades) cnt.set(t.account, (cnt.get(t.account) || 0) + 1); for (const r of rows) r.trades = cnt.get(r.account) || 0;
-    host.appendChild(el('h3', null, 'Pending historical references by account (' + rows.length + ' accounts · ' + covN(PENDING.total) + ' references)'));
-    host.appendChild(el('p', { class: 'sub' }, 'Ticket numbers seen in EA / journal logs with no broker record in the data. They are not trades and are in no figure. A magic hint ties them to one fader (shown on that fader); with an unknown magic they are counted here once per account, never on every fader of it, and never distributed over sources.'));
-    table(host, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'idn', label: 'Tied to a fader', num: true }, { key: 'fad', label: 'Faders / magics named', num: true }, { key: 'unk', label: 'Magic unknown', num: true }, { key: 'tot', label: 'Pending references', num: true }, { key: 'trades', label: 'Closed trades loaded', num: true }],
-      rows, { tabId: 'pendingRefs', defKey: 'tot', defDir: 'desc', exportName: 'pending_historical_references_per_account' });
-  }
+  { const M = pendingModel(); if (M.rows.length) {
+    const cnt = new Map(); for (const t of DB.trades) cnt.set(t.account, (cnt.get(t.account) || 0) + 1);
+    const rows = M.rows.map((o) => ({ key: o.account, terminal: FD_TERM_KEY(o.account), account: o.account, now: o.now, file: M.Q ? o.file : NaN, idn: o.ok ? o.idn : NaN, unk: o.ok ? o.unk : NaN, use: M.Q ? (o.ok ? 'yes' : 'no: ' + o.why) : '', trades: cnt.get(o.account) || 0 }));
+    host.appendChild(el('h3', null, 'Pending historical references by account (' + rows.length + ' accounts' + (Number.isFinite(M.current) ? ' · ' + covN(M.current) + ' references' : '') + ')'));
+    host.appendChild(el('p', { class: 'sub' }, 'Ticket numbers seen in EA / journal logs with no broker record in the data. They are not trades and are in no figure. "Still absent now" is recomputed from the reference list (account + ticket) on every generation. The counts file only adds the magic hint, and only where it equals that number for the account (or is stamped for this generation): a magic hint ties references to one fader (shown on that fader); with an unknown magic they are counted here once per account, never on every fader of it, and never distributed over sources.'));
+    table(host, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'now', label: 'Still absent now (reference list)', num: true, na: 'not checked', title: 'Reference-list tickets of this account that are not in the loaded trades on THIS generation, looked up by account + ticket. "not checked" = no reference list is loaded.' }, { key: 'file', label: 'Counts file lists', num: true, na: '' }, { key: 'idn', label: 'Tied to a fader', num: true, na: 'not used', title: 'References with a magic hint. Only for an account where the counts file can be used on this generation.' }, { key: 'unk', label: 'Magic unknown', num: true, na: 'not used' }, { key: 'use', label: 'Counts file used for this account' }, { key: 'trades', label: 'Closed trades loaded', num: true }],
+      rows, { tabId: 'pendingRefs', defKey: M.lc ? 'now' : 'file', defDir: 'desc', exportName: 'pending_historical_references_per_account' });
+  } }
   if (cv.acc.size) {
     const rows = [...cv.acc.values()].map((o) => { const L = lc && lc.per.get(o.account); return { key: o.account, account: o.account, terminal: FD_TERM_KEY(o.account), why: o.reasons.map((r) => r.text).join(' · '), ln: L ? L.n : 0, lp: L ? L.present : 0, ls: L ? L.staged : 0, la: L ? L.absent : 0, ev: L && L.absent ? [...L.ev].map(([k, v]) => k + ' ' + v).join(', ') : '', trades: 0 }; });
     const cnt = new Map(); for (const t of DB.trades) cnt.set(t.account, (cnt.get(t.account) || 0) + 1); for (const r of rows) r.trades = cnt.get(r.account) || 0;
@@ -3971,6 +4391,8 @@ function renderFiles(host) {
     if (!PAGE_FP) pageFingerprints().then((f) => { PAGE_FP = f; out.textContent = fpText(f); }).catch((e) => { out.textContent = 'could not be computed: ' + ((e && e.message) || e); }); }
   kv('Source', srcLabel() + (SOURCE.folder ? ' · folder ' + SOURCE.folder : ''));
   kv('Last refresh', refreshText());
+  { const A = genAgeInfo(), r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k', title: 'How old the generation on screen is against the clock of the person reading it. The build time alone can look fresh while the terminals behind it have stopped, so the newest change of any data file is read too (Drive modified time, trading hours: Saturdays and Sundays UTC are not counted).' }, 'Generation age'));
+    const v = el('span'); if (A.level !== 'unknown') v.appendChild(markSpan(A.level, genAgeText(A))); v.appendChild(document.createTextNode(' ' + genAgeText(A))); r.appendChild(v); box.appendChild(r); }
   kv('Manifest', man ? (man.generatedUtc || man.generatedAt || '?') + ' · builder ' + (man.builder || '?') + (man.machine ? ' · ' + man.machine : '') + ' · lists ' + (Array.isArray(man.files) ? man.files.length : '?') + ' files' : (SOURCE.manifestError ? 'unreadable or not valid: ' + SOURCE.manifestError : SOURCE.kind === 'manual' ? 'none (manual import: nothing to pin to)' : 'none'));
   kv('Content digest', (g.digest || '–') + ' (trades) · ' + (g.openDigest || '–') + ' (open positions) · load #' + g.id);
   kv('Archive mode', archLabel() + (archLabel() === 'history included' ? ' — archive_ copies are read as well' : ' — archive_ copies are not read') + (archLabel() !== archLabel(ARCH_MODE) ? ' (the switch asks for "' + archLabel(ARCH_MODE) + '"; that read did not complete, so the generation shown was read as stated here)' : ''));
@@ -4809,7 +5231,7 @@ function renderPeriods(host, T) {
    The descriptions and settings come from the research roster (embedded below, dated); the numbers are live from the loaded data. */
 const ROSTER = (() => { try { return JSON.parse(document.getElementById('rosterData').textContent); } catch (e) { return null; } })();
 // filters the user ticks in the Roster: measure -> { on, min, max }; remembered in this browser
-const ROS_SORTS = [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['effFc', 'Net ÷ closed DD — matched first copies: highest first (comparable route view)'], ['effAll', 'Net ÷ closed DD — all orders of the route: highest first'], ['netFc', 'Net $ — matched first copies: highest first'], ['netAll', 'Net $ — all closed orders: highest first'], ['lossFc', 'Net $ — matched first copies: lowest first'], ['lossAll', 'Net $ — all closed orders: lowest first'], ['ddFcLow', 'Closed DD — matched first copies: lowest first'], ['ddAllLow', 'Closed DD — all orders: lowest first'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['lastNew', 'Last trade: newest first'], ['lastOld', 'Last trade: oldest first (find the dead ones)'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']];
+const ROS_SORTS = [['added', 'Newest added first'], ['oldest', 'Oldest added first'], ['effFc', 'Net ÷ closed DD — matched first copies: highest first (comparable route view; DD walks close time, then ticket)'], ['effAll', 'Net ÷ closed DD — all orders of the route: highest first (DD walks close time, then ticket)'], ['netFc', 'Net $ — matched first copies: highest first'], ['netAll', 'Net $ — all closed orders: highest first'], ['lossFc', 'Net $ — matched first copies: lowest first'], ['lossAll', 'Net $ — all closed orders: lowest first'], ['ddFcLow', 'Closed DD — matched first copies: lowest first (close time, then ticket)'], ['ddAllLow', 'Closed DD — all orders: lowest first (close time, then ticket)'], ['payoff', 'Avg win ÷ avg loss: highest first'], ['payoffLow', 'Avg win ÷ avg loss: lowest first'], ['tlLow', 'Fewest trades to reach the loss threshold'], ['tpLow', 'Fewest trades to reach the profit target'], ['n', 'Most trades'], ['lastNew', 'Last trade: newest first'], ['lastOld', 'Last trade: oldest first (find the dead ones)'], ['last', 'Latest trade'], ['magic', 'Magic number'], ['term', 'Terminal']];
 const ROS_SORT_ALIAS = { net: 'netAll', loss: 'lossAll', eff: 'effAll', ddLow: 'ddAllLow' };   // older saved names keep their old meaning: all orders
 // the sort in force: the matched-first-copy sorts exist for faders only, every other list falls back to the all-orders twin
 const rosSortKey = () => { let k = ROS_SORT_ALIAS[ROS.sort] || ROS.sort; if (/Fc(Low)?$/.test(k) && ROS.mode !== 'faders') k = k.replace('Fc', 'All'); return k; };
@@ -5051,6 +5473,16 @@ function rosRouteLiveIndex() {
 }
 function rosLiveRoute(e) { const r = rosLiveFrom(rosRouteLiveIndex().get(e._rk), rosLiveIndex().ref); r.scope = 'route'; if (r.level === 'none') r.label = 'No closed order and no open position of this route in the loaded data'; return r; }
 const rosLiveOf = (e) => (rosIsRoute(e) ? rosLiveRoute(e) : rosLive(e.a, e.m));
+// Two separate labels, never one merged flag. NEW only says how recent the first trade is (within 14 days of the newest data). NOT VERIFIED says why the row cannot be taken as a verified result.
+const ROS_NEW_DAYS = 14;
+function rosLabels(e, first, observed, noOrders) {
+  const ref = rosLiveIndex().ref, ageD = Number.isFinite(first) && Number.isFinite(ref) ? (ref - first) / 86400000 : NaN, un = [];
+  if (observed === undefined ? e._observed : observed) un.push('no roster entry (settings unknown)');
+  if (e._unassigned) un.push('orders with no usable master');
+  if (noOrders) { const O = e.r === 'FADER' ? rosOpenOf(e) : null; un.push(O && O.shown && O.n ? 'no closed order in this selection (open positions only)' : 'no closed order in this selection'); }
+  if (covFlagsForEntry(e).length) un.push('source coverage incomplete');
+  return { isNew: Number.isFinite(ageD) && ageD <= ROS_NEW_DAYS, ageD, un };
+}
 function rosFirstOf(e, arr) { if (!rosIsRoute(e)) return NaN; const o = rosRouteLiveIndex().get(e._rk); return o && o.firstOpen < Infinity ? o.firstOpen : rosMinOpen(arr); }
 // ---------- consistency check ----------
 let CONS = null, CONS_OPEN = false, CONS_FEED = null, CONS_ROS = null;
@@ -5099,18 +5531,22 @@ function consistencyRun() {
     for (const [k, b] of OI) { let n = b.un.length, p = sumP(b.un); for (const l of b.routes.values()) { n += l.length; p += sumP(l); } if (n !== b.all.length || Math.abs(p - sumP(b.all)) > 0.005) bad.push(k + ': routes + unresolved ' + n + ' / ' + money(p) + ' vs fader ' + b.all.length + ' / ' + money(sumP(b.all))); if (expected.has(k) || cfg.has(k) || b.all.some((o) => faderOf(o).is)) faderPos += b.all.length; else otherPos += b.all.length; }
     const seenT = new Set(); let dup = 0; for (const o of DB.open) { const q = o.account + '|' + o.ticket; if (seenT.has(q)) dup++; seenT.add(q); }
     const rowsHave = new Set(s.map((r) => r.key)); const lost = []; for (const k of expected) { const b = OI.get(k); if (!b) continue; for (const rkey of b.routes.keys()) if (!rowsHave.has(k + '|' + rkey)) lost.push(k + '|' + rkey + ' has open positions but no row'); }
-    const openOnlyF = []; for (const [k, b] of OI) if (!expected.has(k) && (cfg.has(k) || b.all.some((o) => faderOf(o).is))) openOnlyF.push(k + ' (' + b.all.length + ')');
+    const openOnlyF = [], oo = { n: 0, shown: 0, pnl: 0, noPnl: 0, st: { current: 0, behind: 0, stale: 0, unknown: 0 } };
+    for (const [k, b] of OI) if (!expected.has(k) && (cfg.has(k) || b.all.some((o) => faderOf(o).is))) {
+      const pos = b.all.filter(openPass); openOnlyF.push(k + ' (' + pos.length + ')');
+      for (const o of pos) { const sn = rosOpenSnap(o.account).state; oo.n++; oo.st[sn]++; if (sn === 'current' || sn === 'behind') { if (Number.isFinite(o.pnl)) { oo.shown++; oo.pnl += o.pnl; } else oo.noPnl++; } } }
     add('open', bad.length || dup || lost.length ? 'fail' : 'pass', 'Open inventory · routes + unresolved = fader, by ticket', covN(DB.open.length) + ' open positions (' + covN(faderPos) + ' on faders, ' + covN(otherPos) + ' on other EAs) · ' + bad.length + ' faders do not add up · ' + dup + ' repeated open tickets · ' + lost.length + ' routes with open positions but no row', bad.concat(lost).slice(0, 12));
     const st = { current: 0, behind: 0, stale: 0, unknown: 0 }; let stN = 0, noPnl = 0, noPnlN = 0; const per = new Map(); for (const o of DB.open) { if (!Number.isFinite(o.pnl)) noPnl++; }
     for (const a of DB.accounts.keys()) { const sn = rosOpenSnap(a); st[sn.state]++; } for (const o of DB.open) { const sn = rosOpenSnap(o.account); if (sn.state === 'stale' || sn.state === 'unknown') stN++; }
     add('open', 'info', 'Open inventory · snapshot state of the accounts', 'accounts: ' + st.current + ' current, ' + st.behind + ' behind (kept), ' + st.stale + ' stale, ' + st.unknown + ' unknown · positions in stale or unknown snapshots (not shown as figures): ' + covN(stN) + ' · positions with no P/L value: ' + covN(noPnl));
-    add('open', 'info', 'Open inventory · faders with open positions and no closed order in this selection', openOnlyF.length + ' (listed on the Roster, not in the closed-order population): ' + openOnlyF.slice(0, 8).join(', ')); }
+    add('open', 'info', 'Open inventory · faders with open positions and no closed order in this selection', openOnlyF.length + ' (listed on the Roster, not in the closed-order population): ' + openOnlyF.slice(0, 8).join(', ') + ' · ' + covN(oo.n) + ' open position(s): snapshot current ' + oo.st.current + ', behind ' + oo.st.behind + ', stale ' + oo.st.stale + ', unknown ' + oo.st.unknown + ' · floating P/L of the ' + covN(oo.shown) + ' shown with a value: ' + money(oo.pnl) + (oo.noPnl ? ' · ' + oo.noPnl + ' shown position(s) have no P/L value (unavailable, not zero)' : '') + ' · stale and unknown positions are counted, their P/L is not shown · they appear in Roster > Faders (cards, and workbook rows with Orders = 0), not in the Feed > Faders table or its CSV, which list faders by closed orders in the selection'); }
   // unresolved and historical uncertainty
   { const u = covUnassigned(); add('unres', 'info', 'Unresolved · copy orders with no usable master', covN(u.noMaster) + ' name a master ticket that is not in the loaded data, ' + covN(u.noRef) + ' name no master ticket: counted, shown on the unassigned rows, never assigned to a master');
-    add('unres', 'info', 'Unresolved · pending historical references', PENDING ? covN(PENDING.total) + ' ticket references with no broker record (' + covN(PENDING.identified) + ' tied to ' + PENDING.byAM.size + ' faders, ' + covN(PENDING.unk) + ' of unknown magic): not trades, in no figure, not a cash discrepancy' : 'no pending-references file loaded (Files → Source coverage)');
+    add('unres', 'info', 'Unresolved · pending historical references', pendingRowText(pendingModel()));
     const lc = ledgerCheck(); add('unres', 'info', 'Unresolved · reference ledger', lc ? covN(lc.absent) + ' ledger ticket(s) absent from the loaded data, ' + covN(lc.present) + ' present' : 'no reference ledger loaded: PROOF UNAVAILABLE that every closed ticket is in the generation'); }
   // the generation
   { const dup = DB.gen.conflicts || 0; add('gen', DB.gen.complete ? 'pass' : 'fail', 'Generation · complete and pinned', (DB.gen.manifest || 'no manifest') + ' · digest ' + (DB.gen.digest || '') + ' · open ' + (DB.gen.openDigest || '') + ' · ' + archLabel() + ' · ' + covN(DB.trades.length) + ' closed trades · same-ticket conflicts ' + dup + ' · build ' + DASH_BUILD + (PAGE_FP && PAGE_FP.script ? ' · main script SHA-256 ' + PAGE_FP.script.hash : ''), DB.gen.complete ? [] : (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text));
+    add('gen', 'info', 'Freshness · generation age against the clock', genAgeText(genAgeInfo()));
     add('gen', 'info', 'Convention · closed drawdown and ordering', 'Closed drawdown = the largest fall of the cumulative net of the orders in close-time order, ties by ticket, on the same population as the figure beside it; a ratio with no measured drawdown is blank and sorts last; times are broker server time to the second; account equity drawdown is never used for a route.'); }
   const pass = res.filter((r) => r.status === 'pass').length, fail = res.filter((r) => r.status === 'fail').length;
   CONS = { sig: consSig(), at: Date.now(), ms: Math.round(performance.now() - t0), rows: res, pass, fail, info: res.length - pass - fail, expected: expected.size, pop, grouped: g.length, routes: s.length };
@@ -5140,7 +5576,7 @@ function renderConsistency() {
   const det = el('details', { class: 'cons-det' }); det.open = CONS_OPEN;
   const sm = el('summary'); const g = DB.gen || {};
   sm.appendChild(el('strong', null, 'Consistency check'));
-  sm.appendChild(document.createTextNode(' · generation ' + (g.manifest ? g.manifest.replace('T', ' ').replace('Z', ' UTC') : 'no manifest') + ' ' + (g.digest || '').slice(0, 8) + (g.complete ? '' : ' (NOT complete)') + ' · ' + P0.withCloses + ' faders in this selection (' + P0.cfgWith + ' configured + ' + P0.obsWith + ' observed)' + (live.bits.length ? ' · ' + live.bits.join(' · ') : '') + (PENDING ? ' · ' + covN(PENDING.total) + ' pending references (not trades)' : '') + ' · '));
+  sm.appendChild(document.createTextNode(' · generation ' + (g.manifest ? g.manifest.replace('T', ' ').replace('Z', ' UTC') : 'no manifest') + ' ' + (g.digest || '').slice(0, 8) + (g.complete ? '' : ' (NOT complete)') + ' · ' + P0.withCloses + ' faders in this selection (' + P0.cfgWith + ' configured + ' + P0.obsWith + ' observed)' + (live.bits.length ? ' · ' + live.bits.join(' · ') : '') + pendingChip() + ' · '));
   sm.appendChild(fresh ? el('span', { class: CONS.fail ? 'neg' : 'pos' }, CONS.fail ? CONS.fail + ' of ' + (CONS.pass + CONS.fail) + ' checks FAILED' : 'all ' + CONS.pass + ' checks pass') : el('span', { class: 'muted' }, CONS ? 'full check is for another selection' : 'full check not run'));
   det.appendChild(sm);
   const body = el('div'); det.appendChild(body);
@@ -5228,6 +5664,7 @@ function rosterFreshness(host) {
   const box = el('div', { class: 'ros-fresh' });
   const part = (l, v) => { const sp = el('span', { class: 'ros-fp' }); sp.append(el('b', null, l + ' '), document.createTextNode(v)); box.appendChild(sp); };
   part('Last build:', SOURCE.manifest ? (Number.isFinite(bm) ? localStamp(bm) + ' your time' : '') + (Number.isFinite(age) ? ' (' + (age < 1 ? 'just now' : fmtDur(age * 60) + ' ago') + ')' : '') + (SOURCE.manifest.generatedAt ? ' · build PC clock ' + SOURCE.manifest.generatedAt : '') : 'not from Drive');
+  { const A = genAgeInfo(); part('Feed changed:', Number.isFinite(A.feed) ? stampUtc(A.feed) + ' (' + fmtDur((A.now - A.feed) / 1000) + ' ago; ' + (A.level === 'ok' ? 'current' : A.level === 'warn' ? 'LATE' : 'STOPPED?') + ')' : 'unknown (no Drive time on the data files)'); }
   part('Browser refreshed:', SUMMARY ? localStamp(SUMMARY.loadedAt) + ' your time (' + fmtDur((Date.now() - SUMMARY.loadedAt) / 1000) + ' ago)' : '–');
   part('Closed trades to:', fmtTime(dataMaxTime()) + ' server time');
   part('Open positions as of:', Number.isFinite(newestOpen) && newestOpen > 0 ? fmtTime(newestOpen) + ' server time' : '–');
@@ -5315,7 +5752,7 @@ function rosMetricRows(e, arr, first) {
   // (the older whole-period Master $ / Difference $ / Ratio copy / Coverage rows are not shown here: the policy review below uses matched trades on both sides)
   if (e.r === 'FADER') { let MSx = null; try { MSx = rosMissing(e, arr); } catch (x) { MSx = null; }
     if (MSx) { add('Eligible: all source tickets (same symbols)', MSx.broad ? String(MSx.broad) : '–', MSx.broad || NaN, undefined, '', 'Every master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open.');
-      add('Copied % of all source tickets', MSx.broad ? pct(MSx.broadCopied / MSx.broad) : '–', MSx.broad ? MSx.broadCopied / MSx.broad : NaN, 'high', '', 'Copied master trades ÷ all source tickets of the same source magic on the same symbols. Next to the coverage % against the known-eligible population.'); }
+      add('Copied % of all source tickets', MSx.broad ? pct(MSx.broadCopied / MSx.broad) : 'unavailable', MSx.broad ? MSx.broadCopied / MSx.broad : NaN, 'high', '', 'Copied master trades ÷ all source tickets of the same source magic on the same symbols. Next to the coverage % against the known-eligible population.'); }
     const MM = rosMasterSummary(e); add('Masters of this fader', String(MM.count), MM.count, undefined, MM.multiple ? 'warn' : '', MM.text + ' · net by master: ' + MM.netText + (MM.flags.length ? ' · ' + MM.flags.join('; ') : '')); }
   { const O = rosOpenOf(e), LV = rosLiveOf(e), isR = rosIsRoute(e), sfx = isR ? ' (this route)' : '';
     add('Open positions' + sfx, O.shown ? String(O.n) : O.snap.state === 'stale' ? 'stale' : 'unknown', O.shown ? O.n : NaN, undefined, O.shown ? '' : 'muted', rosOpenWhy(e, O));
@@ -5680,7 +6117,7 @@ function rosSecCapture(e, arr, box) {
   const mt = R.cap.tickets ? rosFirstCopies(R) : []; const sM = mt.length ? stats(mt) : null;
   box.appendChild(rosMini([{ l: '' }, { l: '', num: 1 }], [
     { cells: ['Matched master tickets (each counted once)', C.tickets] },
-    { cells: ['Coverage % (distinct master trades copied ÷ eligible master trades)', MS && MS.cands ? pc(MS.copied / MS.cands) + '  (' + MS.copied + ' of ' + MS.cands + ' · eligible since ' + (Number.isFinite(MS.since) ? fmtTime(MS.since) : '–') + ')' : '–'] },
+    { cells: ['Coverage % (distinct master trades copied ÷ eligible master trades)', MS && MS.cands ? pc(MS.copied / MS.cands) + '  (' + MS.copied + ' of ' + MS.cands + ' · eligible since ' + (Number.isFinite(MS.since) ? fmtTime(MS.since) : '–') + ')' : MS ? 'unavailable (0 of 0 eligible master trades)' : '–'] },
     { cells: ['Matched master net $', C.tickets ? rosM(C.mnet) : '–'] },
     { cells: ['Matched first-copy net $ (earliest base copy of each)', C.tickets ? rosM(C.fnet) : '–'] },
     { cells: ['Loss captured % (first copies only)', Number.isFinite(C.capture) ? { t: pc(C.capture), c: signCls(C.capture) } : C.note] },
@@ -5804,8 +6241,8 @@ function rosReviewRows(ents, arrs) {
   add('All closed orders: average win / loss · closed drawdown (common dates)', SA.map((s) => (s ? money(s.avgWin) + ' / ' + money(s.avgLoss) + ' · DD ' + money(s.maxDD > 0 ? -s.maxDD : 0) : '–')), 'Context only: includes extras, unmatched and pre-window orders, so it is NOT the population of the matched net above');
   add('Floating drawdown — whole account, common dates', ents.map((e) => { const q = has ? rosEquityRange(e.a, cf, ct) : null; return q && q.n ? 'equity drawdown ' + money(-q.maxDD) + ' · worst floating ' + money(q.worstFl) : '–'; }), 'From the 5-minute account snapshots in the common dates. The collector records floating P/L per account, never per magic, so this includes every EA on the account and is not comparable with the closed figures above.');
   add('Coverage — master trades since the first copy', ['', ''], '', null, true);
-  add('Common dates: eligible · copied · unexplained missing', MC.map((m) => (m ? m.cands + ' · ' + m.copied + ' · ' + m.unexplained.length + (m.cands ? ' (' + pct(m.copied / m.cands) + ' copied)' : '') : '–')), 'Master trades opened in the common dates (since the first copy) / copied / missing with no explanation (BASE excluded, entry age, offline and order-error explanations removed)');
-  add('Whole selected dates (as on the card)', MF.map((m) => (m ? m.cands + ' eligible · ' + m.copied + ' copied' + (m.cands ? ' (' + pct(m.copied / m.cands) + ')' : '') : '–')), 'The card\'s "Copied %": same population but from the first copy to the end of the selected dates, so it can differ from the common-date line above');
+  add('Common dates: eligible · copied · unexplained missing', MC.map((m) => (m ? m.cands + ' · ' + m.copied + ' · ' + m.unexplained.length + (m.cands ? ' (' + pct(m.copied / m.cands) + ' copied)' : ' (coverage unavailable: 0 eligible)') : '–')), 'Master trades opened in the common dates (since the first copy) / copied / missing with no explanation (BASE excluded, entry age, offline and order-error explanations removed)');
+  add('Whole selected dates (as on the card)', MF.map((m) => (m ? m.cands + ' eligible · ' + m.copied + ' copied' + (m.cands ? ' (' + pct(m.copied / m.cands) + ')' : ' (coverage unavailable: 0 eligible)') : '–')), 'The card\'s "Copied %": same population but from the first copy to the end of the selected dates, so it can differ from the common-date line above');
   return { rows, ok, kind };
 }
 // master trades (closed in the dates + still open) per master strategy
@@ -6000,9 +6437,9 @@ const ROS_BLOCK_HEADS = ['Matched master tickets', 'Coverage: copied master trad
   'Not in the matched set $', 'Total fader net $', 'Closed DD, matched first copies', 'Net ÷ closed DD, matched first copies', 'Trading days', 'Baskets', 'Floating DD of this route', 'Parent links'];
 function rosRouteBlock(e, r) {
   const fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null), pcn = (v) => (Number.isFinite(v) ? v * 100 : null);
-  if (e.r !== 'FADER' || !r.n) return ROS_BLOCK_HEADS.map(() => null);
+  if (e.r !== 'FADER' || !r.n) { const z = ROS_BLOCK_HEADS.map(() => null); if (e.r === 'FADER') z[ROS_BLOCK_HEADS.indexOf('Coverage %')] = 'unavailable'; return z; }   // a route with no closed order has no eligible population to measure
   const X = rosRouteStats(e, r.arr), C = X.C, R = X.R, MS = X.MS;
-  return [C.tickets, MS ? MS.copied : null, MS ? MS.cands : null, MS && MS.cands ? MS.copied / MS.cands * 100 : null, MS && Number.isFinite(MS.since) ? fmtTimeS(MS.since) : '', MS ? MS.defect : null,
+  return [C.tickets, MS ? MS.copied : null, MS ? MS.cands : null, MS && MS.cands ? MS.copied / MS.cands * 100 : MS ? 'unavailable' : null, MS && Number.isFinite(MS.since) ? fmtTimeS(MS.since) : '', MS ? MS.defect : null,
     fin(C.mnet), fin(C.fnet), pcn(C.capture), C.note, pcn(C.captureAll), pcn(C.captureX),
     fin(C.repNet), fin(C.pwNet), fin(C.xmatched), fin(C.legsNet),
     C.pwOnlyParents, fin(C.pwOnlyNet), C.pwOnlyParents ? fin(C.pwOnlyMaster) : null, pcn(C.pwOnlyCapture),
@@ -6028,7 +6465,7 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
   const filt = ['account', 'campaign', 'magic', 'comment', 'symbol', 'side', 'category', 'faderType'].filter((k) => state[k]).map((k) => k + '=' + state[k]).join(' · ') || 'none';
   return [
     ['Dashboard build', DASH_BUILD], ['Roster order (Sort by)', rosSortLabel() + ' — the rows below are in this order'], ['Filters by result', ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== '') && !(/Fc$/.test(k) && ROS.mode !== 'faders')).map(([k, l]) => l + (ROS.flt[k].min !== '' ? ' ≥ ' + ROS.flt[k].min : '') + (ROS.flt[k].max !== '' ? ' ≤ ' + ROS.flt[k].max : '')).join('; ') || 'none'], ['Ranking populations', 'matched first copies = the earliest base copy of each master trade the route copied (comparable route view); all orders = every closed order of the route. Columns for both are in this sheet.'], ['Exported (your computer clock)', new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC'], ['All times in this workbook', 'broker server time as written in the MT4 files, to the second'],
-    ['Data source', srcLabel()], ['Refresh status', refreshText()], ['Data generation (manifest)', man ? (man.generatedUtc || man.generatedAt || '') + (man.machine ? ' · ' + man.machine : '') : (SOURCE && SOURCE.kind === 'manual' ? 'no manifest (manual import)' : 'no manifest' + (SOURCE && SOURCE.manifestError ? ' (' + SOURCE.manifestError + ')' : ''))], ['Manifest declared trades', man && man.trades !== undefined ? man.trades : ''],
+    ['Data source', srcLabel()], ['Refresh status', refreshText()], ['Data generation (manifest)', man ? (man.generatedUtc || man.generatedAt || '') + (man.machine ? ' · ' + man.machine : '') : (SOURCE && SOURCE.kind === 'manual' ? 'no manifest (manual import)' : 'no manifest' + (SOURCE && SOURCE.manifestError ? ' (' + SOURCE.manifestError + ')' : ''))], ['Generation age at export', genAgeText(genAgeInfo())], ['Manifest declared trades', man && man.trades !== undefined ? man.trades : ''],
     ['Trade files loaded', DB.files.filter((f) => f.kind === 'trades').length + ' (archive copies: ' + DB.files.filter((f) => f.kind === 'trades' && /^archive_/i.test(f.name)).length + ')'], ['Closed trades loaded (unique account + ticket)', DB.trades.length],
     ['Current trade files · current rows', DB.files.filter((f) => f.kind === 'trades' && !f.arch).length + ' files · ' + (DB.gen.market === undefined ? '' : DB.gen.market) + ' market rows (manifest declares ' + (Number.isFinite(DB.gen.declared) ? DB.gen.declared : 'nothing') + ')'],
     ['Drive listing', SOURCE && SOURCE.listing ? SOURCE.listing.returned + ' records in ' + SOURCE.listing.pages + ' pages · ' + SOURCE.listing.distinct + ' distinct Drive ids · repeated ids counted once: ' + SOURCE.listing.repeats.length + ' · file names with two Drive ids: ' + (((SOURCE.nameClashes || []).map((c) => c.name + (c.identical ? ' (identical)' : ' (DIFFERENT)')).join(', ')) || 'none') : 'not a Drive read'],
@@ -6049,9 +6486,9 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
 }
 function rosterXlsx(rows) {
   const t = (e) => (ROSTER.pretty && ROSTER.pretty[e.t]) || e.t, fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null), tm = (v) => (Number.isFinite(v) && v > 0 ? fmtTimeS(v) : '');
-  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does', 'Roster entry', 'Scope of the activity and open columns', 'Fader last trade, all routes (server time)', 'Open positions attributed', 'Floating P/L attributed', 'Open positions without a P/L value', 'Open positions of the whole fader', 'Floating P/L of the whole fader', 'Open snapshot (server time)', 'Open snapshot trading hours behind', 'Open snapshot state', 'Eligible: all source tickets (same symbols)', 'Copied of all source tickets', 'Copied % of all source tickets', 'Masters of this fader', 'Master list', 'Master relationship flags', 'Pending historical references (fader)']);
+  const heads = ['Route key', 'Terminal', 'Receiver account', 'Fader / magic', 'Source account', 'Master magic', 'Role', 'Name', 'Label', 'Source masters (roster)', 'Followed by', 'Status', 'Orders', 'Net $ (all orders)', 'Win %', 'Profit factor', 'Expectancy', 'Closed DD, all orders', 'Net ÷ closed DD, all orders', 'Avg win ÷ avg loss', 'Trades to reach loss threshold (' + rosLossX() + ')', 'Trades to reach profit target (' + rosProfX() + ')', 'First trade (own fills)', 'Last trade', 'Last closed trade, all loaded data (server time)', 'Last entry, all loaded data (server time)', 'Hours since last trade (weekends left out)', 'Alive verdict', 'Master last trade (server time)'].concat(ROS_BLOCK_HEADS, ['What it does', 'Roster entry', 'Scope of the activity and open columns', 'Fader last trade, all routes (server time)', 'Open positions attributed', 'Floating P/L attributed', 'Open positions without a P/L value', 'Open positions of the whole fader', 'Floating P/L of the whole fader', 'Open snapshot (server time)', 'Open snapshot trading hours behind', 'Open snapshot state', 'Eligible: all source tickets (same symbols)', 'Copied of all source tickets', 'Copied % of all source tickets', 'Masters of this fader', 'Master list', 'Master relationship flags', 'Pending historical references (fader)', 'New route (first trade within 14 days of the newest data)', 'Result not verified because']);
   const out = rows.map((r) => { const e = r.e, sx = r.sx;
-    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e._observed ? '' : e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLiveOf(e), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '', e._observed ? 'observed (not in the roster; settings unknown)' : 'configured', ...((O, FV) => [rosIsRoute(e) ? 'route: ' + rosRouteName(e) : 'whole fader / magic', tm(FV.last), O.shown ? O.n : null, O.shown && O.n ? fin(O.pnl) : null, O.shown ? O.noPnl : null, O.shown ? O.whole.n : null, O.shown && O.whole.n ? fin(O.whole.pnl) : null, tm(O.snap.at), fin(Number.isFinite(O.snap.ageH) ? +O.snap.ageH.toFixed(2) : NaN), O.snap.state])(rosOpenOf(e), rosLive(e.a, e.m)), ...((MX, MM) => [MX ? MX.broad : null, MX ? MX.broadCopied : null, MX && MX.broad ? fin(MX.broadCopied / MX.broad * 100) : null, MM ? MM.count : null, MM ? MM.text : '', MM ? MM.flags.join('; ') : '', PENDING && e.r === 'FADER' ? PENDING.byAM.get(e.a + '|' + e.m) || 0 : null])(e.r === 'FADER' && r.n ? (() => { try { return rosMissing(e, r.arr); } catch (x) { return null; } })() : null, e.r === 'FADER' ? rosMasterSummary(e) : null)]; });
+    return [rosKey(e), t(e), e.a, e.m, e._pa !== undefined ? e._pa : '', e._pm !== undefined ? e._pm : '', e.r, e.n, e.l, e._observed ? '' : e.src || '', e.fby || '', e.st ? e.st[0] : '', r.n, r.n ? fin(r.net) : null, sx ? fin(sx.winRate * 100) : null, sx ? fin(sx.pf) : null, sx ? fin(sx.exp) : null, r.n ? fin(r.dd > 0 ? -r.dd : 0) : null, fin(r.eff), fin(r.payoff), fin(r.tlN), fin(r.tpN), tm(r.first), tm(r.last), ...((L, M) => [tm(L.lastClose), tm(L.lastOpen), fin(Number.isFinite(L.ageH) ? +L.ageH.toFixed(2) : NaN), L.word, M ? tm(M.L.last) : ''])(rosLiveOf(e), e.r === 'FADER' ? rosMasterLive(e) : null), ...rosRouteBlock(e, r), e.d || '', e._observed ? 'observed (not in the roster; settings unknown)' : 'configured', ...((O, FV) => [rosIsRoute(e) ? 'route: ' + rosRouteName(e) : 'whole fader / magic', tm(FV.last), O.shown ? O.n : null, O.shown && O.n ? fin(O.pnl) : null, O.shown ? O.noPnl : null, O.shown ? O.whole.n : null, O.shown && O.whole.n ? fin(O.whole.pnl) : null, tm(O.snap.at), fin(Number.isFinite(O.snap.ageH) ? +O.snap.ageH.toFixed(2) : NaN), O.snap.state])(rosOpenOf(e), rosLive(e.a, e.m)), ...((MX, MM) => [MX ? MX.broad : null, MX ? MX.broadCopied : null, MX && MX.broad ? fin(MX.broadCopied / MX.broad * 100) : e.r === 'FADER' ? 'unavailable' : null, MM ? MM.count : null, MM ? MM.text : '', MM ? MM.flags.join('; ') : '', e.r === 'FADER' ? (Number.isFinite(pendingFader(e.a, e.m)) ? pendingFader(e.a, e.m) : 'not checked') : null])(e.r === 'FADER' && r.n ? (() => { try { return rosMissing(e, r.arr); } catch (x) { return null; } })() : null, e.r === 'FADER' ? rosMasterSummary(e) : null), ...((L) => [e.r === 'FADER' ? (L.isNew ? 'NEW' : '') : '', e.r === 'FADER' ? L.un.join('; ') : ''])(rosLabels(e, r.first, undefined, !r.n))]; });
   const sheets = [{ name: 'Roster ' + ROS.mode, headers: heads, rows: out }];
   let kids = 0; for (const r of rows) kids += r.arr.length; let note;
   if (ROS.mode === 'faders' && kids <= 150000) { const tr = []; for (const r of rows) if (r.arr.length) for (const x of rosTicketRows(r.e, r.arr)) tr.push(x); sheets.push({ name: 'Tickets', headers: ROS_TICKET_HEADS, rows: tr }); note = tr.length + ' child orders, one row each, with the bucket they are counted in'; }
@@ -6065,6 +6502,8 @@ function rosterCard(e, arr, CB, mode, first) {
   ti.appendChild(el('div', { class: 'ros-name' }, rosterTitle(e))); ti.appendChild(el('div', { class: 'muted' }, (ROSTER.pretty[e.t] || e.t) + ' · account ' + e.a));
   top.appendChild(ti); const tr2 = el('div', { class: 'ros-topr' }); { const ref = rosLiveIndex().ref, ageD = Number.isFinite(first) && Number.isFinite(ref) ? (ref - first) / 86400000 : NaN;   // the roster's fixed 'NEW TEST' flag (353 of 560 faders) said nothing about age: the first trade date does
     if (Number.isFinite(first)) tr2.appendChild(el('span', { class: 'badge' + (ageD <= 14 ? ' stale' : ''), title: 'Date of the first trade of ' + (rosIsRoute(e) ? 'this route' : 'this magic on this account') + ' in the loaded data (any period); NEW = within 14 days of the newest data.' + (e.nw ? ' The roster export also carries a fixed "new test" note for this entry; it is not recalculated and says nothing about age.' : '') }, (ageD <= 14 ? 'NEW · ' : 'first trade ') + fmtDate(first))); }
+  { const L = rosLabels(e, first, undefined, !arr.length); if (L.un.length) tr2.appendChild(el('span', { class: 'badge ros-lv-unv', title: 'NOT VERIFIED: ' + L.un.join('; ') + '. A separate label from NEW (NEW only says how recent the first trade is) and from the status line below (heartbeats in the Experts logs).' }, 'NOT VERIFIED'));
+    if (e.nw) tr2.appendChild(el('span', { class: 'badge', title: 'The roster file carries this fixed note for the entry. It is not recalculated and says nothing about age or quality.' }, 'roster note: ' + String(e.nw).slice(0, 24))); }
   const isSel = ROS.cmp.includes(rosKey(e)); if (isSel) card.classList.add('ros-sel'); tr2.appendChild(toggleBtn('Compare', isSel, (v) => rosToggleCompare(e, v), 'Pick two cards to compare them side by side: results, same-parent comparison, a combined profit chart and which settings differ')); top.appendChild(tr2); card.appendChild(top);
   const idl = el('div', { class: 'ros-id' }); idl.appendChild(el('span', { class: 'muted' }, e.r === 'FADER' ? 'Fader' : 'Magic')); idl.appendChild(el('strong', null, e.m));
   let evRes = null; if (mode !== 'history') evRes = rosStatusRow(e);
@@ -6123,8 +6562,8 @@ function rosterCard(e, arr, CB, mode, first) {
     tl('Days traded', String(rosSecDays(arr)), '', 'Distinct days with at least one closed trade in the selected period', true);
     if (mode === 'faders') {
       tl('Master trades copied', String(rosParents(e, arr).size), '', 'Distinct source (master) trades this fader copied, by source account + source ticket. More parents = more independent evidence.', true);
-      { const MS = rosMissing(e, arr); tl('Copied % · all source tickets', MS.broad ? pct(MS.broadCopied / MS.broad) : '–', '', MS.broad ? MS.broadCopied + ' of ' + MS.broad + ' source tickets were copied. Population: EVERY master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open. Next to Copied % (known eligible: only the comment bases of copies that succeeded).' : 'No master trades linked to this entry in this selection', true);
-      tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : '–', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' : 'No master trades linked to this fader in this selection', true); }
+      { const MS = rosMissing(e, arr); tl('Copied % · all source tickets', MS.broad ? pct(MS.broadCopied / MS.broad) : 'unavailable', '', MS.broad ? MS.broadCopied + ' of ' + MS.broad + ' source tickets were copied. Population: EVERY master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open. Next to Copied % (known eligible: only the comment bases of copies that succeeded).' : 'No master trades linked to this entry in this selection', true);
+      tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : 'unavailable', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' : 'No master trades linked to this fader in this selection', true); }
     } else if (mode === 'masters') {
       const conf = e.fby ? e.fby.split(',').filter(Boolean).length : 0; const fn = CB ? CB.reduce((a, x) => a + x.net, 0) : 0, fx = CB ? CB.reduce((a, x) => a + x.xnet, 0) : 0, cn = CB ? CB.reduce((a, x) => a + x.n, 0) : 0, cx = CB ? CB.reduce((a, x) => a + x.xn, 0) : 0;
       tl('Followers in roster', String(conf), '', 'Faders the roster lists as following this master magic. A configured follower may never have copied anything.');
@@ -6547,7 +6986,7 @@ function renderRoster(host, T, opts) {
   host.appendChild(el('p', { class: 'sub' }, help[ROS.mode] + ' Roster updated ' + ROSTER.updated + '. The filters above the tabs (period, account, symbol…) apply to the results.'));
   if (multi) { const got = new Set(rows.map((r) => r.e.m)); const miss = [...wanted].filter((m) => !got.has(m)); host.appendChild(el('p', { class: 'ros-sum' }, wanted.size + ' magic numbers entered · ' + (wanted.size - miss.length) + ' found in this list' + (miss.length ? ' · not found here: ' + miss.join(', ') + ' (try another switch above or Not in roster)' : ''))); }
   { const act = ROS_MEAS.filter(([k]) => ROS.flt[k] && ROS.flt[k].on && (ROS.flt[k].min !== '' || ROS.flt[k].max !== '') && !(/Fc$/.test(k) && ROS.mode !== 'faders')).map(([k, l]) => l + (ROS.flt[k].min !== '' ? ' ≥ ' + ROS.flt[k].min : '') + (ROS.flt[k].max !== '' ? ' ≤ ' + ROS.flt[k].max : ''));
-    host.appendChild(el('p', { class: 'ros-sum', title: 'Matched first copies = the earliest base copy of each master trade the route copied (the comparable population, the same as on the Faders tab, Compare and the Excel export). All orders = every closed order of the route, repeats, PREWIN legs, extras and unmatched orders included. Both are shown on every card.' }, 'Ranked by: ' + rosSortLabel() + (act.length ? ' · filters by result: ' + act.join('; ') : ' · no result filters'))); }
+    host.appendChild(el('p', { class: 'ros-sum', title: 'Matched first copies = the earliest base copy of each master trade the route copied (the comparable population, the same as on the Faders tab, Compare and the Excel export). All orders = every closed order of the route, repeats, PREWIN legs, extras and unmatched orders included. Both are shown on every card.' }, 'Ranked by: ' + rosSortLabel() + (act.length ? ' · filters by result: ' + act.join('; ') : ' · no result filters') + ' · tie convention: orders are taken by close time, orders closed in the same second by ticket, so a drawdown ranking repeats exactly')); }
   if (ROS.mode === 'faders') host.appendChild(el('p', { class: 'ros-sum' }, 'Population: ' + faderPopulation(byAM).text));
   host.appendChild(el('p', { class: 'ros-sum' }, rows.length + ' listed · ' + withT.length + ' with trades in the period · ' + win + ' in profit, ' + (withT.length - win) + ' at a loss · together ' + money(tot)));
   if (ROS.mode !== 'history') { const lc = { ok: 0, warn: 0, bad: 0, none: 0 }; for (const r of rows) lc[r.live.level]++; host.appendChild(el('p', { class: 'ros-sum', title: 'Last trade of each magic in everything loaded (dates do not apply), weekends left out. Trading = within about 3 usual gaps (at least 4 h), Quiet = within 10 usual gaps (at least 24 h), Silent = longer.' }, 'Last trade: ' + lc.ok + ' trading · ' + lc.warn + ' quiet · ' + lc.bad + ' silent · ' + lc.none + ' no trade in the loaded data. Use Sort by → Last trade: oldest first, or Show → Quiet or silent.')); }
