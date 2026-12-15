@@ -58,12 +58,16 @@ function rosOpenIndex() {
   ROS_OPEN = fm; ROS_OPEN_KEY = key; return fm;
 }
 // how current the open-positions snapshot of an account is: TRADING hours (weekends left out) behind the newest terminal data. <= 1 h current, <= 24 h behind (kept, flagged), more = stale, none = unknown.
+let ROS_SNAP = null, ROS_SNAP_KEY = '';
 function rosOpenSnap(account) {
+  const ck = GEN_KEY() + '|' + DB.open.length + '|' + DB.openMeta.size; if (!ROS_SNAP || ROS_SNAP_KEY !== ck) { ROS_SNAP = new Map(); ROS_SNAP_KEY = ck; }
+  const hit = ROS_SNAP.get(account); if (hit) return hit;
   const ref = rosLiveIndex().ref, meta = DB.openMeta.get(account), ev = openEvidence().accounts.get(account);
   const at = meta && Number.isFinite(meta.lastSeen) ? meta.lastSeen : ev && Number.isFinite(ev.at) ? ev.at : NaN;
   const ageH = Number.isFinite(at) && Number.isFinite(ref) ? tradeHours(at, ref) : NaN;
   const known = !!meta || (ev && ev.state === 'zero');
-  return { at, ageH, evidence: ev ? ev.state : 'unknown', state: !known || !Number.isFinite(ageH) ? 'unknown' : ageH <= 1 ? 'current' : ageH <= 24 ? 'behind' : 'stale' };
+  const r = { at, ageH, evidence: ev ? ev.state : 'unknown', state: !known || !Number.isFinite(ageH) ? 'unknown' : ageH <= 1 ? 'current' : ageH <= 24 ? 'behind' : 'stale' };
+  ROS_SNAP.set(account, r); return r;
 }
 const rosOpenSum = (l) => { let p = 0, nn = 0, lots = 0, last = -Infinity; for (const o of l) { if (Number.isFinite(o.pnl)) p += o.pnl; else nn++; lots += o.lots || 0; if (Number.isFinite(o.openTime) && o.openTime > last) last = o.openTime; } return { n: l.length, pnl: p, noPnl: nn, lots, last: last > -Infinity ? last : NaN }; };
 function rosOpenOf(e) {
