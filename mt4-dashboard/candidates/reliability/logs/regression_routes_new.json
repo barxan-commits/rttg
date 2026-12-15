@@ -1,0 +1,251 @@
+[
+ {
+  "route": "48761286|261122206|48761286|261122162",
+  "children": 265,
+  "parents": 265,
+  "first": 5204.57,
+  "master": -5559.97,
+  "capture": 93.61,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 5204.57,
+  "netOfArr": 5204.57,
+  "reconciles": true
+ },
+ {
+  "route": "48761286|261122206|48761286|261122167",
+  "children": 62,
+  "parents": 62,
+  "first": 876.08,
+  "master": -1029.11,
+  "capture": 85.13,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 876.08,
+  "netOfArr": 876.08,
+  "reconciles": true
+ },
+ {
+  "route": "48754085|7713|48754085|260419822",
+  "children": 120,
+  "parents": 120,
+  "first": 135.43,
+  "master": -250.03,
+  "capture": 54.17,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 135.43,
+  "netOfArr": 135.43,
+  "reconciles": true
+ },
+ {
+  "route": "48763182|261129842|48763186|261122304",
+  "children": 24,
+  "parents": 24,
+  "first": 291.75,
+  "master": 204.42,
+  "capture": "Master profitable",
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 291.75,
+  "netOfArr": 291.75,
+  "reconciles": true
+ },
+ {
+  "route": "48763182|261129842|48763186|261122305",
+  "children": 27,
+  "parents": 27,
+  "first": 74.82,
+  "master": -140.1,
+  "capture": 53.4,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 74.82,
+  "netOfArr": 74.82,
+  "reconciles": true
+ },
+ {
+  "route": "48753031|7691|48753031|2604172",
+  "children": 1541,
+  "parents": 886,
+  "first": 958.23,
+  "master": -2443.67,
+  "capture": 39.21,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   604,
+   321.74
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   26,
+   405.58
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": 1685.55,
+  "netOfArr": 1685.55,
+  "reconciles": true
+ },
+ {
+  "route": "48753031|7694|48753031|2604171",
+  "children": 1435,
+  "parents": 1435,
+  "first": -206.05,
+  "master": -166.11,
+  "capture": -124.04,
+  "rep": [
+   0,
+   0
+  ],
+  "pw": [
+   0,
+   0
+  ],
+  "ex": [
+   0,
+   0
+  ],
+  "pwOnly": [
+   0,
+   0
+  ],
+  "await": [
+   0,
+   0
+  ],
+  "unm": [
+   0,
+   0
+  ],
+  "total": -206.05,
+  "netOfArr": -206.05,
+  "reconciles": true
+ },
+ {
+  "unresolved7691": 79,
+  "net": 85.24
+ }
+]

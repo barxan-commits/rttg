@@ -1,0 +1,40 @@
+{
+ "ledger": 1615,
+ "absent_from_closed": 803,
+ "present_in_open_positions": 0,
+ "cited_by_a_loaded_order_comment": 0,
+ "by_evidence": {
+  "JOURNAL_ONLY": 590,
+  "EA_AND_JOURNAL": 148,
+  "EA_ONLY": 65
+ },
+ "accounts": 20,
+ "top_accounts": [
+  [
+   "48750213",
+   191
+  ],
+  [
+   "48737170",
+   165
+  ],
+  [
+   "48735541",
+   155
+  ],
+  [
+   "48763072",
+   46
+  ],
+  [
+   "48757888",
+   32
+  ]
+ ],
+ "pending_counts_csv": {
+  "hinted": 213,
+  "rows_with_hint": 74,
+  "unknown_magic": 590,
+  "total": 803
+ }
+}

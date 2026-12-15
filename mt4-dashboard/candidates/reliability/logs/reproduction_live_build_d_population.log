@@ -1,0 +1,4 @@
+live build v158 (2026-12-10) · generation digest f43d22efe0b5b20f · closed trades 704706
+expected {'configuredAll': 560, 'configuredWithCloses': 526, 'observed': 43, 'expected': 569, 'expected50': 460}
+grouped Faders tab {'n': 509, 'withCloses': 509, 'c50': 405} · Roster {'n': 560, 'withCloses': 526, 'c50': 446}
+split Faders tab {'n': 999, 'withCloses': 999, 'c50': 628} · Roster {'n': 1103, 'withCloses': 999, 'c50': 628}

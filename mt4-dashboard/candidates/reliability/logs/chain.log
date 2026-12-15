@@ -1,0 +1,12 @@
+20:06:02 start /home/user/rttg/mt4-dashboard/candidates/reliability/index.html
+20:06:03 served_hash rc=0 ALL CHECKS PASSED
+20:06:25 smoke rc=0 tabs: 27 problems: 0 page errors total: 0
+20:06:26 scenario rc=0 RESULT: PASS (24 checks) | build v160-f (2026-12-15) | in-page check 12 pass 0 fail
+20:08:01 e_coverage rc=0  ALL CHECKS PASSED 
+20:08:37 digest d rc=0 digest f43d22efe0b5b20f trades 704706 files 258 accounts 65 complete true
+20:09:00 digest f rc=0 digest f43d22efe0b5b20f trades 704706 files 258 accounts 65 complete true
+20:09:00 digest d vs f: IDENTICAL (digest, per-file report, money per account and per account+magic, Feed totals)
+20:09:59 consistency collect rc=0
+20:10:00 consistency check rc=0 RESULT: PASS (102 checks, 63514 comparisons)
+20:14:43 strict release: 20:14:43 base table rc=0: routes 999 PASS 999 FAIL 0 · global requirement failures 0 20:14:43 ALL DONE 
+20:14:43 ALL DONE

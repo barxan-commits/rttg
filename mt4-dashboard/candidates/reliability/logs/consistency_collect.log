@@ -1,0 +1,12 @@
+staged page ready in 22.0 s: 2026-12-13T17:02:03Z · f43d22ef · complete true · 704706 trades · 258 files
+20:09:23 loaded v160-f (2026-12-15) 2026-12-13T17:02:03Z f43d22efe0b5b20f trades 704706 population {"cfgWith":526,"obsWith":43,"cfgNone":34,"cfgNoCopy":60,"withCloses":569}
+20:09:23 pending references loaded
+20:09:26 grouped feed rows 569 ms 3299
+20:09:31 grouped roster cards 603 ms 4830
+20:09:35 grouped workbook saved ms 3662
+20:09:38 split feed rows 999 ms 3260
+20:09:44 split roster cards 1103 ms 6231
+20:09:48 split workbook saved ms 3871
+20:09:54 compare pairs 53 ms 6347
+20:09:59 in-page full check 12 pass 0 fail 6 info ms 4371
+20:09:59 page errors 0 []

@@ -21,7 +21,7 @@ P.rep("""    <div id="dataChange" class="warn" hidden></div>
 """, """    <div id="dataChange" class="warn" hidden></div>
     <div id="cons" class="gen-box cons" hidden></div>
 """, name='html: consistency box')
-P.rep(""".ros-cov { color: var(--warn-ink);""", """.cons { padding: 6px 14px; } .cons summary { cursor: pointer; } .cons table { border-collapse: collapse; margin: 6px 0; } .cons td, .cons th { padding: 2px 10px 2px 0; text-align: left; vertical-align: top; font-size: 12px; } .cons .c-id { color: var(--muted, #666); }
+P.rep(""".ros-cov { color: var(--warn-ink);""", """.cons { padding: 6px 14px; } .cons summary { cursor: pointer; } .cons table { border-collapse: collapse; margin: 6px 0; width: 100%; } .cons td, .cons th { padding: 2px 10px 2px 0; text-align: left; vertical-align: top; font-size: 12px; white-space: normal; overflow-wrap: anywhere; } .cons td:nth-child(2) { width: 34%; } .cons td:first-child { white-space: nowrap; } .cons .c-id { color: var(--muted, #666); }
 .ros-cov { color: var(--warn-ink);""", name='css')
 
 # ---- row-only entry points of the two engines (no DOM, no globals changed by the caller)

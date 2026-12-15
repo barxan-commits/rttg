@@ -1,0 +1,26 @@
+{
+ "build": "v160-f (2026-12-15)",
+ "observed": 43,
+ "observedKeysAlsoInRosterLists": [
+  {
+   "k": "1420790397|3612",
+   "lists": [
+    "masters",
+    "history"
+   ]
+  },
+  {
+   "k": "1420790397|1246",
+   "lists": [
+    "masters",
+    "history"
+   ]
+  }
+ ],
+ "observedNotResolvedToObserved": [],
+ "configuredChecked": 526,
+ "configuredNotResolved": [],
+ "syntheticKey": "1420790397|3612",
+ "syntheticResolvesToObserved": true,
+ "mastersModeReturnsRosterEntry": true
+}

@@ -1,0 +1,86 @@
+A. no ledger, no staged evidence
+  generation 16951c17bbc36726 703714 trades; unmapped 48745285,48764299,48764300,7013972,48755851,48762327,48765742
+  ok: complete generation, no staged trades
+  ok: header names the coverage gap: coverage: 7 unmapped sources, 3 not syncing ⚠
+    Not proven complete: 7 unmapped source(s), 3 terminal(s) not syncing, 2 account(s) with files but no trades. Routes and accounts that touch these gaps are marked incomplete and are not verified result
+    Data cutoffnewest closed trade 2026-12-11 23:50:03 (server time) · build 2026-12-13T09:22:02Z · generation 2026-12-13T09:22:02Z 16951c17
+    Reference ledgernone loaded: PROOF UNAVAILABLE (the page cannot check the generation against an independent list)Load a reference ledger (CSV)…
+    Unmapped sources7: 48745285 (HOME), 48764299 (HOME), 48764300 (HOME), 7013972 (HOME), 48755851 (VPS), 48762327 (VPS), 48765742 (VPS) · the sync does not collect them, so their trades are NOT in this d
+    Terminals not syncing / stale / inactive3 / 23 / 42 (same rules as the Health tab)
+    Accounts with files but no trades2
+    Same-ticket conflicts0
+    Excluded magic numbers (this browser)0
+    Copy orders with no master linknot counted yetCount them
+    Exception listone new CSV for the day (no existing export is changed)Save the exceptions (CSV)
+    Pending historical referencesnone loaded (optional: a CSV with account, magic_hint, unconfirmed_references: ticket numbers seen in EA or journal logs that have no broker record yet. Aggregate counts o
+    Staged broker evidencenone (optional, private staging only: broker closes that are checked for duplicates and eligibility and can be shown next to the published data)Load a broker evidence file (CSV)…
+  ok: ledger row says PROOF UNAVAILABLE without a ledger
+  ok: unmapped sources listed: 48745285,48764299,48764300,7013972,48755851,48762327,48765742
+  ok: data cutoff shown
+  ok: staged evidence: none by default
+  ok: exceptions file saved: mt4_exceptions_20261213T092202.csv
+  exception rows by type: {"PROOF_UNAVAILABLE":1,"UNMAPPED_SOURCE":7,"STALE_SYNC":23,"NOT_SYNCING":3,"NO_TRADES_LOADED":2,"UNASSIGNED_ORDERS":33,"AFFECTED_ROUTE":27,"AFFECTED_ROUTE_UNASSIGNED":33}
+  ok: exceptions: PROOF_UNAVAILABLE x1, UNMAPPED_SOURCE x7
+  ok: stale and not-syncing terminals are listed as exceptions
+B. reference ledger (ticket_layers.csv)
+  ledger 1615 tickets; present 0 absent 1615 accounts 24
+  ok: every ledger ticket still absent: 1615 of 1615
+  ok: per-account ledger counts equal the file (24 accounts)
+  ok: ledger row: Reference ledgerdeaeb914-ticket_layers.csv · 1,615 tickets on 24 accounts → in the data: 0 · still absent: 1,615Load another ledger…Remove
+  ok: verdict line names the 1,615 absent tickets
+  ok: header shows 1,615 ledger tickets absent
+  exception rows by type: {"UNMAPPED_SOURCE":7,"STALE_SYNC":23,"NOT_SYNCING":3,"NO_TRADES_LOADED":2,"LEDGER_ABSENT":1615,"UNASSIGNED_ORDERS":33,"AFFECTED_ROUTE":642,"AFFECTED_ROUTE_UNASSIGNED":33}
+  ok: exceptions: LEDGER_ABSENT x1615, no PROOF_UNAVAILABLE
+  ok: affected routes listed: 642 (+33 unassigned)
+C. staged broker evidence: eligibility and duplicates
+  staged: {"name":"c9618ad8-P411_confirmed_312.csv","total":312,"eligible":312,"rejected":[],"nrej":0,"want":false,"shown":0,"notInLedger":0,"acc":[["48761286",302,164.74],["48765667",10,8.86]]}
+  ok: 312 lines, 312 eligible, 0 rejected
+  ok: default OFF: nothing shown
+  ok: every staged row is in the ledger
+  ok: staged net T30 +164.74 and T44 +8.86
+  negative file: eligible 1 rejected 7
+  ok: rejected: published
+  ok: rejected: net identity
+  ok: rejected: close before open
+  ok: rejected: unknown account
+  ok: rejected: currency
+  ok: rejected: not market
+  ok: rejected: duplicate
+  ok: exactly the one valid row stays eligible
+  ok: real file again: 312 eligible
+D. staged evidence ON: reload, totals, exports switched off
+  ON: {"trades":704026,"staged":312,"digest":"0da192924155cc16","lc":{"present":0,"staged":312,"absent":1303},"file":[["staged_c9618ad8-P411_confirmed_312.csv",312,312,0]]}
+  ok: complete, +312 staged trades (704026 vs 703714)
+  ok: the content digest changes while staged trades are shown
+  ok: T30 account: +302 closes, net +164.74
+  ok: T44 account: +10 closes, net +8.86 (parents once, children separate)
+  ok: T44 arm 41401 changes by -22.64 (each fader on its own)
+  ok: T44 arm 41407 changes by -22.64 (each fader on its own)
+  ok: T44 arm 41412 changes by -22.64 (each fader on its own)
+  ok: T44 arm 41414 changes by -22.64 (each fader on its own)
+  ok: T44 arm 41415 changes by -22.64 (each fader on its own)
+  ok: ledger: 312 now present only through staged evidence, 1303 still absent
+  ok: banner: STAGED broker evidence "c9618ad8-P411_confirmed_312.csv" is inside every figure below (312 trades). It is NOT in the pub
+  ok: header says 312 STAGED trades included
+  ok: no ticket conflicts introduced
+  ok: a table export is refused while staged evidence is shown: Staged broker evidence is included in these figures (312 trades that are NOT in the published genera
+  ok: the roster Excel export is refused as well while staged evidence is shown
+  ok: the coverage-gaps table can still be exported (diagnostic): mt4_coverage_gaps.csv
+  ok: the exception list can still be saved (diagnostic)
+  exception rows by type (ON): {"UNMAPPED_SOURCE":7,"STALE_SYNC":23,"NOT_SYNCING":3,"NO_TRADES_LOADED":2,"LEDGER_ABSENT":1303,"LEDGER_STAGED_ONLY":312,"UNASSIGNED_ORDERS":37,"AFFECTED_ROUTE":608,"AFFECTED_ROUTE_UNASSIGNED":37}
+  ok: exceptions: LEDGER_STAGED_ONLY x312, LEDGER_ABSENT x1303
+  ok: Refresh while ON: still 312 staged, still complete (nothing changed: no rebuild)
+E. OFF again: back to the published generation
+  ok: same digest 16951c17bbc36726 and 703714 trades as before: nothing of the staged rows is left
+  ok: no staged banner or header text
+E2. files that cannot be used are refused with a reason, nothing changes
+  ok: a ledger without a ticket column is refused: That ledger cannot be used: the file needs the columns "account" and "ticket" (found: account, evidence)
+  ok: an empty ledger is refused: That ledger cannot be used: the file has no data rows
+  ok: BOM + semicolon ledger: 1 ticket, 1 duplicate line ignored, 1 unusable line counted
+  ok: evidence without the needed columns is refused: That evidence file cannot be used: missing column(s): type, open_time, close_time, symbol, lots, commission, s
+  ok: a refused evidence file leaves the loaded evidence as it was
+F. roster: incomplete routes are marked, filter works
+  roster faders: cards 603 with the chip 387 · covbad 387 · covok 216 · ⚠ Source coverage incomplete: not a verified result · account 48761286: 302 ticket(s) of the reference ledger are absent from the loaded data
+  ok: chip count = "incomplete" filter; incomplete + complete = all cards
+
+ALL CHECKS PASSED

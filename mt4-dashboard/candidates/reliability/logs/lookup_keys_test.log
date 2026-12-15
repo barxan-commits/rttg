@@ -1,0 +1,2 @@
+build v160-f (2026-12-15) | observed faders 43 | of them also in roster masters / history lists: 2 [{"k":"1420790397|3612","lists":["masters","history"]},{"k":"1420790397|1246","lists":["masters","history"]}] | configured faders with closes checked 526
+RESULT: PASS (every two-part key resolves to the entry of its own population on the Faders tab, also when the key exists in masters / copiers / history)

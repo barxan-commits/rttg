@@ -1,0 +1,29 @@
+file SHA-256 (what the report quotes): 22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa
+  plain: dashboard file SHA-256 22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa (2,230,210 bytes) · label v160-f (2026-12-15)
+  ok: plain: the page shows the SHA-256 of the file (22a4fc962cbe8473…)
+  ok: plain: main script and roster data fingerprints equal the ones computed from the file (de0910cae1ae… / 36559f3517ca…)
+  ok: plain: 2230210 bytes, shim tag absent
+  ok: plain: no page error
+  shim: dashboard file SHA-256 22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa (2,230,210 bytes; the offline connector tag was taken out befo
+  ok: shim: the page shows the SHA-256 of the file (22a4fc962cbe8473…)
+  ok: shim: main script and roster data fingerprints equal the ones computed from the file (de0910cae1ae… / 36559f3517ca…)
+  ok: shim: 2230210 bytes, shim tag taken out
+  ok: shim: no page error
+  wrapped: dashboard file SHA-256 22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa (2,230,210 bytes) · label v160-f (2026-12-15)
+  ok: wrapped: the page shows the SHA-256 of the file (22a4fc962cbe8473…)
+  ok: wrapped: main script and roster data fingerprints equal the ones computed from the file (de0910cae1ae… / 36559f3517ca…)
+  ok: wrapped: 2230210 bytes, shim tag absent
+  ok: wrapped: no page error
+  wrappedShim: dashboard file SHA-256 22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa (2,230,210 bytes) · label v160-f (2026-12-15)
+  ok: wrappedShim: the page shows the SHA-256 of the file (22a4fc962cbe8473…)
+  ok: wrappedShim: main script and roster data fingerprints equal the ones computed from the file (de0910cae1ae… / 36559f3517ca…)
+  ok: wrappedShim: 2230210 bytes, shim tag absent
+  ok: wrappedShim: no page error
+  changed: dashboard file SHA-256 53e9b30d4af6cec18cb51edf5f23dca4c32950ca01854f3b77590f8ebad1d4c0 (2,230,210 bytes) · label v160-f
+  ok: a one-byte change is visible in the hash
+  no markers: could not be confirmed: the served page does not contain the markers of this dashboard build (another build, or the host rewrote the page) · whole served text S
+  ok: a served copy without the markers is reported as such (no false match)
+  file://: {"ok":false,"why":"Failed to fetch"}
+  ok: a file:// page cannot read itself again and says so (Failed to fetch)
+
+ALL CHECKS PASSED

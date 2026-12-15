@@ -1,0 +1,96 @@
+{
+ "build": "v160-f (2026-12-15)",
+ "digest": "f43d22efe0b5b20f",
+ "grouped": {
+  "rows": 460,
+  "configured": 446,
+  "observed": 14,
+  "page": {
+   "all": {
+    "Trading": 43,
+    "Quiet": 166,
+    "Silent": 251,
+    "No trades": 0
+   },
+   "configured": {
+    "Trading": 42,
+    "Quiet": 155,
+    "Silent": 249,
+    "No trades": 0
+   },
+   "observed": {
+    "Trading": 1,
+    "Quiet": 11,
+    "Silent": 2,
+    "No trades": 0
+   }
+  },
+  "inheritedFromFader": {
+   "all": {
+    "Trading": 43,
+    "Quiet": 166,
+    "Silent": 251,
+    "No trades": 0
+   },
+   "configured": {
+    "Trading": 42,
+    "Quiet": 155,
+    "Silent": 249,
+    "No trades": 0
+   },
+   "observed": {
+    "Trading": 1,
+    "Quiet": 11,
+    "Silent": 2,
+    "No trades": 0
+   }
+  },
+  "changed": 0
+ },
+ "split": {
+  "rows": 628,
+  "configured": 613,
+  "observed": 15,
+  "page": {
+   "all": {
+    "Trading": 49,
+    "Quiet": 215,
+    "Silent": 364,
+    "No trades": 0
+   },
+   "configured": {
+    "Trading": 48,
+    "Quiet": 204,
+    "Silent": 361,
+    "No trades": 0
+   },
+   "observed": {
+    "Trading": 1,
+    "Quiet": 11,
+    "Silent": 3,
+    "No trades": 0
+   }
+  },
+  "inheritedFromFader": {
+   "all": {
+    "Trading": 102,
+    "Quiet": 200,
+    "Silent": 326,
+    "No trades": 0
+   },
+   "configured": {
+    "Trading": 101,
+    "Quiet": 189,
+    "Silent": 323,
+    "No trades": 0
+   },
+   "observed": {
+    "Trading": 1,
+    "Quiet": 11,
+    "Silent": 3,
+    "No trades": 0
+   }
+  },
+  "changed": 60
+ }
+}

@@ -1,0 +1,11 @@
+unique closed trades 704706 duplicate rows 55638 conflicting copies 0
+ledger 1615 in the data now 812 net -2100.38000000 still absent 803
+still absent by evidence {'JOURNAL_ONLY': 590, 'EA_AND_JOURNAL': 148, 'EA_ONLY': 65}
+now present by evidence {'JOURNAL_ONLY': 47, 'EA_AND_JOURNAL': 168, 'EA_ONLY': 129, 'LOCAL_STATEMENT': 468}
+net of the present tickets by evidence class {'JOURNAL_ONLY': '-902.93000000', 'EA_AND_JOURNAL': '-445.56000000', 'EA_ONLY': '-223.65000000', 'LOCAL_STATEMENT': '-528.24'}
+present with a journal/EA evidence class (not LOCAL_STATEMENT): 344 net -1572.14000000
+those by magic: distinct 25
+evidence rows 312 found in the published data 312 missing 0
+field mismatches (ticket matched): none
+net of the evidence rows 173.60000000  net of the same tickets in the published data 173.60000000
+evidence by account {'48761286': 302, '48765667': 10}

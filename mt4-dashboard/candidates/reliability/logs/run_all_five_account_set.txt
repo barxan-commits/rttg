@@ -1,0 +1,20 @@
+release: rel_base                                          routes 253 PASS 253 FAIL 0 · global requirement failures 0
+release: rel_cut_21_11                                     routes 244 PASS 244 FAIL 0 · global requirement failures 0
+release: rel_cut_23_41                                     routes 253 PASS 253 FAIL 0 · global requirement failures 0
+release: rel_from_dec01                                    routes 249 PASS 249 FAIL 0 · global requirement failures 0
+ranking (8 sorts, T15 pair, Excel, filters)                12485 checks, 0 failures
+cross-account Compare (common window)                      10 pairs, 20 route sides compared, 442 checks, 0 failures
+refresh (Drive + folder, retained generation)              271 checks, 0 failures
+regression: replay_new                                     ran, 462 bytes of observations (reg_replay_new.json)
+regression: routes_new                                     ran, 2742 bytes of observations (reg_routes_new.json)
+regression: open_sibling                                   ran, 298 bytes of observations (reg_open_sibling.json)
+regression: fa_check                                       ran, 1457 bytes of observations (reg_fa_check.json)
+regression: variants_sort                                  ran, 224 bytes of observations (reg_variants_sort.json)
+regression: cutoff_t33                                     ran, 1043 bytes of observations (reg_cutoff_t33.json)
+regression: loader (exploratory scenarios)                 0 page errors; see reg_loader.json
+regression: baskets                                        "partialAtMiddle":6,"wholeEqualsFull":true,"cashEqualsSelectedNet":true,
+regression: audit cache                                    "staleAfterSameCountCorrection":true,"keysDiffer":true
+regression: equity drawdown                                "maxDD":20,"lowerBound":false"maxDD":0,"lowerBound":false"maxDD":20,"lowerBound":false"maxDD":0,"lowerBound":true
+smoke: every tab                                           tabs: 27 problems: 0 page errors total: 0
+DONE rc=0
+RUNALL EXIT 0

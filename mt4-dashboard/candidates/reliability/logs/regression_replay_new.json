@@ -1,0 +1,33 @@
+{
+ "forward": [
+  {
+   "child": "2057133074",
+   "parent": null,
+   "ev": ""
+  },
+  {
+   "child": "2057141218",
+   "parent": "2057125233",
+   "ev": "close-time"
+  }
+ ],
+ "reverse": [
+  {
+   "child": "2057133074",
+   "parent": null,
+   "ev": ""
+  },
+  {
+   "child": "2057141218",
+   "parent": "2057125233",
+   "ev": "close-time"
+  }
+ ],
+ "cutChildren": 419,
+ "orderDependentResults": 0,
+ "evidence": {
+  "unresolved": 79,
+  "prefix": 320,
+  "close-time": 20
+ }
+}

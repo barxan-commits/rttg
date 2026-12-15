@@ -1,0 +1,21 @@
+== population
+generation digest f43d22efe0b5b20f db 704706 cur 704706 build v158 (2026-12-10)
+expected population (configured with closes + observed) 569 configured with closes 526 observed 43
+expected 50+ 460
+-- grouped: feed rows 509 (accounts+faders 509), roster cards 560
+   expected fader keys missing on Feed: 60  on Roster(with closes): 43
+   Feed keys not expected: 0  Roster(with closes) keys not expected: 0
+-- split: feed rows 999 (accounts+faders 569), roster cards 1103
+   expected fader keys missing on Feed: 0  on Roster(with closes): 0
+   Feed keys not expected: 0  Roster(with closes) keys not expected: 0
+-- union_grouped.csv vs page (grouped): fixture rows 569, page rows 509, in fixture not on page 60, on page not in fixture 0
+   field differences (rows): {'copied': 126, 'cands': 28}
+   e.g. copied [(('48745856', '1799012', '', ''), 3479, 3458), (('48745856', '1799202', '', ''), 2680, 2663), (('48747504', '1801012', '', ''), 1918, 1879)]
+   e.g. cands [(('7010188', '77961', '', ''), 17, 9), (('7010188', '77962', '', ''), 17, 9), (('7010229', '77969', '', ''), 49, 48)]
+   missing from page (grouped), first 5: [('48738769', '61012', '', ''), ('48738769', '61013', '', ''), ('48737190', '60007', '', ''), ('48738775', '72003', '', ''), ('48738775', '73002', '', '')]  count by in_roster: Counter({'1': 1})
+-- union_split.csv vs page (split): fixture rows 999, page rows 999, in fixture not on page 0, on page not in fixture 0
+   field differences (rows): none
+== coverage: grouped Feed vs Roster card disagree on 123 of 509 rows
+   fixture rows 126 page disagreements also in fixture 123 | fixture rows not disagreeing on page 3 | page disagreements not in fixture 0
+   of those, values differ from fixture feed/roster numbers: 0
+   fixture test_* equals roster_* on all rows: True

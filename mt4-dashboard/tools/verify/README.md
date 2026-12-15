@@ -181,5 +181,17 @@ historical references (never trades) and an in-page consistency check. These too
 | synthetic cases | `scenario_test.mjs <index.html>` | open children (grouped coverage includes the open children of every route; a sibling route never gets one), unrecognised orders, absent parents, a stale open snapshot, an observed fader, the broader eligibility population: every expected number is derived from the data written in the script |
 | speed | `bench_ui.mjs <index.html> <gen> <out.json> [passes]` and `profile_ui.mjs <index.html> <gen> <out> "<snippet>"` | the page-frozen time of 15 interactions (open tab, switch grouping, sort, page, Show filter, search, global filter), twice in one page; a CPU profile (self and inclusive time) of one interaction |
 
-The fixtures are the expected outputs of a reviewer's local calculation: they are test cases, not an independent proof of the broker history. Results on the real generation 2026-12-13T17:02:03Z are in
-`candidates/reliability/README.md`.
+Further checks written for the reliability review (each reads a frozen generation read-only; none writes a trade, a fill or a P/L figure):
+
+| script | what it proves |
+|---|---|
+| `lookup_keys_test.mjs <index.html> <gen> <out.json>` | on the Faders tab every two-part key (account\|magic) resolves to the entry of its own population (observed fader or roster fader), also when the key exists in the roster's masters / copiers / history lists; exits 1 on a failure |
+| `alive_verdicts.mjs <index.html> <gen> <out.json>` | Trading / Quiet / Silent counts of whole faders, observed-only faders and route rows with 50+ closes, the page's verdict (route's own last trade) next to the verdict every route would inherit from its fader |
+| `dd_convention_check.py <gen files> <ledger2.json> <out.json>` | closed drawdown with the tie convention of the dashboard (close time, then ticket) against orders of the same second added together: how many faders and routes the convention changes; the independent ledger's all-order drawdown equals the walk on every route |
+| `check_recovered.py <gen files> <ticket_layers.csv> <broker evidence csv> <out.json>` | which reference-ledger tickets are in the published generation, their net by evidence class, and a field-by-field comparison of a broker-evidence file (ticket, magic, open / close time, symbol, type, cash) with the published rows |
+| `check_pending_references.py <gen files> <ticket_layers.csv> <pending_counts.csv or ''> <out.json>` | the outstanding references: absent from closed (archive too) and open data, cited by no loaded order comment, counts by evidence class and account |
+
+Notes: `e_coverage_test.mjs` hard-codes the reference-ledger counts of the 2026-12-13T09:22:02Z generation (1,615 absent); on a later generation, in which part of the ledger has been published, ten of its expectations
+fail and the script then stops, by design (it passes 56 of 56 on that generation). `run_all.sh` takes the five-account set as `<feed_dir>`; its release steps use `release_collect.mjs`, which now records card names, chips and counts (an earlier
+version did not, and reported every route as failed on every build). The fixtures are the expected outputs of a reviewer's local calculation: they are test cases, not an independent proof of the broker history.
+Results on the real generation 2026-12-13T17:02:03Z are in `candidates/reliability/FINDINGS.md`.

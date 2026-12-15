@@ -1,0 +1,8 @@
+unique closed trades 704706
+routes with ledger dd_all equal to walk A: 999 of 999
+split rows (all)      rows 999, convention changes 48
+split rows (50+)      rows 628, convention changes 32
+faders (all)          rows 569, convention changes 28
+faders (50+)          rows 460, convention changes 20
+   48753218|261122417|48753218|26041863 n 57 A 26.27 B (same second) 19.74
+   48753218|261122417 n 57 A 26.27 B (same second) 19.74

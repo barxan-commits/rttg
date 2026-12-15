@@ -1,0 +1,17 @@
+routes 999 PASS 999 FAIL 0 · global requirement failures 0
+  feed     PASS 999  FAIL 0  n/a 0
+  roster   PASS 999  FAIL 0  n/a 0
+  compare  PASS 994  FAIL 0  n/a 5
+  excel    PASS 999  FAIL 0  n/a 0
+largest dollar difference over all routes: 0.00
+ROUTE SETS  ledger 999 routes with orders (383645 orders, net -161440.94)
+  configured                857 routes, 347482 orders, net -156418.25   Feed 857 · Roster card with orders 857 · workbook row with orders 857
+  configured, unassigned     97 routes,  34144 orders, net   -7924.38   Feed 97 · Roster card with orders 97 · workbook row with orders 97
+  observed                   43 routes,   1417 orders, net    2982.97   Feed 43 · Roster card with orders 43 · workbook row with orders 43
+  observed, unassigned        2 routes,    602 orders, net     -81.28   Feed 2 · Roster card with orders 2 · workbook row with orders 2
+  Feed 999 rows · Roster 1103 cards (999 with orders, 104 idle configured routes; 1103 cards counted, duplicates 0) · workbook 1103 rows (999 with orders, 104 idle; duplicate rows 0)
+  missing / unexpected per surface (Feed, Roster, workbook): {'feed': (0, 0), 'roster': (0, 0), 'excel': (0, 0)} · Feed == Roster-with-orders == workbook-with-orders == ledger: True
+  grand totals (orders, net): ledger (383645, -161440.94) · feed (383645, -161440.9400000002) · roster cards (None, -161440.94000000012) · workbook (383645, -161440.94000000026)
+  routes populated on a surface but unknown to the ledger: 0
+workbook of all routes: Roster rows 1103 · Info: routes 1103.0 · child orders 383645.0 · Tickets sheet: NOT included: 383645 child orders is too many for one workbook; filter the roster to the routes you need (at most 150,00
+per-account workbooks read: 56 · routes with tickets read back: 999 of 999 with orders · notes: none

@@ -1,0 +1,408 @@
+{
+ "snippet": "state.tab='magic'; state.symbol=''; syncFilterInputs(); render();",
+ "ms": 5543,
+ "self": [
+  [
+   "faderOf :1373",
+   925655
+  ],
+  [
+   "masterExtra :2200",
+   703220
+  ],
+  [
+   "groupBy :1615",
+   622700
+  ],
+  [
+   "stats :1544",
+   366895
+  ],
+  [
+   "render :6606",
+   321773
+  ],
+  [
+   "ticketIndex :2143",
+   254111
+  ],
+  [
+   "baskets :1656",
+   208771
+  ],
+  [
+   "lineChart :1859",
+   122552
+  ],
+  [
+   "(anonymous) :2039",
+   87825
+  ],
+  [
+   "(anonymous) :1618",
+   79929
+  ],
+  [
+   "(anonymous) :2636",
+   70913
+  ],
+  [
+   "buildRow :2637",
+   69570
+  ],
+  [
+   "syncFilterInputs :6561",
+   68381
+  ],
+  [
+   "(anonymous) :1492",
+   62248
+  ],
+  [
+   "healthModel :4417",
+   62072
+  ],
+  [
+   "commentOf :1475",
+   56231
+  ],
+  [
+   "getPropertyValue :-1",
+   56030
+  ],
+  [
+   "countBy :1482",
+   53325
+  ],
+  [
+   "matchDims :1525",
+   52540
+  ],
+  [
+   "createElement :-1",
+   50906
+  ],
+  [
+   "(anonymous) :1495",
+   49417
+  ],
+  [
+   "(anonymous) :1499",
+   47965
+  ],
+  [
+   "(anonymous) :1512",
+   43914
+  ],
+  [
+   "(anonymous) :1493",
+   43771
+  ],
+  [
+   "srcOf :2162",
+   38513
+  ],
+  [
+   "(anonymous) :1797",
+   35460
+  ],
+  [
+   "(anonymous) :1756",
+   35192
+  ],
+  [
+   "renderTab :2629",
+   33050
+  ],
+  [
+   "(anonymous) :2040",
+   32365
+  ],
+  [
+   "buildFilterOptions :1489",
+   23624
+  ],
+  [
+   "faderInfo :1360",
+   23425
+  ],
+  [
+   "basketOpenIndex :1651",
+   22881
+  ],
+  [
+   "renderWarnings :1795",
+   17045
+  ],
+  [
+   "renderCharts :2029",
+   16928
+  ],
+  [
+   "currencyNote :1755",
+   16556
+  ],
+  [
+   "el :594",
+   15135
+  ],
+  [
+   "(anonymous) :2639",
+   13931
+  ],
+  [
+   "fillActiveSelect :1419",
+   13327
+  ],
+  [
+   "(anonymous) :2221",
+   11075
+  ],
+  [
+   "table :2386",
+   10428
+  ]
+ ],
+ "incl": [
+  [
+   "(anonymous) :0",
+   4959817
+  ],
+  [
+   "evaluate :304",
+   4959817
+  ],
+  [
+   "render :6606",
+   4319920
+  ],
+  [
+   "renderTab :2629",
+   3279391
+  ],
+  [
+   "buildRow :2637",
+   2062756
+  ],
+  [
+   "masterExtra :2200",
+   1466410
+  ],
+  [
+   "faderOf :1373",
+   1080575
+  ],
+  [
+   "groupBy :1615",
+   1046004
+  ],
+  [
+   "syncFilterInputs :6561",
+   639897
+  ],
+  [
+   "baskets :1656",
+   636262
+  ],
+  [
+   "buildFilterOptions :1489",
+   571516
+  ],
+  [
+   "totalsFooter :2590",
+   479689
+  ],
+  [
+   "renderCharts :2029",
+   372175
+  ],
+  [
+   "stats :1544",
+   366895
+  ],
+  [
+   "countBy :1482",
+   334936
+  ],
+  [
+   "srcOf :2162",
+   324715
+  ],
+  [
+   "dimRow :2053",
+   267070
+  ],
+  [
+   "ticketIndex :2143",
+   255943
+  ],
+  [
+   "renderConsistency :5133",
+   199090
+  ],
+  [
+   "consLive :5119",
+   198543
+  ],
+  [
+   "curByAM :1618",
+   154929
+  ],
+  [
+   "lineChart :1859",
+   124481
+  ],
+  [
+   "renderKPIs :1695",
+   122823
+  ],
+  [
+   "(anonymous) :1507",
+   106269
+  ],
+  [
+   "(anonymous) :2644",
+   94646
+  ],
+  [
+   "(anonymous) :2039",
+   87825
+  ],
+  [
+   "(anonymous) :1618",
+   79929
+  ],
+  [
+   "el :594",
+   74478
+  ],
+  [
+   "(anonymous) :2221",
+   73200
+  ],
+  [
+   "(anonymous) :2636",
+   70913
+  ],
+  [
+   "healthModel :4417",
+   62762
+  ],
+  [
+   "(anonymous) :1492",
+   62248
+  ],
+  [
+   "filtered :1540",
+   62228
+  ],
+  [
+   "table :2386",
+   58056
+  ],
+  [
+   "commentOf :1475",
+   56231
+  ],
+  [
+   "getPropertyValue :-1",
+   56030
+  ],
+  [
+   "cssVar :1855",
+   56030
+  ],
+  [
+   "matchDims :1525",
+   52540
+  ],
+  [
+   "(anonymous) :1540",
+   52540
+  ],
+  [
+   "renderWarnings :1795",
+   52505
+  ],
+  [
+   "currencyNote :1755",
+   51748
+  ],
+  [
+   "fillActiveSelect :1419",
+   51627
+  ],
+  [
+   "createElement :-1",
+   50906
+  ],
+  [
+   "(anonymous) :1495",
+   49417
+  ],
+  [
+   "(anonymous) :1499",
+   47965
+  ],
+  [
+   "(anonymous) :1512",
+   43914
+  ],
+  [
+   "(anonymous) :1493",
+   43771
+  ],
+  [
+   "faderPopulation :1621",
+   42388
+  ],
+  [
+   "(anonymous) :1623",
+   39406
+  ],
+  [
+   "(anonymous) :1797",
+   35460
+  ],
+  [
+   "(anonymous) :1756",
+   35192
+  ],
+  [
+   "(anonymous) :2040",
+   32365
+  ],
+  [
+   "item :1423",
+   30831
+  ],
+  [
+   "opt :1422",
+   29075
+  ],
+  [
+   "fillDatalist :1441",
+   26899
+  ],
+  [
+   "faderInfo :1360",
+   23425
+  ],
+  [
+   "basketOpenIndex :1651",
+   22881
+  ],
+  [
+   "(anonymous) :2639",
+   13931
+  ],
+  [
+   "appendChild :-1",
+   10343
+  ],
+  [
+   "setAttribute :-1",
+   8437
+  ]
+ ]
+}

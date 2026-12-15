@@ -1,0 +1,110 @@
+page v160-f (2026-12-15) | generation 2026-12-13T17:02:03Z | digest f43d22efe0b5b20f | open da229e16ba3474e1 | trades 704706 | population {'cfgWith': 526, 'obsWith': 43, 'cfgNone': 34, 'cfgNoCopy': 60, 'withCloses': 569}
+script SHA-256 de0910cae1aeeb264a871f51e8ed4c658a142ca24e86b2d02b474844793665aa | roster SHA-256 36559f3517ca6035c20d6cceba1435f3dafe47ac4844e8395d1ddb41899f13da
+in-page full check: 12 pass 0 fail 6 info in 4.4 s
+    grouped: 460 rows with 50 or more closes
+[grouped] rows: Feed 569 (569 with orders) · Roster cards 603 (569 with orders) · workbook 603 (569 with orders) · workbook sheet "Roster faders"
+    split: 628 rows with 50 or more closes
+[split] rows: Feed 999 (999 with orders) · Roster cards 1103 (999 with orders) · workbook 1103 (999 with orders) · workbook sheet "Roster faders"
+pass S1 in-page full check · 1 ok
+pass S2 grouped keys with orders: Feed vs Roster · 1 ok
+pass S2 grouped keys with orders: Feed vs independent ledger · 1 ok
+pass S2 grouped keys with orders: Feed vs workbook · 1 ok
+pass S2 grouped rows with 50 or more closes: Feed vs independent ledger · 1 ok
+pass S2 grouped rows with 50 or more closes: Feed vs workbook · 1 ok
+pass S2 split keys with orders: Feed vs Roster · 1 ok
+pass S2 split keys with orders: Feed vs independent ledger · 1 ok
+pass S2 split keys with orders: Feed vs workbook · 1 ok
+pass S2 split rows with 50 or more closes: Feed vs independent ledger · 1 ok
+pass S2 split rows with 50 or more closes: Feed vs workbook · 1 ok
+pass S3 grouped Feed open columns blank exactly when the snapshot is stale or unknown · 569 ok
+pass S3 grouped Last trade on the card = last activity of the row · 569 ok
+pass S3 grouped all-source copied: Feed = Roster · 569 ok
+pass S3 grouped all-source copied: Feed = workbook · 569 ok
+pass S3 grouped all-source tickets: Feed = Roster · 569 ok
+pass S3 grouped all-source tickets: Feed = workbook · 569 ok
+pass S3 grouped closed DD all orders: Feed = Roster · 569 ok
+pass S3 grouped closed DD all orders: Feed = workbook · 569 ok
+pass S3 grouped coverage copied: Feed = Roster · 569 ok
+pass S3 grouped coverage copied: Feed = workbook · 569 ok
+pass S3 grouped coverage eligible: Feed = Roster · 569 ok
+pass S3 grouped coverage eligible: Feed = workbook · 569 ok
+pass S3 grouped floating P/L: Feed = Roster · 569 ok
+pass S3 grouped floating P/L: Feed = workbook · 569 ok
+pass S3 grouped masters: Feed = workbook · 569 ok
+pass S3 grouped matched first-copy net: Feed = workbook · 569 ok
+pass S3 grouped matched master net: Feed = workbook · 569 ok
+pass S3 grouped matched tickets: Feed = workbook · 569 ok
+pass S3 grouped net all orders: Feed = Roster · 569 ok
+pass S3 grouped net all orders: Feed = workbook · 569 ok
+pass S3 grouped open positions: Feed = workbook · 569 ok
+pass S3 grouped open snapshot state in workbook is one of the four states · 569 ok
+pass S3 grouped orders: Feed = workbook · 569 ok
+pass S3 grouped pending references: Feed = workbook · 569 ok
+pass S3 grouped roster entry: Feed = workbook · 569 ok
+pass S3 grouped workbook Info says what the population is · 1 ok
+pass S3 split Feed open columns blank exactly when the snapshot is stale or unknown · 999 ok
+pass S3 split Last trade on the card = last activity of the row · 999 ok
+pass S3 split all-source copied: Feed = Roster · 999 ok
+pass S3 split all-source copied: Feed = workbook · 999 ok
+pass S3 split all-source tickets: Feed = Roster · 999 ok
+pass S3 split all-source tickets: Feed = workbook · 999 ok
+pass S3 split closed DD all orders: Feed = Roster · 999 ok
+pass S3 split closed DD all orders: Feed = workbook · 999 ok
+pass S3 split coverage copied: Feed = Roster · 999 ok
+pass S3 split coverage copied: Feed = workbook · 999 ok
+pass S3 split coverage eligible: Feed = Roster · 999 ok
+pass S3 split coverage eligible: Feed = workbook · 999 ok
+pass S3 split floating P/L: Feed = Roster · 999 ok
+pass S3 split floating P/L: Feed = workbook · 999 ok
+pass S3 split masters: Feed = workbook · 999 ok
+pass S3 split matched first-copy net: Feed = workbook · 999 ok
+pass S3 split matched master net: Feed = workbook · 999 ok
+pass S3 split matched tickets: Feed = workbook · 999 ok
+pass S3 split net all orders: Feed = Roster · 999 ok
+pass S3 split net all orders: Feed = workbook · 999 ok
+pass S3 split open positions: Feed = workbook · 999 ok
+pass S3 split open snapshot state in workbook is one of the four states · 999 ok
+pass S3 split orders: Feed = workbook · 999 ok
+pass S3 split pending references: Feed = workbook · 999 ok
+pass S3 split roster entry: Feed = workbook · 999 ok
+pass S3 split workbook Info says what the population is · 1 ok
+pass S4 Compare Floating P/L = Feed · 106 ok
+pass S4 Compare Masters = Feed · 106 ok
+pass S4 Compare Net = Feed · 106 ok
+pass S4 Compare Trades = Feed · 106 ok
+pass S4 Compare all source tickets = Feed · 106 ok
+pass S5 grouped = sum of routes: copied · 569 ok
+pass S5 grouped = sum of routes: matched tickets · 569 ok
+pass S5 grouped = sum of routes: net · 569 ok
+pass S5 grouped = sum of routes: orders · 569 ok
+pass S6 ledger fader: copied · 569 ok
+pass S6 ledger fader: matched tickets · 569 ok
+pass S6 ledger fader: net · 569 ok
+pass S6 ledger fader: orders · 569 ok
+pass S6 ledger: coverage copied · 999 ok
+pass S6 ledger: coverage eligible · 999 ok
+pass S6 ledger: matched first-copy net · 999 ok
+pass S6 ledger: matched master net · 999 ok
+pass S6 ledger: matched tickets · 999 ok
+pass S6 ledger: net · 999 ok
+pass S6 ledger: orders · 999 ok
+pass S7 route_scope broader source tickets · 999 ok
+pass S7 route_scope route last close / fader last activity · 999 ok
+pass S7 route_scope route open positions (shown snapshots) · 739 ok
+pass S7 the 126 coverage rows: Feed = corrected value · 126 ok
+pass S7 the 126 coverage rows: Roster = corrected value · 126 ok
+pass S7 union_grouped.csv closed DD cents · 569 ok
+pass S7 union_grouped.csv coverage copied / eligible · 569 ok
+pass S7 union_grouped.csv first-copy / master net cents · 502 ok
+pass S7 union_grouped.csv matched tickets · 569 ok
+pass S7 union_grouped.csv net cents · 569 ok
+pass S7 union_grouped.csv orders · 569 ok
+pass S7 union_grouped.csv same keys · 1 ok
+pass S7 union_split.csv closed DD cents · 999 ok
+pass S7 union_split.csv coverage copied / eligible · 999 ok
+pass S7 union_split.csv first-copy / master net cents · 893 ok
+pass S7 union_split.csv matched tickets · 999 ok
+pass S7 union_split.csv net cents · 999 ok
+pass S7 union_split.csv orders · 999 ok
+pass S7 union_split.csv same keys · 1 ok
+RESULT: PASS (102 checks, 63514 comparisons)

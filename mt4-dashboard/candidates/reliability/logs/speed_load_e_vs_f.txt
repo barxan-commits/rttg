@@ -1,0 +1,14 @@
+paired runs: 2 x e, 2 x f · seconds · median / worst of the runs
+
+condition    | e: total | first view | verified view | longest stall | heap MB || f: total | first view | verified view | longest stall | heap MB
+cold         | 22.8 / 22.8 | 22.8 | 22.8 | 13.1 (worst) | 1024 (worst) || 22.8 / 22.8 | 22.7 | 22.7 | 12.1 (worst) | 990 (worst)
+warm         | 19.6 / 19.6 | 19.6 | 19.6 | 12.8 (worst) | 2193 (worst) || 19.5 / 19.5 | 19.4 | 19.4 | 11.8 (worst) | 2253 (worst)
+unchanged    | 0.1 / 0.1 | – | – | 0.0 (worst) | 1221 (worst) || 0.1 / 0.1 | – | – | 0.0 (worst) | null (worst)
+changed      | 20.6 / 20.6 | 20.6 | 20.6 | 13.0 (worst) | 3000 (worst) || 19.8 / 19.8 | 19.8 | 19.8 | 11.8 (worst) | 2172 (worst)
+interrupted  | 26.4 / 26.4 | 26.4 | 26.4 | 11.6 (worst) | 3506 (worst) || 25.2 / 25.2 | 25.2 | 25.2 | 10.5 (worst) | 2610 (worst)
+
+phases of a cold open (median, ms): parse / ingest / derive / render / downloads (sum) / gunzip
+e      1315 / 5019 / 2668 / 8559 / 2633 / 3184 · loadSources runs 1
+f      1615 / 5967 / 2509 / 8285 / 2991 / 3512 · loadSources runs 1
+
+native load timings of f (the page's own measurement, first rep): [{"kind":"first open","result":"complete","total":16671,"first":16658,"verified":16658,"stall":9845},{"kind":"refresh","result":"checked: nothing changed, no rebuild","total":100,"first":null,"verified":null,"stall":0},{"kind":"refresh","result":"complete","total":19776,"first":19772,"verified":19772,"stall":11754},{"kind":"refresh","result":"incomplete: the last complete generation is kept","total":25159,"first":null,"verified":null,"stall":10463}]

@@ -1,0 +1,52 @@
+{
+ "trades": 59499,
+ "net": -58205.98,
+ "p7694": [
+  {
+   "fk": "48753031|7694|COPY|ROLL2 LOSERS",
+   "mk": "48753031|2604171|HC171 BLOODBATH DESTROY",
+   "orders": 1129,
+   "distinctParents": 1129,
+   "fader": -100.45,
+   "master": -50.97,
+   "masterSeriesSum": -50.97
+  },
+  {
+   "fk": "48753031|7694|COPY|ROLL2 LOSERS",
+   "mk": "48753031|2604171|HCADD|HC171 BLOODBATH ADD",
+   "orders": 306,
+   "distinctParents": 306,
+   "fader": -105.6,
+   "master": -115.14,
+   "masterSeriesSum": -115.14
+  }
+ ],
+ "p7691": [
+  {
+   "fk": "48753031|7691|COPY|PREWIN HC172 PW",
+   "mk": "48753031|2604172|HCADD|HC172 MARTINGALE ADD",
+   "orders": 480,
+   "distinctParents": 206,
+   "fader": 929.67,
+   "master": -658.72,
+   "masterSeriesSum": -658.72
+  },
+  {
+   "fk": "48753031|7691|COPY|PREWIN HC172 PW",
+   "mk": "48753031|2604172|HC172 MARTINGALE DESTROY",
+   "orders": 175,
+   "distinctParents": 49,
+   "fader": -202.35,
+   "master": 38.73,
+   "masterSeriesSum": 38.73
+  }
+ ],
+ "pairs": 16083,
+ "pairsWhereSummaryDiffersFromSeries": 0,
+ "labelSamples": [
+  "2604196 HC161 CASCADE BASE 7694 COPY ROLL2 LOSERS Terminal_15 · 48753031 14.93 −24.26 −9.33 61.5% 63 Recovered 61.5% of the master loss: fader +$14.93, master −$24.26 63 – 137 46.0%",
+  "2604172 HC172 MARTINGALE DESTROY 7694 COPY ROLL2 LOSERS Terminal_15 · 48753031 −61.94 39.99 −21.95 – 162 Master profitable, fader lost −$61.94 162 – 412 39.3%"
+ ],
+ "falseWorks": 0,
+ "exceeded": 0
+}

@@ -1,0 +1,22 @@
+{
+ "asc": [
+  0,
+  3,
+  10,
+  "n/a",
+  "n/a"
+ ],
+ "desc": [
+  10,
+  3,
+  0,
+  "n/a",
+  "n/a"
+ ],
+ "variantRow": {
+  "label": "111 HC | TEST",
+  "bestFader": "B1",
+  "bestNetDD": "3.30",
+  "verdict": "edge covers costs"
+ }
+}
