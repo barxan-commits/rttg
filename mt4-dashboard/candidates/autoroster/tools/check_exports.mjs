@@ -48,7 +48,7 @@ for (const [name, e] of Object.entries(byName)) {
   files[name] = { rows: data.length, cols: head.length };
   check(wide.size <= 1 && head.length === e.labels.length + tail.length && tail.every((t, k) => head[e.labels.length + k] === t), name + ': header has the screen columns + the 6 provenance columns, every row has the same number of cells (' + head.length + ')');
   check(data.length === e.n, name + ': ' + data.length + ' data rows = ' + e.n + ' rows on the screen');
-  const prov = data.map((r) => r.slice(e.labels.length).join('|')); check(data.length === 0 || (new Set(prov).size === 1 && /v162-a/.test(prov[0] || '')), name + ': every row carries the same data-generation / build / source columns (build v162-a)');
+  const prov = data.map((r) => r.slice(e.labels.length).join('|')); check(data.length === 0 || (new Set(prov).size === 1 && /v162-b/.test(prov[0] || '')), name + ': every row carries the same data-generation / build / source columns (build v162-b)');
 }
 const need = (n) => check(!!byName[n], 'export present: ' + n);
 ['roster_review_groups', 'roster_review_list', 'roster_version_history'].forEach(need);

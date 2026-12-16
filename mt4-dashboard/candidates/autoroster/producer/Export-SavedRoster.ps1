@@ -1,5 +1,5 @@
 #requires -Version 5.1
-# Reads one MT4 saved profile. No network, scheduler or MT4 commands. v1.2 (private staging): see CHANGES.md for every difference from the 1.1 prototype.
+# Reads one MT4 saved profile. No network, scheduler or MT4 commands. v1.3 (private staging): see CHANGES.md for every difference from the 1.1 prototype.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$DataDirectory,
@@ -10,7 +10,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_. -]{0,79}$')][string]$Server,
     [switch]$PrivateDemoStaging,
     [switch]$FullCheck,
-    [string]$ControllerMapFile = ''     # reviewed controller maps (owner-approved); default: ROSTER_CONTROLLER_MAPS.txt next to this script, absent = no map
+    [string]$ControllerMapFile = '',    # reviewed controller maps (owner-approved); default: ROSTER_CONTROLLER_MAPS.txt next to this script, absent = no map
+    [string]$RoleMapFile = ''           # reviewed role maps (owner-approved); default: ROSTER_ROLE_MAPS.txt next to this script, absent = no map
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,11 @@ $utf = New-Object System.Text.UTF8Encoding($false)
 $lf = [char]10
 $schema = 'mt4.roster.snapshot.v1'
 $exporterVersion = '1.3'
+# The rows kept in the local cache were made by one version of the chart parser. A cache written by another parser (the 1.1 prototype wrote none) is never trusted for its rows: every chart is read again.
+# The local key, the previous semantic hash and the binary fingerprints stay (the revision keys and the change detection do not restart). Raise this whenever Get-ChartRows can classify a chart differently.
+$parserVersion = '1.3'
+# test seam only: a script block that runs while a compiled expert is being fingerprinted (a test changes the file there). Always $null in use.
+$script:HashHook = $null
 
 function Get-HashText([string]$Text) {
     $hash = [Security.Cryptography.SHA256]::Create()
@@ -240,20 +246,29 @@ function Get-SemanticHash([array]$Items) {
     [Array]::Sort($lines,[StringComparer]::Ordinal)
     Get-HashText ((@('sem1',$MachineId,$Terminal,$Account,$Server) + $lines) -join $lf)
 }
-function Get-BinaryHash([string]$Expert) {
+function Get-BinaryHash([string]$Expert,[bool]$Rehash=$false) {
     # Fingerprint of the compiled expert on disk (read-only), so a replaced binary under an unchanged name is a visible change.
-    $out=[pscustomobject]@{name=$Expert;stamp='';sha256=''}
+    # Length and time stamp are only a SHORTCUT for "not looked at again": a binary can be replaced by one of the same length and the same time, so the shortcut is never used for a forced check
+    # (-FullCheck) and never for a controller that a reviewed map is bound to (the map names the build by its hash). A file that changes while it is read gets NO fingerprint (unstable), never a half-read one.
+    $out=[pscustomobject]@{name=$Expert;stamp='';sha256='';unstable=$false;reused=$false}
     $path=Join-Path $expertDir ($Expert+'.ex4')
     if (![IO.File]::Exists($path)) { return $out }
-    $f=New-Object IO.FileInfo $path
-    if (($f.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $f.Length -lt 1 -or $f.Length -gt 134217728) { return $out }
-    $out.stamp="$($f.Length)-$($f.LastWriteTimeUtc.Ticks)"
-    if ($binPrior.ContainsKey($Expert) -and $binPrior[$Expert].stamp -ceq $out.stamp -and $binPrior[$Expert].sha256) { $out.sha256=$binPrior[$Expert].sha256; return $out }
-    $sha=[Security.Cryptography.SHA256]::Create()
-    try {
-        $fs=[IO.File]::Open($path,'Open','Read','ReadWrite')
-        try { $out.sha256=[BitConverter]::ToString($sha.ComputeHash($fs)).Replace('-','').ToLowerInvariant() } finally { $fs.Dispose() }
-    } catch { $out.sha256='' } finally { $sha.Dispose() }
+    for ($try=1; $try -le 2; $try++) {
+        $f=New-Object IO.FileInfo $path
+        if (($f.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $f.Length -lt 1 -or $f.Length -gt 134217728) { return $out }
+        $out.stamp="$($f.Length)-$($f.LastWriteTimeUtc.Ticks)"
+        if (!$Rehash -and $binPrior.ContainsKey($Expert) -and $binPrior[$Expert].stamp -ceq $out.stamp -and $binPrior[$Expert].sha256) { $out.sha256=$binPrior[$Expert].sha256; $out.reused=$true; return $out }
+        $sha=[Security.Cryptography.SHA256]::Create(); $digest=''; $read=-1
+        try {
+            $fs=[IO.File]::Open($path,'Open','Read','ReadWrite')
+            try { $digest=[BitConverter]::ToString($sha.ComputeHash($fs)).Replace('-','').ToLowerInvariant(); $read=$fs.Length } finally { $fs.Dispose() }
+            if ($script:HashHook) { & $script:HashHook $path }
+        } catch { $digest='' } finally { $sha.Dispose() }
+        $g=New-Object IO.FileInfo $path
+        if ($digest -and $g.Exists -and "$($g.Length)-$($g.LastWriteTimeUtc.Ticks)" -ceq $out.stamp -and $read -eq $g.Length) { $out.sha256=$digest; $out.unstable=$false; return $out }
+        $out.unstable=$true     # the file changed while it was read (or could not be read): one more try, then no fingerprint
+        $out.sha256=''
+    }
     return $out
 }
 function Write-Receipt([string]$Status,[string]$Reason,[string]$InvHash,[string]$SemHash,[int]$Charts,[int]$RowCount,[int]$Parsed,[string]$SnapshotName) {
@@ -328,6 +343,59 @@ function Expand-ControllerMaps([array]$Rows) {
     })
 }
 
+# A chart whose ROLE the saved profile cannot settle (an expert name that says "strict true mirror", a family the exporter does not know) is held as role_unknown / role_conflict. After review the owner can bind a
+# role to ONE build of ONE expert on ONE account and chart; it is applied only when ALL of these match: account, expert name, SHA-256 of the compiled .ex4, host symbol, host period, and the row's OWN magic input is one of
+# the listed magics (a chart with no magic input of its own is never resolved by a role map: it needs a controller map). Only the roles that need no source can be named: master, or observer (infrastructure, no trades).
+#     <account> | <expert name> | <sha256 of the .ex4> | <host symbol> | <host period in minutes> | <master|observer> | <magic>,<magic>,... (observer: the word none)  [| free note]
+# A line with any unreadable field is ignored as a whole. A role map never creates a trade, a route or a result: it only says what kind of strategy the saved chart is.
+function Read-RoleMaps {
+    $out=@()
+    $file=$RoleMapFile
+    if (!$file) { $file=Join-Path $PSScriptRoot 'ROSTER_ROLE_MAPS.txt' }
+    if (!([IO.File]::Exists($file))) { return $out }
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        $t=$line.Trim()
+        if (!$t -or $t.StartsWith('#')) { continue }
+        $p=@($t -split '\s*\|\s*')
+        if ($p.Count -lt 7 -or $p[0] -notmatch '^[1-9][0-9]{0,11}$' -or $p[1] -notmatch '^[A-Za-z0-9_][A-Za-z0-9_. ()-]{0,119}$' -or $p[2] -notmatch '^[0-9a-f]{64}$' -or $p[3] -notmatch '^[A-Za-z0-9_.#-][A-Za-z0-9_.#+-]{0,31}$' -or $p[4] -notmatch '^[1-9][0-9]{0,6}$' -or $p[5] -notmatch '^(master|observer)$') { continue }
+        if ($p[5] -eq 'observer' -and $p[6] -eq 'none') { $m=@() }     # an infrastructure chart has no magic of its own: the word "none" says so (a master always names its magics)
+        else {
+            $parts=@($p[6] -split '\s*,\s*')
+            $good=@($parts | Where-Object { $_ -match '^[1-9][0-9]{0,9}$' -and [long]$_ -le 2147483647 })
+            if (!$good.Count -or $good.Count -ne $parts.Count) { continue }
+            $m=@($good | Sort-Object { [long]$_ } -Unique)
+        }
+        $out += [pscustomobject]@{ Account=$p[0]; Expert=$p[1]; Sha=$p[2]; Symbol=$p[3]; Minutes=$p[4]; Role=$p[5]; Magics=$m; Id=(Get-HashText "$($p[0])|$($p[1])|$($p[2])|$($p[3])|$($p[4])|$($p[5])|$($m -join ',')").Substring(0,12) }
+    }
+    return $out
+}
+function Expand-RoleMaps([array]$Rows) {
+    $maps=@(Read-RoleMaps)
+    if (!$maps.Count) { return $Rows }
+    return @(foreach ($r in $Rows) {
+        $held=@($r.flags) -contains 'role_unknown' -or @($r.flags) -contains 'role_conflict'
+        if ($r.role -eq 'unknown' -and $r.expert -cne 'UNPARSED_CHART' -and $held) {
+            $named=@($maps | Where-Object { $_.Account -ceq $Account -and $_.Expert -ceq $r.expert })
+            $bound=@($named | Where-Object { $r.binary_sha256 -and $_.Sha -ceq $r.binary_sha256 -and $_.Symbol -ceq $r.host_symbol -and $_.Minutes -ceq [string]$r.host_minutes -and $(if ($_.Role -eq 'observer') { !$r.magic -and !$_.Magics.Count } else { $r.magic -and ($_.Magics -ccontains [string]$r.magic) }) })
+            if ($bound.Count -eq 1) {
+                $c=$r.PSObject.Copy()
+                $c.role=$bound[0].Role
+                $c.flags=@($r.flags | Where-Object { $_ -cne 'role_unknown' -and $_ -cne 'role_conflict' -and ($bound[0].Role -ne 'observer' -or $_ -cne 'magic_unknown') })   # infrastructure has no magic by design
+                $st=[ordered]@{}
+                foreach ($k in (Get-SettingNames $r.settings)) { $st[$k]=Get-SettingValue $r.settings $k }
+                $st['role_map']=$bound[0].Id
+                $c.settings=$st
+                $c.settings_hash=Get-SettingsHash $st
+                $c
+            } else {
+                if ($bound.Count -gt 1) { $r.flags=@(@($r.flags)+@('role_map_conflict') | Sort-Object -Unique) }
+                elseif ($named.Count) { $r.flags=@(@($r.flags)+@('role_map_stale') | Sort-Object -Unique) }
+                $r
+            }
+        } else { $r }
+    })
+}
+
 $root=Get-SafeDirectory $DataDirectory
 $dest=Get-SafeDirectory $StageDirectory
 $sep=[string][IO.Path]::DirectorySeparatorChar
@@ -370,7 +438,8 @@ try {
             $localKey=$cache.local_key
             if ($cache.PSObject.Properties['semantic_hash']) { $prevSemantic=[string]$cache.semantic_hash }
             if ($cache.PSObject.Properties['binaries']) { foreach ($b in @($cache.binaries)) { $binPrior[[string]$b.name]=$b } }
-            if ($cache.profile_id -eq $profileId -and !$FullCheck -and [long]$cache.next_check -gt $now.Ticks) {
+            # the per-chart rows are only reused when the SAME parser made them: after an upgrade (or from a 1.1 cache, which has no parser field) every chart is read again, the keys and fingerprints are kept
+            if ($cache.profile_id -eq $profileId -and !$FullCheck -and [long]$cache.next_check -gt $now.Ticks -and $cache.PSObject.Properties['parser'] -and [string]$cache.parser -ceq $parserVersion) {
                 $verifyAfter=$cache.next_check
                 foreach ($f in $cache.files) { $prior[$f.id]=$f }
             }
@@ -403,14 +472,19 @@ try {
         $r.PSObject.Copy()
     } })
     $binCache=@{}
+    $mapped=@(Read-ControllerMaps | Where-Object { $_.Account -ceq $Account } | ForEach-Object { $_.Expert })   # a controller that a reviewed map is bound to is fingerprinted again on EVERY scan
     foreach ($r in $rows) {
         $bh=''
         if ($r.expert -cne 'UNPARSED_CHART') {
-            if (!$binCache.ContainsKey($r.expert)) { $binCache[$r.expert]=Get-BinaryHash $r.expert }
+            if (!$binCache.ContainsKey($r.expert)) {
+                $binCache[$r.expert]=Get-BinaryHash $r.expert ([bool]($FullCheck -or ($mapped -ccontains $r.expert)))
+                if ($binCache[$r.expert].unstable) { throw 'Compiled expert changed during scan. Retry next cycle.' }   # like a chart that changes while it is read: no half-read fingerprint is ever recorded
+            }
             $bh=$binCache[$r.expert].sha256
         }
         Add-Member -InputObject $r -NotePropertyName binary_sha256 -NotePropertyValue $bh -Force
     }
+    $rows=@(Expand-RoleMaps $rows)
     $rows=@(Expand-ControllerMaps $rows)
     $counts=@{}
     foreach ($r in $rows) { if ($r.magic) { $counts[$r.magic] = [int]$counts[$r.magic]+1 } }
@@ -432,8 +506,8 @@ try {
     $binList=@($binCache.Values | Where-Object { $_.sha256 })
     $binChanged=$false
     foreach ($b in $binList) { if (!$binPrior.ContainsKey($b.name) -or $binPrior[$b.name].stamp -cne $b.stamp) { $binChanged=$true } }
-    if ($changed -or $parseCount -or $binChanged -or $prior.Count -ne $items.Count) {
-        $state=[ordered]@{version=$version;local_key=$localKey;profile_id=$profileId;next_check=$verifyAfter;files=$files;inventory_hash=$digest;semantic_hash=$semantic;binaries=$binList}
+    if ($changed -or $parseCount -or $binChanged -or $prior.Count -ne $items.Count -or $FullCheck) {
+        $state=[ordered]@{version=$version;parser=$parserVersion;local_key=$localKey;profile_id=$profileId;next_check=$verifyAfter;files=$files;inventory_hash=$digest;semantic_hash=$semantic;binaries=$binList}
         Write-NewJson $cacheFile $state $true
     }
     Write-Receipt $(if ($changed) { 'changed' } else { 'unchanged' }) '' $digest $semantic $items.Count $rows.Count $parseCount $snapName

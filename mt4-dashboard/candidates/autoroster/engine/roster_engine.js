@@ -106,7 +106,10 @@ const RosterEngine = (() => {
     if (r.flags.includes('chart_unparsed')) return { kind: 'review', reasons: [...new Set(r.flags)] };   // a chart the exporter could not read: only its reason is known
     const why = [];
     if (counts && r.magic && counts.get(r.magic) > 1) why.push('duplicate_magic');
-    for (const f of r.flags) why.push(f);
+    // A controller whose ENABLED methods name their magic numbers in the saved inputs is read from those inputs (the exporter lists only an enabled method with a valid magic; an unreadable switch is
+    // 'method_unverified' and a controller with no magic input is 'magic_unknown'): the flag then only says where the magic came from, it holds nothing. Only the blank-magic controller needs a reviewed map.
+    const fromMethods = r.flags.includes('controller_methods') && !!r.magic && !r.flags.includes('method_unverified') && !r.flags.includes('magic_unknown');
+    for (const f of r.flags) { if (f === 'controller_methods' && fromMethods) continue; why.push(f); }
     if (r.role === 'unknown') why.push('role_unknown');
     if (!r.magic) why.push('magic_unknown');
     if (r.role === 'fader' || r.role === 'receiver') {

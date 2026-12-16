@@ -40,8 +40,8 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 /* ===================== B. the 30 reference checks (strict mode = the reference behaviour) ===================== */
 {
   const baseline = strict([fixture]);
-  ok(baseline.versions.length === 2, 'B1 actual PowerShell fixture digest accepted and tentative roles held');
-  ok(baseline.exceptions.some((v) => v.magic === '400') && baseline.exceptions.filter((v) => v.reasons.includes('controller_methods')).length === 2, 'B2 remote and controller rows stay visible for review');
+  ok(baseline.versions.length === 4, 'B1 actual PowerShell fixture digest accepted: the two controller methods with explicit enabled magics are read from the saved inputs (audit of v162-a, class Phase4/T7); the remote fader stays held');
+  ok(baseline.exceptions.some((v) => v.magic === '400') && baseline.exceptions.filter((v) => v.reasons.includes('controller_methods')).length === 0 && baseline.versions.filter((v) => v.row.flags.includes('controller_methods')).length === 2, 'B2 the remote row stays visible for review; the method rows are saved versions that keep the flag as their provenance');
   const a = step(fixture, 1), key = JSON.stringify([a.server, a.account, 'fader', '200']);
   const x = E.savedAt(strict([a]), key, time(1));
   ok(x.declared_sources.length === 2 && x.state === 'saved only', 'B3 attachment before any ticket plus two sources');
@@ -84,7 +84,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const first = E.stage(idx([a]));
   ok(first.accepted, 'B22 pinned index accepted');
   const secondRun = E.stage(idx([c, a], { previous: first.state }));
-  ok(secondRun.accepted && secondRun.state.history.versions.length === 3, 'B23 later settings applied once');
+  ok(secondRun.accepted && secondRun.state.history.versions.length === 5, 'B23 later settings applied once');
   const prior = secondRun.state;
   const lost = idx([a, c], { previous: prior }); lost.bytesByHash.delete(lost.roster.files[0]);
   const flip = idx([a, c], { previous: prior }); flip.bytesByHash.get(flip.roster.files[0])[3] ^= 1;

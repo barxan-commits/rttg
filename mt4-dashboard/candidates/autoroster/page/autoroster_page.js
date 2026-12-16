@@ -172,6 +172,36 @@ function arPatchEntry(e, saved, diffs) {
 }
 const arSetKV = (e, name, value) => { const k = (e.k || []).map((q) => q.slice()); const r = k.find((q) => q[0] === name); if (r) r[1] = value; else k.push([name, value]); e.k = k; };
 const arShort = (h) => (h ? String(h).slice(0, 12) + '…' : '(not recorded)');
+
+/* ---- what the CLOSED TRADES say about a strategy the saved profile cannot classify (evidence only: nothing here assigns a role, a source or a route) ----
+   For the accounts of the review lines: own orders (no copy comment) and copy orders by source account and master magic (the page's own ticket resolver), and the other accounts whose copies name these accounts' tickets. */
+let AR_OBS = null, AR_OBS_KEY = '';
+function arObsIndex(accounts) {
+  const key = GEN_KEY() + '|' + [...accounts].sort().join(','); if (AR_OBS && AR_OBS_KEY === key) return AR_OBS;
+  const want = new Set(accounts), own = new Map(), kids = new Map(), ix = ticketIndex();
+  for (const t of DB.trades) {
+    const f = faderOf(t);
+    if (want.has(t.account)) {
+      const k = t.account + '|' + t.magic; let o = own.get(k); if (!o) own.set(k, o = { n: 0, plain: 0, copies: 0, first: Infinity, last: -Infinity, src: new Map(), unresolved: 0 });
+      o.n++; if (t.closeTime < o.first) o.first = t.closeTime; if (t.closeTime > o.last) o.last = t.closeTime;
+      if (!f.is) o.plain++; else { o.copies++; if (f.master) { const s = srcOf(t); if (s) { const sk = s.account + '|' + s.magic; o.src.set(sk, (o.src.get(sk) || 0) + 1); } else o.unresolved++; } else o.unresolved++; }
+    }
+    if (f.is && f.master) { const v = ix.closed.get(f.master); if (v && (Array.isArray(v) ? v.some((c) => want.has(c.account)) : want.has(v.account))) { const s = srcOf(t); if (s && want.has(s.account)) { const k = s.account + '|' + s.magic; let m = kids.get(k); if (!m) kids.set(k, m = new Map()); const ck = t.account + '|' + t.magic; m.set(ck, (m.get(ck) || 0) + 1); } } }
+  }
+  AR_OBS = { own, kids }; AR_OBS_KEY = key; return AR_OBS;
+}
+function arObsText(idx, account, magics) {
+  const rows = (magics && magics.length ? magics : [...idx.own.keys()].filter((k) => k.startsWith(account + '|')).map((k) => k.slice(account.length + 1))).map((m) => idx.own.get(account + '|' + m)).filter(Boolean);
+  if (!rows.length) return 'no closed order of this magic in the loaded data';
+  const sum = (f) => rows.reduce((a, o) => a + f(o), 0), n = sum((o) => o.n), plain = sum((o) => o.plain), copies = sum((o) => o.copies), un = sum((o) => o.unresolved), bits = [];
+  const src = new Map(); for (const o of rows) for (const [k, v] of o.src) { const a = k.split('|')[0]; let q = src.get(a); if (!q) src.set(a, q = { n: 0, masters: new Set() }); q.n += v; q.masters.add(k.split('|')[1]); }
+  if (plain) bits.push(plain.toLocaleString('en-US') + ' own order' + (plain === 1 ? '' : 's') + ' (no copy comment)');
+  if (copies) bits.push(copies.toLocaleString('en-US') + ' copy order' + (copies === 1 ? '' : 's') + (src.size ? ' from ' + [...src].map(([a, q]) => 'account ' + a + ' (' + q.masters.size + ' master' + (q.masters.size === 1 ? '' : 's') + ', ' + q.n.toLocaleString('en-US') + ')').join(', ') : '') + (un ? ', ' + un.toLocaleString('en-US') + ' without a usable master' : ''));
+  const ch = new Map(); for (const m of (magics && magics.length ? magics : [...idx.own.keys()].filter((k) => k.startsWith(account + '|')).map((k) => k.slice(account.length + 1)))) { const km = idx.kids.get(account + '|' + m); if (km) for (const [ck, v] of km) ch.set(ck.split('|')[0], (ch.get(ck.split('|')[0]) || 0) + v); }
+  if (ch.size) bits.push('copied by ' + [...ch].map(([a, v]) => 'account ' + a + ' (' + v.toLocaleString('en-US') + ')').join(', '));
+  const first = Math.min(...rows.map((o) => o.first)), last = Math.max(...rows.map((o) => o.last));
+  return bits.join('; ') + ' · ' + fmtDate(first) + ' – ' + fmtDate(last) + ' · ' + n.toLocaleString('en-US') + ' closed orders in all';
+}
 function arApply() {
   if (!ROSTER || !AR.base) return;
   const B = AR.base, view = { on: false, adds: [], changes: [], absent: [], notes: [], review: [], streams: [], counts: {}, pretty: B.pretty };
@@ -276,6 +306,10 @@ const AR_WHY = {
   role_conflict: ['Strict-mirror identity conflict', 'The EA name says strict true mirror but no role could be settled.'], role_unknown: ['Role not recognised', 'The expert is not a known family: it is not guessed.'],
   remote_unresolved: ['Remote fader: source account not in the saved inputs', 'A remote fader names no source account. The route stays as the roster has it; no route is created.'], source_unknown: ['Source magic or account missing', 'The saved inputs do not name where this strategy copies from.'], receiver_unresolved: ['Receiver: source not complete', 'A receiver needs source account, server and fader magic.'],
   duplicate_magic: ['Duplicate magic number', 'Two charts on one account use the same magic: neither is picked.'], self_source: ['A fader lists its own magic as its source', 'Held: a copy of itself.'], chart_unparsed: ['A chart could not be read', 'The snapshot shows what it could read; it proves no absence.'], partial_evidence: ['Partial observation', 'This observation lists only some strategies, so it proves no absence.'], inputs_unavailable: ['Inputs not available', 'The chart holds no readable inputs.'], setting_unparsed: ['A saved value is not a plain number or flag', 'The value was left out; the strategy stays as it was.'], server_collision: ['The account number is saved on two broker servers', 'The roster keys entries by account and magic: nothing is merged, added or changed for this account.'], role_differs_from_roster: ['Role differs from the roster', 'The roster lists this magic with another role. Nothing was changed.'],
+  controller_map_stale: ['Controller: the reviewed map is for another build', 'A reviewed method map exists for this controller on this account, but the compiled program on the terminal is not the build it names (or could not be fingerprinted): it is never applied to another build.'],
+  controller_map_conflict: ['Controller: two different reviewed maps for one build', 'Nothing is expanded until the owner keeps one.'],
+  role_map_stale: ['Role: the reviewed map does not cover this chart', 'A reviewed role map names this expert on this account, but not this build, chart symbol, chart period or magic: it is not applied.'],
+  role_map_conflict: ['Role: two reviewed lines for one chart', 'Nothing is applied until the owner keeps one.'],
   magic_reused_across_roles: ['Same magic number used by two roles on this account', 'The saved profile shows this magic as more than one role over time (for example a fader replaced by a master). Closed orders carry the magic only, so they cannot be told apart by it: the entries stay separate, nothing is re-assigned.'] };
 const arWhy = (c) => (AR_WHY[c] || [c.replace(/^unparsed_/, 'unreadable chart: '), ''])[0];
 const arAge = (m) => (Number.isFinite(m) ? (m < 1 ? 'just now' : fmtDur(m * 60) + ' ago') : '–');
@@ -307,12 +341,13 @@ function arRenderAuto(host, byAM) {
     d.appendChild(el('p', { class: 'hint' }, 'Nothing here was added, and no route was created from it. One line per terminal, expert and reason; the research roster entry, if there is one, is unchanged. Every line is listed below.'));
     const groups = new Map();
     for (const z of V.review) { const why = z.reasons.map(arWhy).join('; '), k = z.account + '|' + z.expert + '|' + why; let g = groups.get(k); if (!g) groups.set(k, g = { terminal: z.terminal, account: z.account, expert: z.expert, host: z.host, why, n: 0, magics: [], at: z.at }); g.n++; if (z.magic) g.magics.push(z.magic); if (z.at > g.at) g.at = z.at; }
-    const gl = [...groups.values()];
-    table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'why', label: 'Why' }, { key: 'n', label: 'Lines', num: true }, { key: 'magics', label: 'Magics' }, { key: 'at', label: 'Saved profile of (UTC)' }],
-      rows(gl, (g) => ({ terminal: g.terminal, account: g.account, expert: g.expert, host: g.host, why: g.why, n: g.n, magics: g.magics.length ? g.magics.slice(0, 8).join(', ') + (g.magics.length > 8 ? ' … +' + (g.magics.length - 8) : '') : '(none visible)', at: arDate(g.at) })), { tabId: 'auto-review-groups', defKey: 'terminal', defDir: 'asc', exportName: 'roster_review_groups', exportLabel: 'Save the short list (CSV)' });
+    const gl = [...groups.values()], obsIdx = arObsIndex(new Set(V.review.map((z) => z.account).filter(Boolean)));
+    d.appendChild(el('p', { class: 'hint' }, '"Observed in closed trades" is evidence from the loaded trades, nothing more: it assigns no role, no source and no route. A line is settled only by a reviewed map (build fingerprint) or by a change of the saved profile itself.'));
+    table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'why', label: 'Why' }, { key: 'n', label: 'Lines', num: true }, { key: 'magics', label: 'Magics' }, { key: 'obs', label: 'Observed in closed trades' }, { key: 'at', label: 'Saved profile of (UTC)' }],
+      rows(gl, (g) => ({ terminal: g.terminal, account: g.account, expert: g.expert, host: g.host, why: g.why, n: g.n, magics: g.magics.length ? g.magics.slice(0, 8).join(', ') + (g.magics.length > 8 ? ' … +' + (g.magics.length - 8) : '') : '(none visible)', obs: g.magics.length ? arObsText(obsIdx, g.account, g.magics) : 'blank magic: nothing can be looked up', at: arDate(g.at) })), { tabId: 'auto-review-groups', defKey: 'terminal', defDir: 'asc', exportName: 'roster_review_groups', exportLabel: 'Save the short list (CSV)' });
     const all = el('details'); all.appendChild(el('summary', null, 'All ' + V.review.length + ' lines'));
-    table(all, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'why', label: 'Why' }, { key: 'at', label: 'Saved profile of (UTC)' }],
-      rows(V.review, (z) => ({ terminal: z.terminal, account: z.account, magic: z.magic || '(none visible)', expert: z.expert, host: z.host, why: z.reasons.map(arWhy).join('; '), at: arDate(z.at) })), { tabId: 'auto-review', defKey: 'why', defDir: 'asc', exportName: 'roster_review_list', exportLabel: 'Save all lines (CSV)' });
+    table(all, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'why', label: 'Why' }, { key: 'obs', label: 'Observed in closed trades' }, { key: 'at', label: 'Saved profile of (UTC)' }],
+      rows(V.review, (z) => ({ terminal: z.terminal, account: z.account, magic: z.magic || '(none visible)', expert: z.expert, host: z.host, why: z.reasons.map(arWhy).join('; '), obs: z.magic ? arObsText(obsIdx, z.account, [z.magic]) : 'blank magic: nothing can be looked up', at: arDate(z.at) })), { tabId: 'auto-review', defKey: 'why', defDir: 'asc', exportName: 'roster_review_list', exportLabel: 'Save all lines (CSV)' });
     d.appendChild(all); });
   sect('New strategies since the research roster (' + ROSTER.updated.slice(0, 10) + ')', V.adds.length, (d) => { d.appendChild(el('p', { class: 'hint' }, 'In the Roster lists from their first saved observation. "Closed orders" is for the dates selected above: zero is expected before the first trade.'));
     table(d, [{ key: 'role', label: 'Role' }, { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'first', label: 'First saved (UTC)' }, { key: 'n', label: 'Closed orders (selection)', num: true }, { key: 'state', label: 'State' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'src', label: 'Declared source masters' }],
