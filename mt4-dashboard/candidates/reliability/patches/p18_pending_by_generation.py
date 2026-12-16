@@ -160,4 +160,7 @@ P.rep(r"""PENDING ? covN(PENDING.total) + ' ticket references with no broker rec
 P.rep(r"""(PENDING ? ' · ' + covN(PENDING.total) + ' pending references (not trades)' : '')""", r"""pendingChip()""", name='header pending chip')
 P.rep(r"""PENDING && e.r === 'FADER' ? PENDING.byAM.get(e.a + '|' + e.m) || 0 : null""", r"""e.r === 'FADER' ? (Number.isFinite(pendingFader(e.a, e.m)) ? pendingFader(e.a, e.m) : 'not checked') : null""", name='workbook pending')
 
+# the per-account pending table is a diagnostic like the coverage-gaps table: it can be exported while staged evidence is shown
+P.rep(r"""/^mt4_(exceptions|load_timings|generation_files|coverage_gaps)/""", r"""/^mt4_(exceptions|load_timings|generation_files|coverage_gaps|pending_historical_references)/""", name='diagnostic exports stay allowed')
+
 P.save()

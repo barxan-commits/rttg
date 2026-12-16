@@ -1,0 +1,237 @@
+{
+ "results": [
+  [
+   "PASS",
+   "D1 the two builder scripts differ in exactly three hunks (the three hunks of Open-snapshot.patch)",
+   "3 hunks: @@ -574,31 +574,101 @@ -1011,12 +1081,13 @@ -1097,6 +1168,6"
+  ],
+  [
+   "PASS",
+   "D1 no changed line lies in the closed-trade code (BuildTrades and everything before the open-position section, lines 484-575 of the old script)",
+   "changed old lines: [577, 578, 579, 580, 581, 582, 583, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 597]"
+  ],
+  [
+   "PASS",
+   "D1 the text of BuildTrades itself (up to the open-position section) is byte-identical",
+   ""
+  ],
+  [
+   "PASS",
+   "runs completed without a stop (old, staged, staged reversed)",
+   "'' '' ''"
+  ],
+  [
+   "PASS",
+   "D2 closed trade files: same names, byte-identical content (old vs staged)",
+   "13 old files, 13 staged files, 0 differ"
+  ],
+  [
+   "PASS",
+   "D2 closed trades counted the same",
+   "59486 vs 59486"
+  ],
+  [
+   "PASS",
+   "D2 closed identities and net equal the published generation, file by file",
+   "12 files compared, 0 differ, 42475 trades"
+  ],
+  [
+   "PASS",
+   "D3 old builder on the frozen tree reproduces the published open_now.csv.gz ticket for ticket",
+   "55 accounts / 7966 rows vs published 55 / 7966"
+  ],
+  [
+   "PASS",
+   "D3 staged differs from the old builder on exactly the four accounts of the HANDOFF",
+   "got {'48733632': (16, 0), '48738775': (261, 0), '48740502': (405, 0), '48743741': (1, 0)}"
+  ],
+  [
+   "PASS",
+   "D3 421 stale rows cleared by later flat reports + 262 rows on evidence-only accounts = 683 fewer rows",
+   "683"
+  ],
+  [
+   "PASS",
+   "D3 every other account keeps exactly its ticket set (51 accounts)",
+   ""
+  ],
+  [
+   "PASS",
+   "D3 the expected total of the independent rule equals the staged output",
+   "7283 vs 7283"
+  ],
+  [
+   "PASS",
+   "D4 the staged output equals the independent per-account rule (row counts)",
+   "rule 51 accounts, staged 51 accounts"
+  ],
+  [
+   "PASS",
+   "D4 reversing the input order gives a byte-identical open_now.csv.gz",
+   ""
+  ],
+  [
+   "PASS",
+   "D4 the log names the selected file, account, written time and row count of every account (53 selections)",
+   "53 lines"
+  ],
+  [
+   "PASS",
+   "D4 the T9 and T2 flat reports are logged with their written times",
+   ""
+  ],
+  [
+   "PASS",
+   "D4 the two evidence-only copies are excluded and logged",
+   "2 lines"
+  ],
+  [
+   "PASS",
+   "D5 bad_trailer_count: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_bad_trailer_count/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_bad_trailer_count/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 bad_trailer_count: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 trailer_names_other_account: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_trailer_names_other_account/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_trailer_names_other_account/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 trailer_names_other_account: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 duplicate_ticket: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_duplicate_ticket/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_duplicate_ticket/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 duplicate_ticket: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 data_after_END: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_data_after_END/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_data_after_END/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 data_after_END: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 same_time_different_rows: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_same_time_different_rows/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_same_time_different_rows/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 same_time_different_rows: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 truncated_modern_file: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_truncated_modern_file/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_truncated_modern_file/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 truncated_modern_file: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 unrecognized_name_in_Reports: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_unrecognized_name_in_Reports/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_unrecognized_name_in_Reports/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 unrecognized_name_in_Reports: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 no_open_files: the staged builder stops",
+   "no stop, log: []"
+  ],
+  [
+   "PASS",
+   "D5 no_open_files: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 evidence_folders_only: the staged builder stops",
+   "no stop, log: ['SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_evidence_folders_only/EA_test_evidence/Terminal_15/Terminal_15_48743741_open_now.csv', 'SKIP open evidence outside Reports/GPT_REPORTS <work>/tree_evidence_folders_only/EA_test_evidence/Terminal_7/Terminal_7_48738775_open_now.csv']"
+  ],
+  [
+   "PASS",
+   "D5 evidence_folders_only: nothing was written, the previous files are byte-identical (rollback)",
+   "before 14 files, after 14"
+  ],
+  [
+   "PASS",
+   "D5 undated_empty_legacy_file: the staged builder does not stop and the open selection is unchanged",
+   ""
+  ]
+ ],
+ "d5": [
+  [
+   "bad_trailer_count",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "trailer_names_other_account",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "duplicate_ticket",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "data_after_END",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "same_time_different_rows",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"conflicting newest open snaps",
+   "published 7964 open rows"
+  ],
+  [
+   "truncated_modern_file",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "unrecognized_name_in_Reports",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"invalid open snapshot /tmp/cl",
+   "published 7966 open rows"
+  ],
+  [
+   "no_open_files",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"no open snapshot files discov",
+   "published 0 open rows"
+  ],
+  [
+   "evidence_folders_only",
+   "STOPPED: MethodInvocationException: Exception calling \"SelectOpen\" with \"1\" argument(s): \"no eligible open snapshot fil",
+   "published 262 open rows"
+  ],
+  [
+   "undated_empty_legacy_file",
+   "published",
+   "published 7966 open rows"
+  ]
+ ],
+ "expected": 7283
+}

@@ -1,5 +1,7 @@
 # Reliability candidate f (v160-f) · findings, tests and approval checklist
 
+> **Follow-up of 16 December (v161-f):** the later work on this candidate (By magic pairing, the 633 / 170 reference reconciliation, the open-position builder correction, generation age, labels, the new tests and the answers to the reporting gaps of sections 3.4 and 4.2) is in **`FOLLOWUP_v161.md`**. This file stays the record of v160-f.
+
 Prepared 15 December 2026 for the Friday 18 December deadline. **Private staging only.** Nothing was published to the live page, the reviewer Drive or the offline folder, and
 no instruction went outside this session. Production needs the owner's explicit approval (checklist in section 7).
 

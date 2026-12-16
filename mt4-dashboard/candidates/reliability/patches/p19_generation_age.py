@@ -68,6 +68,9 @@ P.rep(r"""  if (DB.staleWarning) msgs.push(DB.staleWarning);
   { const A = genAgeInfo(); if (A.level === 'bad') msgs.push('The newest data file of this generation changed ' + fmtDur((A.now - A.feed) / 1000) + ' ago (' + fmtDur(A.feedH * 3600) + ' of trading time): the terminals or the sync may have stopped. A recent build time does not make the data current; everything here is as of that change.'); }
   if (DB.loadWarning)""", name='stopped feed warning')
 
+# ---------------------------------------------------------------- the offline data folder: the files carry their own modified time, so the age of the feed can be read there too
+P.rep(r"""({ name: e.name, path: e.path, size: e.size, read: async () => { const b = await (await e.x.h.getFile()).arrayBuffer();""", r"""({ name: e.name, path: e.path, size: e.size, mtime: Number.isFinite(e.modified) ? new Date(e.modified).toISOString() : '', read: async () => { const b = await (await e.x.h.getFile()).arrayBuffer();""", name='folder file times')
+
 # ---------------------------------------------------------------- Files tab, Roster header, workbook, consistency box
 P.rep(r"""  kv('Last refresh', refreshText());""", r"""  kv('Last refresh', refreshText());
   { const A = genAgeInfo(), r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k', title: 'How old the generation on screen is against the clock of the person reading it. The build time alone can look fresh while the terminals behind it have stopped, so the newest change of any data file is read too (Drive modified time, trading hours: Saturdays and Sundays UTC are not counted).' }, 'Generation age'));

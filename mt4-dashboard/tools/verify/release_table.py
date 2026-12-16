@@ -36,7 +36,7 @@ def valid_idle(k):
     """a route without orders may be listed on the Roster / in the workbook only as a configured route: roster fader + one of its own source masters (or no source at all)"""
     p = k.split('|')
     if len(p) == 2: return (p[0], p[1]) in roster_faders and not rf_src.get((p[0], p[1]))
-    return len(p) == 4 and (p[0], p[1]) in roster_faders and p[3] in rf_src.get((p[0], p[1]), set())
+    return len(p) == 4 and (p[0], p[1]) in roster_faders and (p[3] in rf_src.get((p[0], p[1]), set()) or (p[2] == '' and p[3] == '' and not rf_src.get((p[0], p[1]))))   # a roster fader that declares no source has one idle row, with no source and no master
 def kind_of(k):
     p = k.split('|'); cfg = (p[0], p[1]) in roster_faders
     return ('configured' if cfg else 'observed') + (', unassigned' if len(p) == 4 and p[2] == '' else '')

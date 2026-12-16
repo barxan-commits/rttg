@@ -120,7 +120,7 @@ for mode in ('grouped', 'split'):
         # activity date: the card's Last trade note carries the same minute as the Feed's route activity column
         note = t.get('Last trade ·note') or ''; mm = re.search(r'(\d{4}-\d{2}-\d{2} \d{2}:\d{2})', note)
         if f.get('lrtS'): chk('S3 ' + mode + ' Last trade on the card = last activity of the row', bool(mm) and mm.group(1) == f['lrtS'][:16], '%s card %r feed %r' % (k, note, f['lrtS']))
-    chk('S3 ' + mode + ' workbook Info says what the population is', 'Fader population (this selection)' in W[mode]['info'] and str(W[mode]['info']['Fader population (this selection)']).startswith(str(D['meta']['pop']['withCloses'])), str(W[mode]['info'].get('Fader population (this selection)'))[:160])
+    chk('S3 ' + mode + ' workbook Info says what the population is', 'Fader population (this selection)' in W[mode]['info'] and str(W[mode]['info']['Fader population (this selection)']).startswith(str(D['page_check']['expected'])), str(W[mode]['info'].get('Fader population (this selection)'))[:160])
 # S4 compare (grouped)
 feedG = W['grouped']['feed']
 for pk, pv in D['compare'].items():

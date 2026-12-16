@@ -1,0 +1,28 @@
+PASS v204 produces 18 positions
+PASS v210 replaces all 18 with 3
+PASS v211 flat supersedes both older files
+PASS flat snapshot identity and timestamp logged
+PASS reversed enumeration is idempotent
+PASS a flat account does not erase a second account
+PASS older zero and higher version cannot clear a newer dated file
+PASS written time takes priority over stale ticket last_seen
+PASS old QuantV2 and untagged data use dated positions
+PASS undated legacy header cannot erase valid positions
+PASS 405 obsolete rows and two valid empty accounts
+PASS quoted commas survive the output round trip
+PASS truncated modern file cannot silently restore old positions
+PASS wrong trailer count
+PASS wrong account in empty trailer
+PASS invalid trailer date
+PASS mixed account rows
+PASS duplicate ticket
+PASS trailer is final
+PASS short position record
+PASS equal timestamp with different positions
+PASS empty legacy file is not proof of flat
+PASS no open files cannot publish a false zero
+PASS only canonical report folders enter the election and exclusions are logged
+PASS evidence folders alone cannot publish empty positions
+PASS bad name in authoritative Reports still stops publication
+PASS 26 checks. Windows PowerShell 7.4.6. No production I/O.
+rc=0

@@ -1,0 +1,149 @@
+--- a/Build-DashboardData.ps1
++++ b/Build-DashboardData.ps1
+@@ -574,31 +574,101 @@
+     }
+ 
+     // ---------------- open positions ----------------
+-    public static List<string> BuildOpen(string[] files, string outDir) {
+-      Dictionary<string, List<string[]>> best = new Dictionary<string, List<string[]>>();
+-      Dictionary<string, string> bestSeen = new Dictionary<string, string>();
++    // Keep this reader separate. A valid #END can describe a flat account with no data rows.
++    sealed class OpenSnapshot {
++      internal string Account, FileName;
++      internal DateTime At;
++      internal bool HasTrailer;
++      internal List<string[]> Rows = new List<string[]>();
++    }
++    static OpenSnapshot ReadOpenSnapshot(string path) {
++      string name = Path.GetFileName(path);
++      Match id = Regex.Match(name, @"_([1-9][0-9]*)(?:_QuantV([0-9]+))?_open_now\.csv$", RegexOptions.IgnoreCase);
++      if (!id.Success) throw new InvalidDataException("unrecognized account or collector filename");
++      string tag = id.Groups[2].Value;
++      bool legacy = tag == "" || tag == "2" || tag == "201" || tag == "202" || tag == "203";
++      OpenSnapshot snap = new OpenSnapshot();
++      snap.Account = id.Groups[1].Value; snap.FileName = name;
++      Dictionary<string, int> header = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
++      Dictionary<string, bool> tickets = new Dictionary<string, bool>();
++      using (StreamReader sr = OpenText(path)) {
++        string line = sr.ReadLine();
++        if (String.IsNullOrEmpty(line)) throw new InvalidDataException("missing open header");
++        string[] columns = SplitLine(line);
++        for (int i = 0; i < columns.Length; i++) header.Add(columns[i].Trim(), i);
++        foreach (string key in new string[] {"account", "ticket", "last_seen", "symbol", "type", "lots", "open_time"})
++          if (!header.ContainsKey(key)) throw new InvalidDataException("missing open column " + key);
++        int[] ix = new int[OpenCols.Length];
++        for (int i = 0; i < ix.Length; i++) if (!header.TryGetValue(OpenCols[i], out ix[i])) ix[i] = -1;
++        while ((line = sr.ReadLine()) != null) {
++          if (line.Trim().Length == 0) continue;
++          if (snap.HasTrailer) throw new InvalidDataException("data after #END");
++          string[] r = SplitLine(line);
++          if (r[0] == "#END") {
++            int count;
++            if (r.Length != 7 || r[1] != "rows" || r[3] != "run" || r[5] != "written" ||
++                !Int32.TryParse(r[2], NumberStyles.None, CultureInfo.InvariantCulture, out count) ||
++                count != snap.Rows.Count || !Regex.IsMatch(r[4], @"^[0-9]+_" + snap.Account + "$") ||
++                !DateTime.TryParseExact(r[6], "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out snap.At))
++              throw new InvalidDataException("invalid #END count, run account or written timestamp");
++            snap.HasTrailer = true;
++            continue;
++          }
++          if (r.Length < columns.Length || (r.Length > columns.Length && ix[13] < 0))
++            throw new InvalidDataException("incomplete open row");
++          r = FixRow(r, columns.Length, ix[13], ix[14]);
++          string[] o = new string[ix.Length];
++          for (int i = 0; i < o.Length; i++) o[i] = Cell(r, ix[i]);
++          DateTime seen;
++          if (o[0] != snap.Account || !Regex.IsMatch(o[4], @"^[1-9][0-9]*$") || tickets.ContainsKey(o[4]) ||
++              !TryTime(o[18], out seen)) throw new InvalidDataException("invalid account, duplicate/invalid ticket or last_seen");
++          tickets.Add(o[4], true);
++          snap.Rows.Add(o);
++          if (seen > snap.At) snap.At = seen; // fallback only for collectors predating #END
++        }
++      }
++      if (!snap.HasTrailer && !legacy) throw new InvalidDataException("missing required #END");
++      return snap;
++    }
++
++    // Validate before the first output is published. Do not silently fall back to obsolete positions.
++    public static List<string[]> SelectOpen(string[] files) {
++      if (files == null || files.Length == 0) throw new InvalidDataException("no open snapshot files discovered");
++      SortedDictionary<string, OpenSnapshot> best = new SortedDictionary<string, OpenSnapshot>(StringComparer.Ordinal);
++      Dictionary<string, bool> conflict = new Dictionary<string, bool>();
+       foreach (string f in files) {
++        // The project root also holds archived EA test evidence with identical filenames.
++        string parent = Path.GetFileName(Path.GetDirectoryName(f));
++        if (!String.IsNullOrEmpty(parent) && !String.Equals(parent, "Reports", StringComparison.OrdinalIgnoreCase) &&
++            !String.Equals(parent, "GPT_REPORTS", StringComparison.OrdinalIgnoreCase)) {
++          Log.Add("SKIP open evidence outside Reports/GPT_REPORTS " + f);
++          continue;
++        }
+         Watchdog.Begin("reading open file " + f);
+-        Csv c;
+-        try { c = Read(f); } catch (Exception e) { Log.Add("SKIP " + f + " : " + e.Message); continue; }
+-        int[] ix = new int[OpenCols.Length];
+-        for (int i = 0; i < OpenCols.Length; i++) ix[i] = c.Get(OpenCols[i]);
+-        Dictionary<string, List<string[]>> per = new Dictionary<string, List<string[]>>();
+-        Dictionary<string, string> seen = new Dictionary<string, string>();
+-        foreach (string[] r in c.Rows) {
+-          string[] o = new string[OpenCols.Length];
+-          for (int i = 0; i < OpenCols.Length; i++) o[i] = Cell(r, ix[i]);
+-          if (o[0].Length == 0) continue;
+-          List<string[]> l; if (!per.TryGetValue(o[0], out l)) { l = new List<string[]>(); per[o[0]] = l; seen[o[0]] = ""; }
+-          l.Add(o);
+-          if (string.CompareOrdinal(o[18], seen[o[0]]) > 0) seen[o[0]] = o[18];
+-        }
+-        foreach (KeyValuePair<string, List<string[]>> kv in per) {
+-          string s; if (!bestSeen.TryGetValue(kv.Key, out s) || string.CompareOrdinal(seen[kv.Key], s) > 0) { best[kv.Key] = kv.Value; bestSeen[kv.Key] = seen[kv.Key]; }
+-        }
+-      }
++        OpenSnapshot s, prior;
++        try { s = ReadOpenSnapshot(f); }
++        catch (Exception e) { throw new InvalidDataException("invalid open snapshot " + f + ": " + e.Message, e); }
++        string a = s.Account;
++        if (!best.TryGetValue(a, out prior) || s.At > prior.At || (s.At == prior.At && s.HasTrailer && !prior.HasTrailer)) {
++          best[a] = s;
++          conflict.Remove(a);
++        } else if (s.At == prior.At && s.HasTrailer == prior.HasTrailer &&
++                   Join(OpenCols, s.Rows) != Join(OpenCols, prior.Rows)) {
++          conflict[a] = true;
++        }
++      }
++      if (best.Count == 0) throw new InvalidDataException("no eligible open snapshot files");
+       List<string[]> all = new List<string[]>();
+-      foreach (List<string[]> l in best.Values) all.AddRange(l);
++      foreach (OpenSnapshot s in best.Values) {
++        if (conflict.ContainsKey(s.Account)) throw new InvalidDataException("conflicting newest open snapshots for account " + s.Account);
++        if (!s.HasTrailer && s.Rows.Count == 0) throw new InvalidDataException("no dated open snapshot for account " + s.Account);
++        Log.Add("open selected account=" + s.Account + " rows=" + s.Rows.Count + (s.HasTrailer ? " written=" : " legacy_last_seen=") +
++                s.At.ToString("yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture) + " file=" + s.FileName);
++        all.AddRange(s.Rows);
++      }
++      return all;
++    }
++    public static List<string> BuildOpen(List<string[]> all, string outDir) {
+       if (WriteIfChanged(Path.Combine(outDir, "open_now.csv.gz"), Gzip(Join(OpenCols, all)))) Log.Add("wrote open_now.csv.gz");
+       List<string> produced = new List<string>(); produced.Add("open_now.csv.gz");
+       return produced;
+@@ -1011,12 +1081,13 @@
+     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $preDir -Force }
+ } catch { Write-Warning "Pre-build copy failed (archive safety skipped this run): $($_.Exception.Message)"; $preDir = $null }
+ 
++$selectedOpen = [Mt4DashV2.Builder]::SelectOpen([string[]]$openFiles)
+ [Mt4DashV2.Watchdog]::Begin('building trades')
+ $total = 0
+ $produced = New-Object System.Collections.Generic.List[string]
+ $produced.AddRange([Mt4DashV2.Builder]::BuildTrades([string[]]$tradeFiles, $OutDir, $MaxRowsPerFile, [ref]$total))
+ Add-Timing 'trades'
+-$produced.AddRange([Mt4DashV2.Builder]::BuildOpen([string[]]$openFiles, $OutDir))
++$produced.AddRange([Mt4DashV2.Builder]::BuildOpen($selectedOpen, $OutDir))
+ Add-Timing 'open'
+ $produced.AddRange([Mt4DashV2.Builder]::BuildEquity([string[]]$snapFiles, $OutDir, $EquityMinutes))
+ Add-Timing 'equity'
+@@ -1097,6 +1168,6 @@
+ Write-Host $result
+ foreach ($s in $skipped) { if ($s -notlike 'Snapshot written*') { Write-Warning $s } }
+ Add-Timing 'write'
+-Write-RunLog ('OK - ' + $result) (@('Timing:   ' + ($timing -join ', ')) + @('Cache:    ' + [Mt4DashV2.Cache]::Hits + ' files reused, ' + [Mt4DashV2.Cache]::Misses + ' read again') + @($skipped))
++Write-RunLog ('OK - ' + $result) (@('Timing:   ' + ($timing -join ', ')) + @('Cache:    ' + [Mt4DashV2.Cache]::Hits + ' files reused, ' + [Mt4DashV2.Cache]::Misses + ' read again') + @($skipped) + @([Mt4DashV2.Builder]::Log | Where-Object { $_ -like 'open selected *' }))
+ $mutex.ReleaseMutex()
+ if ($VerbosePreference -eq 'Continue') { [Mt4DashV2.Builder]::Log | ForEach-Object { Write-Verbose $_ } }

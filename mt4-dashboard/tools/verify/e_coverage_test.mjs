@@ -1,4 +1,4 @@
-// usage: node e_coverage_test.mjs <index.html> <gen_dir> <out_dir> <ticket_layers.csv> <P411_confirmed_312.csv>        exit code 1 on any failed check
+// usage: node e_coverage_test.mjs <index.html> <gen_dir> <out_dir> <ticket_layers.csv> <P411_confirmed_312.csv>        exit code 1 on any failed check; VERSIONED: only for the 2026-12-13T09:22:02Z generation (see VERSIONED_MANIFEST)
 // Candidate e: Files -> Source coverage, the optional reference ledger, the exception export, and the STAGED broker evidence (duplicate + eligibility check, default off,
 // on/off round trip, exports switched off while it is shown). Runs through the stand-in connector with the real listing pages replayed exactly (stage_drive.mjs).
 import { writeFileSync, mkdirSync, readFileSync } from 'fs';
@@ -7,6 +7,11 @@ const [pagePath, gen, out, ledgerPath, stagedPath] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out, paging: { recorded: true }, log: () => {} });
 const p = S.page; const bad = [], ok = (c, t) => { if (!c) { bad.push(t); console.log('  FAIL:', t); } else console.log('  ok:', t); };
+// VERSIONED TEST. Its expected values (all 1,615 ledger tickets absent, the 312 evidence rows eligible, the T30 / T44 nets) belong to ONE generation. On any other generation it says so and stops
+// (exit 0, nothing was checked): use current_data_test.mjs there, which derives every expectation from the generation's own files.
+const VERSIONED_MANIFEST = '2026-12-13T09:22:02Z';
+{ const man = await p.evaluate(() => DB.gen.manifest);
+  if (man !== VERSIONED_MANIFEST) { console.log('VERSIONED TEST NOT APPLICABLE: generation ' + man + ' is not the generation this test was written for (' + VERSIONED_MANIFEST + '). Nothing was checked. Run current_data_test.mjs on this generation.'); await S.close(); process.exit(0); } }
 const idle = (extra = 'true') => p.waitForFunction(`typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && DB.gen.id > 0 && (${extra})`, null, { timeout: 600000, polling: 300 });
 const csvLines = (buf) => buf.toString('utf8').replace(/^﻿/, '').split(/\r\n/).filter(Boolean);
 const parseRow = (l) => { const out = []; let f = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"') { if (l[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { out.push(f); f = ''; } else f += c; } out.push(f); return out; };
@@ -101,7 +106,7 @@ ok(S.saved.length === n1 && /exports are switched off/i.test(blocked) && /Staged
 { await p.evaluate(() => { state.tab = 'roster'; ROS.mode = 'faders'; ROS.only = ''; ROS.limit = 24; renderTab(); }); const n3 = S.saved.length; await p.click('text=Export Excel >> nth=0'); await new Promise((r) => setTimeout(r, 4000));
   const w3 = await p.evaluate(() => document.querySelector('#warn').textContent); ok(S.saved.length === n3 && /exports are switched off/.test(w3), 'the roster Excel export is refused as well while staged evidence is shown');
   await p.evaluate(() => { state.tab = 'files'; renderTab(); }); }
-{ const n4 = S.saved.length; await p.click('text=Export CSV >> nth=0'); for (let i = 0; i < 60 && S.saved.length === n4; i++) await new Promise((r) => setTimeout(r, 300)); ok(S.saved.length === n4 + 1 && /^mt4_coverage_gaps/.test(S.saved[S.saved.length - 1].filename), 'the coverage-gaps table can still be exported (diagnostic): ' + (S.saved[S.saved.length - 1] || {}).filename); }
+{ const n4 = S.saved.length; await p.evaluate(() => { const h = [...document.querySelectorAll('#tabBody h3')].find((x) => /^Accounts with a coverage gap/.test(x.textContent)); h.nextElementSibling.querySelector('button').click(); }); for (let i = 0; i < 60 && S.saved.length === n4; i++) await new Promise((r) => setTimeout(r, 300)); ok(S.saved.length === n4 + 1 && /^mt4_coverage_gaps/.test(S.saved[S.saved.length - 1].filename), 'the coverage-gaps table can still be exported (diagnostic): ' + (S.saved[S.saved.length - 1] || {}).filename); }
 const n2 = S.saved.length; await p.click('text=Save the exceptions (CSV)'); for (let i = 0; i < 100 && S.saved.length === n2; i++) await new Promise((r) => setTimeout(r, 300));
 ok(S.saved.length === n2 + 1, 'the exception list can still be saved (diagnostic)');
 { const L = csvLines(S.saved[S.saved.length - 1].bytes); const types = {}; for (const l of L.slice(1)) { const t = parseRow(l)[0]; types[t] = (types[t] || 0) + 1; } console.log('  exception rows by type (ON):', JSON.stringify(types)); ok(types.LEDGER_STAGED_ONLY === 312 && types.LEDGER_ABSENT === ledgerRows.length - 312, 'exceptions: LEDGER_STAGED_ONLY x312, LEDGER_ABSENT x' + (ledgerRows.length - 312)); }

@@ -2758,7 +2758,7 @@ function mpStats(ts) {
 }
 function mpCollect(T,a) {
   const picked=T.filter(t=>t.account===a);
-  const groups=groupBy(picked,mpKey),keys=new Set(),routes=[],whole=[],used=new Map(),sources=new Map(),noClosed={openOnly:0,never:0};
+  const groups=groupBy(picked,mpKey),keys=new Set(),routes=[],whole=[],used=new Map(),sources=new Map(),noClosed={openOnly:0,never:0,faderOpen:0,faderIdle:0};
   const booked=new Map((ROSTER?.faders||[]).filter(e=>e.a===a).map(e=>[String(e.m),e]));
   // Identify roles by exact account. Never borrow a roster entry from a different terminal.
   for(const [key,ts] of groups) {
@@ -2772,6 +2772,10 @@ function mpCollect(T,a) {
       if(o.sm){keys.add(k);used.set(k,(used.get(k)||0)+1);}
     }
   }
+  // Faders of this account with no closed order at all in this selection: counted, not hidden (open positions only / nothing traded). They are no rows of this table.
+  { const seen=new Set([...groups.values()].map(ts=>String(ts[0].magic))),OIX=rosOpenIndex();
+    for(const m of booked.keys()){if(seen.has(m))continue;const b=OIX.get(a+'|'+m);if(b&&b.all.some(openPass))noClosed.faderOpen++;else noClosed.faderIdle++;}
+    for(const [k,b] of OIX){const i=k.indexOf('|');if(k.slice(0,i)!==a)continue;const m=k.slice(i+1);if(seen.has(m)||booked.has(m))continue;if(b.all.some(o=>faderOf(o).is)&&b.all.some(openPass))noClosed.faderOpen++;} }
   // Source cash is shown only when selected by the same filters. Matched parents come
   // from the shared roster ledger and may sit outside the user's account or side filter.
   for(const t of T)if(keys.has(mpKey(t))){const k=mpKey(t);if(!sources.has(k))sources.set(k,[]);sources.get(k).push(t);}
@@ -2930,7 +2934,7 @@ function mpPanel(host,T){
     }
     if(!DB.gen?.complete||DB.gen.partial||DB.gen.staged||DB.staleWarning||DB.genNote)mpAdd(box,'p','mpWarning','Use for inspection only. Check Files for incomplete, staged or stale data.');
     const others=data.whole.filter(x=>!['Master','Fader'].includes(x.role));
-    mpAdd(box,'p','mpSub','Closed results in '+data.currencies[0]+' after commission and swap · '+mpN(data.picked.length)+' orders · '+fmtDate(data.picked[0].closeTime)+' to '+fmtDate(data.picked.at(-1).closeTime)+' · Open profit and floating drawdown are not in these closed results. Timeframes come from saved settings.'+(data.noClosed.openOnly||data.noClosed.never?' · No closed order, so not listed: '+[data.noClosed.openOnly?mpN(data.noClosed.openOnly)+' route(s) with open positions only':'',data.noClosed.never?mpN(data.noClosed.never)+' configured master(s) never copied':''].filter(Boolean).join(', ')+'.':''));
+    mpAdd(box,'p','mpSub','Closed results in '+data.currencies[0]+' after commission and swap · '+mpN(data.picked.length)+' orders · '+fmtDate(data.picked[0].closeTime)+' to '+fmtDate(data.picked.at(-1).closeTime)+' · Open profit and floating drawdown are not in these closed results. Timeframes come from saved settings.'+(data.noClosed.openOnly||data.noClosed.never||data.noClosed.faderOpen||data.noClosed.faderIdle?' · No closed order, so not listed: '+[data.noClosed.openOnly?mpN(data.noClosed.openOnly)+' route(s) with open positions only':'',data.noClosed.never?mpN(data.noClosed.never)+' configured master(s) never copied':'',data.noClosed.faderOpen?mpN(data.noClosed.faderOpen)+' fader(s) with open positions only (see Roster)':'',data.noClosed.faderIdle?mpN(data.noClosed.faderIdle)+' configured fader(s) with no trade in this selection':''].filter(Boolean).join(', ')+'.':''));
     const metrics=mpAdd(box,'div','mpMetrics');
     function metric(label,v,sub){const node=mpAdd(metrics,'div','mpMetric');mpAdd(node,'small','',label);mpAdd(node,'b',signCls(v),mpCash(v));mpAdd(node,'small','',sub);}
     for(const [k,v] of [['Master',data.masters],['Fader',data.faders]]){
@@ -4135,7 +4139,7 @@ function reloadSource(force) {
 }
 // while staged evidence is shown, nothing may be exported as if it were data: only the diagnostics (exceptions, load timings, file list) can be saved
 const exportBlocked = (filename) => {
-  if (!(DB.gen && DB.gen.staged > 0) || /^mt4_(exceptions|load_timings|generation_files|coverage_gaps)/.test(filename)) return false;
+  if (!(DB.gen && DB.gen.staged > 0) || /^mt4_(exceptions|load_timings|generation_files|coverage_gaps|pending_historical_references)/.test(filename)) return false;
   flash('Staged broker evidence is included in these figures (' + DB.gen.staged + ' trades that are NOT in the published generation), so exports are switched off. Switch it off in Files → Source coverage first.'); return true;
 };
 function saveCsvFile(filename, text) {
@@ -5533,7 +5537,7 @@ function consistencyRun() {
     const rowsHave = new Set(s.map((r) => r.key)); const lost = []; for (const k of expected) { const b = OI.get(k); if (!b) continue; for (const rkey of b.routes.keys()) if (!rowsHave.has(k + '|' + rkey)) lost.push(k + '|' + rkey + ' has open positions but no row'); }
     const openOnlyF = [], oo = { n: 0, shown: 0, pnl: 0, noPnl: 0, st: { current: 0, behind: 0, stale: 0, unknown: 0 } };
     for (const [k, b] of OI) if (!expected.has(k) && (cfg.has(k) || b.all.some((o) => faderOf(o).is))) {
-      const pos = b.all.filter(openPass); openOnlyF.push(k + ' (' + pos.length + ')');
+      const pos = b.all.filter(openPass); if (!pos.length) continue; openOnlyF.push(k + ' (' + pos.length + ')');
       for (const o of pos) { const sn = rosOpenSnap(o.account).state; oo.n++; oo.st[sn]++; if (sn === 'current' || sn === 'behind') { if (Number.isFinite(o.pnl)) { oo.shown++; oo.pnl += o.pnl; } else oo.noPnl++; } } }
     add('open', bad.length || dup || lost.length ? 'fail' : 'pass', 'Open inventory · routes + unresolved = fader, by ticket', covN(DB.open.length) + ' open positions (' + covN(faderPos) + ' on faders, ' + covN(otherPos) + ' on other EAs) · ' + bad.length + ' faders do not add up · ' + dup + ' repeated open tickets · ' + lost.length + ' routes with open positions but no row', bad.concat(lost).slice(0, 12));
     const st = { current: 0, behind: 0, stale: 0, unknown: 0 }; let stN = 0, noPnl = 0, noPnlN = 0; const per = new Map(); for (const o of DB.open) { if (!Number.isFinite(o.pnl)) noPnl++; }
@@ -5646,10 +5650,12 @@ function rosterFlagsBanner(host) {
   box.appendChild(el('p', { class: 'hint' }, 'Based on the Experts logs of the last ' + ((SOURCE.manifest && SOURCE.manifest.logDays) || 'few') + ' days. "Unverified" means no initialization or heartbeat was observed in those logs; it is not proof that the EA failed or is not attached.'));
   host.appendChild(box);
 }
+const rosRosterDate = () => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((ROSTER && ROSTER.updated) || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };   // the day the roster file was written
 function rosStatusRow(e) {
   const st = rosStatus(e); const row = el('div', { class: 'ros-ev' });
   const chip = (label, val, cls, tip) => row.appendChild(el('span', { class: 'ros-chip ' + (cls || ''), title: tip || '' }, label + ': ' + val));
   chip('Settings', e._observed ? 'unknown (not in the roster)' : e.r === 'DECLARED_SOURCE_NO_CHART' ? 'not available' : 'saved', '', e._observed ? 'This fader is not in the roster file: it was observed from its trades only. Its settings, EA version and deployment are unknown.' : 'From the roster' + (e.st ? ' (' + e.st[0] + ')' : '') + '. Saved settings say what the chart holds; they do not mean the EA is running.');
+  { const rd = rosRosterDate(); if (!e._observed && Number.isFinite(rd)) { const f0 = rosterFirst().get(e.a + '|' + e.m); if (Number.isFinite(f0) && f0 < rd) chip('Settings history', 'unknown before ' + fmtDate(rd), 'warn', 'The roster file is dated ' + fmtDate(rd) + ': it holds the settings saved on that day. This magic traded from ' + fmtDate(f0) + ', so the settings in force for its older trades are not recorded (unknown); they are not shown as if they were known.'); } }
   chip('Initialized', Number.isFinite(st.init) ? fmtTime(st.init) + ' (PC clock)' : 'not observed in available logs', Number.isFinite(st.init) ? 'ok' : '', 'Last "loaded / started" line of this magic in the Experts log (only the log days loaded; Experts-log time = the terminal PC clock). Not observed = unverified, not proven absent.');
   chip('Heartbeat', Number.isFinite(st.hb) ? fmtTime(st.hb) + ' (PC clock)' + (st.hbRecent ? '' : ' (old)') + (st.hbHow === 'ticket' ? ' · via order ticket' : '') : 'none observed in available logs', st.hbRecent ? 'ok' : 'warn', 'Last Experts-log activity of the EA instance that runs this magic. Recent = within ' + ROS_HB_HOURS + ' h of the newest log line. The log lines do not carry the magic: the EA is tied to it by its own "inputs" line, or ' + (st.hbHow === 'ticket' ? 'here by an order ticket in its log lines that belongs to this magic' : 'by an order ticket in its log lines') + '. No heartbeat = unverified, not proven stopped.');
   if (Number.isFinite(st.order)) chip('Last order line', fmtTime(st.order) + ' (PC clock)', '', 'Last "open # / close # / modify #" line of the EA instance tied to this magic in the Experts log (terminal PC clock).');
@@ -6274,12 +6280,12 @@ function rosMissing(e, arr, rFrom, rTo) {
   // against the distinct master trades this route copied. Open children of a SIBLING route never enter it.
   const R0 = rosPairs(e, arr); const copiedSrc = new Set(), keys = new Set(); let sinceR = Infinity; const route = e._rk && !e._all ? { sa: e._pa, sm: e._pm, un: !!e._unassigned } : null;
   const symSet = new Set(), amSet = new Set();   // symbols and source account|magic of the copied master trades: the scope of the broader population
-  const take = (s0) => { copiedSrc.add(srcKey(s0)); keys.add(masterKeyOf(s0)); symSet.add(s0.symbol); amSet.add(s0.account + '|' + s0.magic); const ot = rosOpenT(s0); if (ot < sinceR) sinceR = ot; };
+  const copiedM = new Map(), inElig = new Set(); const take = (s0) => { copiedSrc.add(srcKey(s0)); copiedM.set(srcKey(s0), s0); keys.add(masterKeyOf(s0)); symSet.add(s0.symbol); amSet.add(s0.account + '|' + s0.magic); const ot = rosOpenT(s0); if (ot < sinceR) sinceR = ot; };
   for (const o of R0.parents.values()) take(o.src);
   for (const o of R0.pwOnly.parents.values()) take(o.src);
   for (const s0 of R0.await.parents.values()) take(s0);
   for (const o of R0.pre.values()) take(o.src);
-  for (const o of ((rosOpenIndex().get(e.a + '|' + e.m) || { all: [] }).all)) { if (!openPass(o)) continue; const f = faderOf(o); if (!f.is || f.extra || !f.master) continue; const m = srcOf(o); if (!m) continue; if (route && (route.un || m.account !== route.sa || String(m.magic) !== route.sm)) continue; take(m); }
+  for (const o of ((rosOpenIndex().get(e.a + '|' + e.m) || { all: [] }).all)) { if (!openPass(o)) continue; if (state.to !== null && Number.isFinite(o.openTime) && o.openTime >= state.to) continue; /* opened at or after the cutoff: it did not exist then */ const f = faderOf(o); if (!f.is || f.extra || !f.master) continue; const m = srcOf(o); if (!m) continue; if (route && (route.un || m.account !== route.sa || String(m.magic) !== route.sm)) continue; if (state.to !== null && Number.isFinite(m.openTime) && m.openTime >= state.to) continue; take(m); }
   const out = { copied: copiedSrc.size, copiedIn: 0, copiedAll: 0, cands: 0, since: NaN, cats: new Map(), unexplained: [], masters: keys.size, filter: '', minAge: 0, defect: 0, pwOnly: R0.pwOnly.parents.size, broad: 0, broadCopied: 0 };
   if (!keys.size) return out;
   const since = route ? sinceR : faderSince().get(e.a + '|' + e.m); out.since = since;
@@ -6288,7 +6294,7 @@ function rosMissing(e, arr, rFrom, rTo) {
   const terms = new Set(rosTermsOf(e.a)); const errs = DB.health.filter((h) => terms.has(h.terminal) && /^(Error \d+|Order failed)/.test(h.category) && Number.isFinite(h.first));
   const MT = masterTradesByKey(); const cat = (k) => out.cats.set(k, (out.cats.get(k) || 0) + 1);
   for (const k of keys) for (const m of MT.get(k) || []) {
-    if (rosOpenT(m) < since || (rFrom !== undefined && (rosOpenT(m) < rFrom || rosOpenT(m) > rTo)) || (state.symbol && m.symbol !== state.symbol)) continue; out.cands++; if (copiedSrc.has(srcKey(m))) { out.copiedIn++; continue; }
+    if (rosOpenT(m) < since || (rFrom !== undefined && (rosOpenT(m) < rFrom || rosOpenT(m) > rTo)) || (state.symbol && m.symbol !== state.symbol)) continue; out.cands++; if (copiedSrc.has(srcKey(m))) { out.copiedIn++; inElig.add(srcKey(m)); continue; }
     if (out.filter && !String(m.comment || '').includes(out.filter)) { cat('BASE / comment filter excluded'); continue; }
     if (out.minAge > 0 && Number.isFinite(m.closeTime) && Number.isFinite(m.duration) && m.duration < out.minAge) { cat('Closed before the minimum master age (entry filter)'); continue; }
     const near = rosNearSnap(e.a, rosOpenT(m), 15 * 60000); if (near === false) { cat('Terminal offline (no account snapshot around it)'); continue; }
@@ -6300,7 +6306,12 @@ function rosMissing(e, arr, rFrom, rTo) {
       if (rosOpenT(m) < since || (rFrom !== undefined && (rosOpenT(m) < rFrom || rosOpenT(m) > rTo)) || (state.symbol && m.symbol !== state.symbol) || !symSet.has(m.symbol)) continue;
       out.broad++; if (copiedSrc.has(srcKey(m))) out.broadCopied++;
     } }
-  out.copiedAll = out.copied; out.copied = out.copiedIn; out.defect = Math.max(0, out.copiedAll - out.copiedIn);   // copied = master trades of the eligible population that were copied; a copied master trade outside the eligible population is an accounting defect, never hidden
+  out.copiedAll = out.copied; out.copied = out.copiedIn;   // copied = master trades of the eligible population that were copied
+  // a copied master trade outside the eligible population is outside the selected dates by the very rule that builds that population (closed before the first date, opened at or after the cutoff,
+  // outside the common window of a Compare): counted apart, never a defect. Anything else outside it is an accounting defect, never hidden.
+  { let outside = 0, defect = 0; for (const [k, s0] of copiedM) { if (inElig.has(k)) continue; const ot = rosOpenT(s0);
+      if ((state.from !== null && Number.isFinite(s0.closeTime) && s0.closeTime < state.from) || (state.to !== null && Number.isFinite(ot) && ot >= state.to) || (rFrom !== undefined && (ot < rFrom || ot > rTo))) outside++; else defect++; }
+    out.outside = outside; out.defect = defect; }
   return out;
 }
 function rosSecMissing(e, arr, box) {
@@ -6473,7 +6484,7 @@ function rosInfoRows(nRoutes, nChildren, ticketsNote) {
     ['Data generation digest', DB.gen.digest + ' · open ' + DB.gen.openDigest], ['Generation complete', DB.gen.complete ? 'yes' : 'NO: ' + (DB.gen.problems || []).filter((p) => p.level === 'fail').map((p) => p.text).join(' · ')], ['Tickets with different values in two files', DB.gen.conflicts || 0], ['Files in the folder but not in the manifest', DB.gen.orphans || 0],
     ['Selected dates (server time)', (Number.isFinite(state.from) ? fmtTimeS(state.from) : 'from the start of the data') + '  →  ' + (Number.isFinite(state.to) ? 'before ' + fmtTimeS(state.to) + ' (cutoff)' : 'latest data (cutoff = now)')],
     ['Cutoff rule', 'a master trade counts only if it closed before the cutoff; otherwise its copies are "awaiting master close"'], ['Other filters', filt], ['Excluded magics', (state.exclude || []).join(', ') || 'none'],
-    ['Currencies in the loaded data', [...accs].join(', ')], ['Roster', 'updated ' + (ROSTER ? ROSTER.updated : '')], ['Roster mode · one row per route', ROS.mode + ' · ' + (ROS.fpm ? 'on' : 'off')], ['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''], ['Dashboard file fingerprint', PAGE_FP ? fpText(PAGE_FP) : 'not computed yet (it is computed a moment after the page opens)'],
+    ['Currencies in the loaded data', [...accs].join(', ')], ['Roster', 'updated ' + (ROSTER ? ROSTER.updated : '') + ' · the settings are those saved on that date; the settings in force for older trades are not recorded (unknown)'], ['Roster mode · one row per route', ROS.mode + ' · ' + (ROS.fpm ? 'on' : 'off')], ['Fader population (this selection)', ROS_CTX && ROS_CTX.byAM ? faderPopulation(ROS_CTX.byAM).text : ''], ['Dashboard file fingerprint', PAGE_FP ? fpText(PAGE_FP) : 'not computed yet (it is computed a moment after the page opens)'],
     ['Open inventory and activity (columns at the end)', 'An open position belongs to the route named by the master ticket in its own comment (source account + source magic); a position with no usable master belongs to the whole fader and to its unassigned route, never to a sibling route. The open snapshot of an account is current (<= 1 trading hour behind the newest terminal data), behind (<= 24 trading hours, figure kept), stale (more) or unknown (no snapshot): stale and unknown figures are blank here and not shown on the screens. Last trade, last entry and the alive verdict of a route row are those of the ROUTE (its own closed orders and the open positions attributed to it, all loaded data); the whole fader is in its own column. Pending historical references are counts of ticket numbers with no broker record, never trades.'], ['Routes in the Roster sheet', nRoutes], ['Child orders behind them', nChildren], ['Tickets sheet', ticketsNote],
     ['Route', 'receiver account + fader magic + source account + master magic. Orders with no usable master are in the "unassigned" row of their fader.'],
     ['First copy', 'the earliest base copy of a master trade (entry time, then ticket). Repeated base copies, PREWIN (PW) copies and explicit extras (+#) are legs, counted separately.'],
@@ -6563,7 +6574,7 @@ function rosterCard(e, arr, CB, mode, first) {
     if (mode === 'faders') {
       tl('Master trades copied', String(rosParents(e, arr).size), '', 'Distinct source (master) trades this fader copied, by source account + source ticket. More parents = more independent evidence.', true);
       { const MS = rosMissing(e, arr); tl('Copied % · all source tickets', MS.broad ? pct(MS.broadCopied / MS.broad) : 'unavailable', '', MS.broad ? MS.broadCopied + ' of ' + MS.broad + ' source tickets were copied. Population: EVERY master trade of the same source account + magic (any comment base) on the symbols this entry copied, opened since the same start, closed or still open. Next to Copied % (known eligible: only the comment bases of copies that succeeded).' : 'No master trades linked to this entry in this selection', true);
-      tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : 'unavailable', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' : 'No master trades linked to this fader in this selection', true); }
+      tl('Copied %', MS.cands ? pct(MS.copied / MS.cands) : 'unavailable', '', MS.cands ? MS.copied + ' of ' + MS.cands + ' master trades were copied. Population: master trades of the strategies this fader copied, from the moment of its first copy (' + fmtTime(MS.since) + ' server time) to the end of the selected dates, closed or still open. Same population as Details: Missing copies. In Compare the same figure is also given for the common dates only.' + (MS.outside ? ' ' + MS.outside + ' copied master trade(s) lie outside the selected dates (closed before the first date, or opened at or after the cutoff) and are not counted.' : '') : 'No master trades linked to this fader in this selection', true); }
     } else if (mode === 'masters') {
       const conf = e.fby ? e.fby.split(',').filter(Boolean).length : 0; const fn = CB ? CB.reduce((a, x) => a + x.net, 0) : 0, fx = CB ? CB.reduce((a, x) => a + x.xnet, 0) : 0, cn = CB ? CB.reduce((a, x) => a + x.n, 0) : 0, cx = CB ? CB.reduce((a, x) => a + x.xn, 0) : 0;
       tl('Followers in roster', String(conf), '', 'Faders the roster lists as following this master magic. A configured follower may never have copied anything.');
@@ -7444,7 +7455,7 @@ async function loadFromFolder(keep) {
     let manifest = null, manifestError = '', manifestTime = NaN;
     if (!manEntries.length) manifestError = 'there is no mt4dash_manifest.json in the folder';
     else { try { manifest = JSON.parse(await manEntries[0].f.text()); manifestTime = manEntries[0].modified; manifestError = manifestProblem(manifest); if (manifestError) manifest = null; } catch (e) { manifest = null; manifestError = (e && e.message) || 'unreadable'; } }
-    const items = first.filter((e) => !/^mt4dash_manifest\.json$/i.test(e.name)).map((e) => ({ name: e.name, path: e.path, size: e.size, read: async () => { const b = await (await e.x.h.getFile()).arrayBuffer(); return /\.gz$/i.test(e.name) ? gunzipText(new Uint8Array(b)) : decodeBuffer(b); } }));
+    const items = first.filter((e) => !/^mt4dash_manifest\.json$/i.test(e.name)).map((e) => ({ name: e.name, path: e.path, size: e.size, mtime: Number.isFinite(e.modified) ? new Date(e.modified).toISOString() : '', read: async () => { const b = await (await e.x.h.getFile()).arrayBuffer(); return /\.gz$/i.test(e.name) ? gunzipText(new Uint8Array(b)) : decodeBuffer(b); } }));
     if (!items.length) { showProgress('No dashboard files in that folder. Pick the _DASHBOARD folder (MT4_Terminals\\_DASHBOARD).'); return; }
     attempted = 'build ' + (manifest ? (manifest.generatedUtc || manifest.generatedAt) : 'unknown (no valid manifest)');
     if (manifestError && prev) {   // nothing can be pinned: keep what is on screen, with its own source, and try again (never a silent switch to "local files")

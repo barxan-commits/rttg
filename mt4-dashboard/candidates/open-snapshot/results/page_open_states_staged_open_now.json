@@ -1,0 +1,61 @@
+{
+ "openRows": 7241,
+ "accountsByState": {
+  "current": 30,
+  "behind": 1,
+  "stale": 33,
+  "unknown": 5
+ },
+ "positionsByState": {
+  "current": 2328,
+  "behind": 0,
+  "stale": 4913,
+  "unknown": 0
+ },
+ "positionsNoPnl": 1033,
+ "populatedRoutes": 1044,
+ "routePositionsShown": 1475,
+ "routePnlShown": -6756.97,
+ "routesWithHiddenOpen": 260,
+ "four": {
+  "48733632": {
+   "state": "stale",
+   "at": "2026-10-18 15:29:47",
+   "ageH": 1006.9591666666666,
+   "evidence": "zero",
+   "ev": "zero",
+   "open": 0,
+   "meta": false
+  },
+  "48738775": {
+   "state": "unknown",
+   "at": "2026-09-17 20:07:55",
+   "ageH": 1514.8272222222222,
+   "evidence": "unclear",
+   "ev": "unclear",
+   "open": 0,
+   "meta": false
+  },
+  "48740502": {
+   "state": "stale",
+   "at": "2026-09-12 01:17:24",
+   "ageH": 1606.9591666666668,
+   "evidence": "zero",
+   "ev": "zero",
+   "open": 0,
+   "meta": false
+  },
+  "48743741": {
+   "state": "unknown",
+   "at": null,
+   "ageH": null,
+   "evidence": "unknown",
+   "ev": null,
+   "open": 0,
+   "meta": false
+  }
+ },
+ "openDigest": "339ce075e5373c3e",
+ "openInventoryLines": [],
+ "errs": []
+}
