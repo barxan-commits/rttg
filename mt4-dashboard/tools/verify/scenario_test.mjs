@@ -7,7 +7,7 @@
 //   observed faders      copy orders of a magic with no roster entry: in the population, 'settings unknown'
 //   broader eligibility  a master trade of a comment base that was never copied: in the broader population, not in the known-eligible one
 // The data are written here (no real account, no real ticket) and loaded through the page's own loader; every expected number is derived from the construction below.
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();
 import { writeFileSync } from 'fs';
 const [pagePath, outFile] = process.argv.slice(2);
 const HEAD = 'account,ticket,machine_label,terminal_label,campaign,account_currency,server,open_time,close_time,type,lots,symbol,digits,open_price,close_price,magic,comment,base_comment,exit_reason,profit,commission,swap,net_profit,duration_seconds,avg_spread_points,max_spread_points,mfe_points,mae_points,open_spread_cost_estimate_account_ccy,close_spread_cost_estimate_account_ccy,basket_id,basket_leg_seq,collector_version,recorded_at,initial_sl,initial_tp,initial_sl_points,initial_tp_points,point_size,flag_no_initial_tp,flag_wide_initial_sl,first_seen_balance,file_tag';
@@ -43,8 +43,8 @@ openPos(R2, '8502001', '77805', 'PLAIN FADE #BIG7001004', T(5, 8, 3), T(7, 12, 0
 const items = []; const tradeFile = (a) => ({ name: 'trades_' + a + '_2026-12.csv.gz', path: 'x', size: 1, text: HEAD + '\n' + rows[a].join('\n') + '\n' });
 for (const a of [R1, R2, S]) items.push(tradeFile(a));
 items.push({ name: 'open_now.csv.gz', path: 'x', size: 1, text: OHEAD + '\n' + openRows.join('\n') + '\n' });
-const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 2000, height: 1200 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('file://' + pagePath);
+const b = await chromium.launch(launchOptions()); const ctx = await b.newContext({ viewport: { width: 2000, height: 1200 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(fileUrl(pagePath));
 await p.evaluate(async ({ items, R1, R2 }) => {
   const ent = (a, m, src, n) => ({ t: 'Synth', a, r: 'FADER', m, n, l: 'SYN', d: 'Synthetic test fader.', st: ['Saved settings', 'neutral'], nw: 0, b: 'test', src, fby: '', p: [], k: [['Account', a]], sc: [], em: 0, pw: 0, cs: '', fc: 0, fg: [false, null, 0, false, null, 0, 0, 0, ''], sz: [1, 0] });
   ROSTER.faders.push(ent(R1, '77801', '5001,5002', 'two masters'), ent(R1, '77803', '', 'never copies'), ent(R1, '77804', '5001', 'absent parents'), ent(R2, '77805', '5001', 'stale profile')); ROSTER.pretty.Synth = 'Synthetic';

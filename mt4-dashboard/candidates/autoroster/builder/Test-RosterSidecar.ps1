@@ -2,10 +2,15 @@
 # End-to-end test on synthetic data only: exporter -> sync hook -> synthetic Drive folder -> sidecar. Nothing outside its scratch folder is touched.
 # With -KeepOutput <dir> the produced dashboard folder is copied there for the cross-check by the page engine (test_pipeline.mjs).
 [CmdletBinding()]
-param([string]$ExporterPath = (Join-Path (Join-Path $PSScriptRoot '..') (Join-Path 'producer' 'Export-SavedRoster.ps1')), [string]$HookPath = (Join-Path (Join-Path $PSScriptRoot '..') (Join-Path 'sync' 'Roster-SyncHook.ps1')), [string]$KeepOutput = '')
+param([string]$ExporterPath = '', [string]$HookPath = '', [string]$KeepOutput = '')
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$base = Join-Path $PSScriptRoot ('scratch-side-' + [guid]::NewGuid().ToString('N'))
+# Windows PowerShell 5.1 does not always evaluate $PSScriptRoot inside a parameter default (it is empty when the script is started through -Command, dot-sourced or from an editor): resolve the defaults here, in the body
+$here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { (Get-Location).Path }
+if (-not $ExporterPath) { $ExporterPath = [IO.Path]::GetFullPath([IO.Path]::Combine($here, '..', 'producer', 'Export-SavedRoster.ps1')) }
+if (-not $HookPath) { $HookPath = [IO.Path]::GetFullPath([IO.Path]::Combine($here, '..', 'sync', 'Roster-SyncHook.ps1')) }
+foreach ($need in @($ExporterPath, $HookPath)) { if (-not (Test-Path -LiteralPath $need -PathType Leaf)) { throw "Not found: $need (pass -ExporterPath / -HookPath)" } }
+$base = Join-Path $here ('scratch-side-' + [guid]::NewGuid().ToString('N'))
 $mock = Join-Path $base 'terminal'; $drive = Join-Path $base 'drive\MT4_Terminals'; $hookDir = Join-Path $base 'hook'; $stageRoot = Join-Path $base 'stage'; $out = Join-Path $base 'out'
 $reports = Join-Path $mock 'MQL4\Files\GPT_REPORTS'; $charts = Join-Path $mock 'profiles\Default'
 function Assert-Side([bool]$Ok, [string]$Case) { if (-not $Ok) { Write-Output "FAIL $Case"; throw "FAILED $Case" } Write-Output "PASS $Case" }
@@ -21,7 +26,7 @@ try {
     New-Chart 'chart02' 'Example_Master (copy)' @('InpMagicNumber=101')
     Copy-Item -LiteralPath $ExporterPath -Destination (Join-Path $hookDir 'Export-SavedRoster.ps1'); Copy-Item -LiteralPath $HookPath -Destination (Join-Path $hookDir 'Roster-SyncHook.ps1')
     . (Join-Path $hookDir 'Roster-SyncHook.ps1')
-    . (Join-Path $PSScriptRoot 'Roster-Sidecar.ps1')
+    . (Join-Path $here 'Roster-Sidecar.ps1')
     $enroll = Join-Path $hookDir 'ROSTER_ENROLLED.txt'
     [IO.File]::WriteAllLines($enroll, @('HOME | 100001 | Terminal_7 | Example-Demo | LAB-PC | Terminal_7', 'VPS | 100003 | Terminal_9 | Example-Demo | LAB-VPS | Terminal_9'))
     $active = @{ '100001' = [pscustomobject]@{ Account = '100001'; DataPath = $mock; Hash = 'ABC' } }
@@ -108,5 +113,5 @@ try {
     if ($KeepOutput) { Remove-Item -LiteralPath $KeepOutput -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item -LiteralPath $out -Destination $KeepOutput -Recurse; [IO.File]::WriteAllText((Join-Path $KeepOutput '_enrolled.txt'), [IO.File]::ReadAllText($enroll)) }
 } finally {
     $full = [IO.Path]::GetFullPath($base)
-    if ([IO.Path]::GetDirectoryName($full) -ceq $PSScriptRoot -and [IO.Path]::GetFileName($full) -cmatch '^scratch-side-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $full)) { Remove-Item -LiteralPath $full -Recurse -Force }
+    if ([IO.Path]::GetDirectoryName($full) -ceq $here -and [IO.Path]::GetFileName($full) -cmatch '^scratch-side-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $full)) { Remove-Item -LiteralPath $full -Recurse -Force }
 }

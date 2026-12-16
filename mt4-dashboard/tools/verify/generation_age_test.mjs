@@ -2,14 +2,14 @@
 // The age of the generation on screen against the clock of the person reading it (candidate v161-f): the clock is replaced inside the page, the Drive times of the data files are set, and what the page says is read back.
 //   a feed that changed minutes ago is current; hours ago is late; many hours ago looks stopped (banner, mark, export text); Saturdays and Sundays are not counted;
 //   a whole stale feed with a FRESH build time still looks stale; a failed refresh always names the age; a manual import says "unknown", never "fresh"
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();
 import { readFileSync, readdirSync } from 'fs';
 import { gunzipSync } from 'zlib';
 const [page, feed] = process.argv.slice(2);
 const names = readdirSync(feed).filter((f) => f.endsWith('.csv.gz')).sort();
 const items = names.map((n) => ({ name: n, path: 'x', size: 1, text: gunzipSync(readFileSync(feed + '/' + n)).toString('utf8') }));
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('file://' + page); await p.evaluate(async (items) => { await loadSources(items); }, items);
+const b = await chromium.launch(launchOptions()); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(fileUrl(page)); await p.evaluate(async (items) => { await loadSources(items); }, items);
 const bad = []; const ok = (c, t) => { if (!c) { bad.push(t); console.log('  FAIL:', t); } else console.log('  ok:', t); };
 // a Drive-like source: files carry a modified time, the manifest has a build time
 const setup = (nowIso, filesIso, builtIso, refreshOk = true) => p.evaluate(([nowIso, filesIso, builtIso, refreshOk]) => {

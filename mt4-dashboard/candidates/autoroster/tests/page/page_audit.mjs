@@ -244,5 +244,43 @@ await scenario('F8-open-evidence', async () => {
   check('F8-ghost-rows-still-excluded-without-records', [2, 5], [r.ghost, r.openRows]);
   await S.close();
 });
+
+// ======================================================================= Fix 7: one sync record per (label, account): two logins that share a label are never folded into one
+await scenario('F7-sync-accounts', async () => {
+  const g1 = gen('f7_g1', null, plainTrades(2));
+  const S = await open('f7', emptyReg, g1);
+  const summary = ['AutoSync version: MT4-T-AUTOID-3.6-HOME-QUANT', 'Sync profile: HOME', 'Run: 2026-12-16 11:00:05', 'Run UTC: 2026-12-16T10:00:05Z', 'Project: x', '',
+    'Terminal_8 account=48745453 SOURCE_NOT_DISCOVERED', 'Terminal_8 account=48764299 hash=abc copied=7 mismatches=0', 'Terminal_9 account=48740502 hash=def copied=5 mismatches=0'].join('\r\n');
+  const own = (label, acct, expected, status, at) => ['AutoSync version: MT4-T-AUTOID-3.6-HOME-QUANT', 'Logical terminal: ' + label, expected ? 'Expected account: ' + acct : 'Account: ' + acct, 'Run started: 2026-12-16 11:00:' + at, 'Run started UTC: 2026-12-16T10:00:' + at + 'Z', 'STATUS: ' + status].join('\r\n');
+  const texts = [[summary, '_sync_status_HOME.txt'], [own('Terminal_8', '48764299', false, 'OK', '01'), 'Terminal_8/_sync_status.txt'], [own('Terminal_8', '48745453', true, 'SOURCE NOT DISCOVERED', '00'), 'Terminal_8_old/_sync_status.txt']];
+  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  const run = (ord, fix) => S.page.evaluate(({ ts, fix }) => {
+    const keep = DB.sync, fixKeep = SYNC_FIX; SYNC_FIX = fix; DB.sync = { terminals: new Map(), identity: new Map(), unmapped: [], raw: new Map() };
+    try { for (const [t, n] of ts) ingestSync(t, n);
+      const recs = [...DB.sync.terminals].map(([k, v]) => k + '=' + v.account + ':' + v.status).sort();
+      const rows = buildHealthRows().filter((r) => /^Terminal_[89]/.test(r.terminal)).map((r) => r.terminal + '=' + r.account + ':' + r.sync + ':' + (r.syncBad ? 'BAD' : 'ok')).sort();
+      const adv = buildHealthRows().filter((r) => r.syncBad).map((r) => r.account);
+      return { recs, rows, bad: adv }; }
+    finally { DB.sync = keep; SYNC_FIX = fixKeep; } }, { ts: ord.map((i) => texts[i]), fix });
+  const want = { recs: ['Terminal_8 (48745453)=48745453:SOURCE NOT DISCOVERED', 'Terminal_8=48764299:OK', 'Terminal_9=48740502:OK'], bad: ['48745453'] };
+  const got = []; for (const o of orders) { const r = await run(o, true); got.push(r); }
+  check('F7-two-accounts-one-label-never-merged', { recs: want.recs, bad: want.bad }, { recs: got[0].recs, bad: got[0].bad }, 'the failing old account and the working new account are two records');
+  check('F7-order-independent', true, got.every((r) => JSON.stringify(r) === JSON.stringify(got[0])), 'all six orders of the three reports give one result');
+  check('F7-health-rows-per-account', ['Terminal_8 (48745453)=48745453:SOURCE NOT DISCOVERED:BAD', 'Terminal_8=48764299:OK:ok', 'Terminal_9=48740502:OK:ok'], got[0].rows, 'the failure sits on the account that failed, the live account is healthy');
+  const legacy = await run([0, 1, 2], false);
+  check('F7-legacy-reading-unchanged-merges-by-label', 2, legacy.recs.length, 'the legacy (v161-f) reading keeps one record per label: Terminal_8 and Terminal_9');
+  // the label guard of the patched sync scripts: a label that selects no file is a failure with advice, in the per-terminal report and in the PC summary
+  const guardSummary = summary.replace('Terminal_8 account=48764299 hash=abc copied=7 mismatches=0', 'Terminal_8 account=48764299 hash=abc copied=0 mismatches=0 labelmismatch=1');
+  const guardOwn = own('Terminal_8', '48764299', false, 'LABEL MISMATCH - NO FILES COPIED', '01');
+  const guard = await S.page.evaluate(({ ts }) => { const keep = DB.sync, fixKeep = SYNC_FIX; SYNC_FIX = true; DB.sync = { terminals: new Map(), identity: new Map(), unmapped: [], raw: new Map() };
+    try { for (const [t, n] of ts) ingestSync(t, n); const r = buildHealthRows().find((x) => x.terminal === 'Terminal_8'); COV = null; const csv = exceptionsCsv(); COV = null; return { sync: r.sync, bad: r.syncBad, label: r.label, advice: healthAdvice(r), csv: csv.split(/\r?\n/).filter((l) => l.startsWith('NOT_SYNCING') && l.includes('LABEL MISMATCH')).length }; }
+    finally { DB.sync = keep; SYNC_FIX = fixKeep; } }, { ts: [[guardSummary.replace('Terminal_8 account=48745453 SOURCE_NOT_DISCOVERED\r\n', ''), '_sync_status_HOME.txt']] });
+  check('F7-label-mismatch-in-the-pc-summary-is-a-failure', ['LABEL MISMATCH - NO FILES COPIED', true, 'Not syncing', true, true], [guard.sync, guard.bad, guard.label, /do not add the account number/.test(guard.advice), guard.csv >= 1], 'a label that selects no file must not read as a healthy sync');
+  const guard2 = await S.page.evaluate(({ ts }) => { const keep = DB.sync, fixKeep = SYNC_FIX; SYNC_FIX = true; DB.sync = { terminals: new Map(), identity: new Map(), unmapped: [], raw: new Map() };
+    try { for (const [t, n] of ts) ingestSync(t, n); const r = buildHealthRows().find((x) => x.terminal === 'Terminal_8'); return { sync: r.sync, bad: r.syncBad }; }
+    finally { DB.sync = keep; SYNC_FIX = fixKeep; } }, { ts: [[guardOwn, 'Terminal_8/_sync_status.txt']] });
+  check('F7-label-mismatch-in-the-terminal-report-is-a-failure', ['LABEL MISMATCH - NO FILES COPIED', true], [guard2.sync, guard2.bad]);
+  await S.close();
+});
 console.log('done'); writeFileSync(outFile, JSON.stringify({ tests: reports.length, failed: reports.filter((r) => r.verdict === 'FAIL').length, reports }, null, 1));
 process.exit(reports.some((r) => r.verdict === 'FAIL') ? 1 : 0);

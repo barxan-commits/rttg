@@ -1,6 +1,6 @@
 // Viewport screenshots of each section of the saved-profile screen. usage: PLAYWRIGHT_PATH=... node shots_sections.mjs <page.html> <gen dir> <out dir>
 import { mkdirSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, outDir] = process.argv.slice(2); mkdirSync(outDir, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outDir + '/work', paging: { recorded: true }, log: () => {}, viewport: { width: 1500, height: 900 } });
 const p = S.page;

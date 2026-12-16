@@ -1,6 +1,6 @@
 // Screenshots of the saved-profile screens for a visual review. usage: PLAYWRIGHT_PATH=... node shots_overlay.mjs <page.html> <gen dir> <out dir>
 import { mkdirSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, outDir] = process.argv.slice(2); mkdirSync(outDir, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outDir + '/work', paging: { recorded: true }, log: () => {}, viewport: { width: 1500, height: 1000 } });
 const p = S.page;

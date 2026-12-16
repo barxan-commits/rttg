@@ -2,7 +2,7 @@
 // The stand-in connector is pointed at the next scenario generation and the page's own refresh button is pressed; the time is from the click to the end of the load (the manifest time changed, nothing frozen after it).
 // usage: PLAYWRIGHT_PATH=... node refresh_timing.mjs <page.html> <scenarios dir (make_scenarios.mjs output)> <out.json> [--switch-off]
 import { writeFileSync, readFileSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, scenDir, outFile] = process.argv.slice(2);
 const OFF = process.argv.includes('--switch-off');
 const names = JSON.parse(readFileSync(scenDir + '/scenarios.json', 'utf8')).map((s) => s.name);

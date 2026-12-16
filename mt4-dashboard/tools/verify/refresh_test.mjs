@@ -6,7 +6,7 @@
 // recorded as successful, and that a retry is scheduled. Cases: manifest gone from the final listing, final listing throws, manifest changed during the read,
 // data file rewritten during the read, count mismatch, unreadable manifest, invalid manifest; for Drive AND for the offline folder loader. Plus: recovery,
 // a first load with nothing complete on screen (must be flagged incomplete), and the manual import mode (separately labelled).
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync } from 'fs';
 import { gunzipSync, gzipSync } from 'zlib';
 import { createHash } from 'crypto';
@@ -33,7 +33,7 @@ function resetDrive(o) {
   for (const n of names) drive.files.push(mkFile(n, bytesOf.get(n)));
   drive.files.push(mkFile('mt4dash_manifest.json', o.manifestBytes || manifestJson(o.declared === undefined ? total : o.declared, o.utc || GEN_A, o.extra)));
 }
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+const b = await chromium.launch(launchOptions()); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 await p.exposeFunction('stubCall', async (tool, input) => {
   if (tool === 'search_files') {
     const q = input.query || '';
@@ -49,7 +49,7 @@ await p.exposeFunction('stubCall', async (tool, input) => {
   }
   return { files: [] };
 });
-await p.goto('file://' + page);
+await p.goto(fileUrl(page));
 await p.evaluate((blobs) => {
   MCP = {}; driveCall = (t, i) => window.stubCall(t, i); window.claude = window.claude || {}; GEN_TRIES = 0; GEN_RETRY_MS = 3600000; localStorage.removeItem('mt4dash-archive-mode'); ARCH_MODE = 'history'; DRIVE_SIG = '';
   window.__bytes = {}; for (const [n, b64] of Object.entries(blobs)) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); window.__bytes[n] = u; }

@@ -8,7 +8,10 @@ candidates/open-snapshot/Test-OpenSnapshot.ps1 does; no project tree, no termina
   * the manifest block (the same text the builder runs) turns the records into mt4.open.selection.v1 and leaves the manifest alone when the switch is off
 #>
 [CmdletBinding()]
-param([string]$Builder = (Join-Path $PSScriptRoot 'Build-DashboardData.autoroster.ps1'))
+param([string]$Builder = '')
+# Windows PowerShell 5.1 does not always evaluate $PSScriptRoot inside a parameter default: resolve it here, in the body
+$here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { (Get-Location).Path }
+if (-not $Builder) { $Builder = Join-Path $here 'Build-DashboardData.autoroster.ps1' }
 $ErrorActionPreference = 'Stop'
 $raw = [IO.File]::ReadAllText($Builder)
 function Get-TestSlice([string]$From, [string]$To) {
@@ -43,7 +46,7 @@ $cs += Get-TestSlice 'static string Esc(' '// Writes only when'
 $cs += Get-TestSlice '// ---------------- open positions' '// ---------------- equity'
 $cs += ' } }'
 $oldTmp = $env:TMP; $oldTemp = $env:TEMP
-try { $env:TMP = $PSScriptRoot; $env:TEMP = $PSScriptRoot; Add-Type -TypeDefinition $cs -Language CSharp } finally { $env:TMP = $oldTmp; $env:TEMP = $oldTemp }
+try { $env:TMP = $here; $env:TEMP = $here; Add-Type -TypeDefinition $cs -Language CSharp } finally { $env:TMP = $oldTmp; $env:TEMP = $oldTemp }
 $header = 'machine_label,terminal_label,campaign,account,ticket,type,lots,symbol,open_time,open_price,initial_sl,initial_tp,last_sl,last_tp,initial_sl_points,flag_no_initial_tp,flag_wide_initial_sl,magic,comment,base_comment,mfe_points,mae_points,max_spread_points,last_seen,profit,swap,commission'
 function New-OpenFixture([int]$Count, [int]$Hour, [string]$Account = '12345', [switch]$Legacy, [string]$Terminal = 'Terminal_A') {
     $stamp = '2026.12.15 {0:00}:12:03' -f $Hour; $rows = @($header)

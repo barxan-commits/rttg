@@ -3,15 +3,15 @@
 // side by side in the Roster Compare panel. The panel counts the orders of both inside the COMMON window of the two accounts; this script saves the rows it shows,
 // the window the dashboard used and the window text. cross_compare_check.py derives the common window from the data files and checks every number
 // against an independent ledger run limited to that window.
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
 import { gunzipSync } from 'zlib';
 const [feed, page, outDir, filt] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const names = readdirSync(feed).filter((f) => f.endsWith('.csv.gz') && (!filt || new RegExp(filt).test(f))).sort();
 const items = names.map((n) => ({ name: n, path: 'x', size: 1, text: gunzipSync(readFileSync(feed + '/' + n)).toString('utf8') }));
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 2400, height: 1300 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('file://' + page);
+const b = await chromium.launch(launchOptions()); const p = await b.newPage({ viewport: { width: 2400, height: 1300 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(fileUrl(page));
 await p.evaluate(async (items) => { await loadSources(items); }, items);
 const out = await p.evaluate(() => {
   state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = ''; ROS.only = ''; ROS.flt = {}; ROS.limit = 100000; ROS.cmp = []; renderTab();   // the route cards exist (rosFind resolves route keys from them)

@@ -1,7 +1,7 @@
 // Every CSV the saved-profile screen can save, taken through the page's own export button, checked against what the screen shows and what the overlay computed.
 // usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node check_exports.mjs <page.html> <gen dir> <out.json> [--switch-off]
 import { writeFileSync, mkdirSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, outFile] = process.argv.slice(2);
 const OFF = process.argv.includes('--switch-off');
 mkdirSync(outFile + '.work', { recursive: true });

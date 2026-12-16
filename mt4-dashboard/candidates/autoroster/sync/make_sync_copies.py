@@ -20,14 +20,30 @@ SWITCH = (
 "# AutoRoster (private staging): when $true the sync also scans the saved profile of the enrolled installations (Roster-SyncHook.ps1, Export-SavedRoster.ps1,\r\n"
 "# ROSTER_ENROLLED.txt next to this script). $false = this script behaves exactly like the version it was copied from, apart from the UTC lines in its status files.\r\n"
 "$RosterHookEnabled = $false\r\n")
+GUARD = (
+"        # AutoRoster (private staging): files of this account exist in GPT_REPORTS but the label of the account map selects none of them (the label must be the one the collector writes into its file names).\r\n"
+"        # Nothing is copied by guessing and the mask is not widened: the status says so and the dashboard shows the account as not syncing.\r\n"
+"        $labelSeen = @(Get-ChildItem -LiteralPath $quantPath -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like \"*_${acct}_Quant*\" -and $_.Extension -ne '.tmp' })\r\n"
+"        if ($labelSeen.Count -gt 0 -and @($labelSeen | Where-Object { $_.Name -like $quantPattern }).Count -eq 0) { $labelMismatch = \"LABEL MISMATCH: $($labelSeen.Count) collector file(s) of account $acct exist in GPT_REPORTS but none matches the label '$logical' (mask $quantPattern); first: $($labelSeen[0].Name). Nothing was copied for this account.\" }\r\n")
 UTC = "'yyyy-MM-ddTHH:mm:ssZ',[Globalization.CultureInfo]::InvariantCulture"
 def edits(profile):
     ver = {'HOME': "$SyncVersion        = 'MT4-T-AUTOID-3.6-HOME-QUANT'\r\n", 'VPS': "$SyncVersion        = 'MT4-T-AUTOID-3.7-VPS-QUANT'\r\n"}[profile]
     mapold = {'HOME': "$mapLines = @('MT4_Terminals AUTO-ID map (HOME profile only)', \"Updated=$((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))\", '')\r\n",
               'VPS': "$mapLines = @('MT4_Terminals AUTO-ID map (VPS profile only)', \"Updated=$((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))\", '')\r\n"}[profile]
     mapnew = mapold + "$mapLines = @($mapLines[0], $mapLines[1], \"UpdatedUtc=$((Get-Date).ToUniversalTime().ToString(%s))\", $mapLines[2])\r\n" % UTC
+    guard_block = (
+        "        foreach ($f in (Get-ChildItem -LiteralPath $quantPath -File -ErrorAction SilentlyContinue |\r\n"
+        "                         Where-Object { $_.Name -like $quantPattern -and $_.Extension -ne '.tmp' })) {\r\n"
+        "            $results += Copy-Verified $f.FullName (Join-Path (Join-Path $destRoot 'Reports') $f.Name)\r\n"
+        "        }\r\n")
     return [
         (ver, ver + SWITCH),
+        ("    $results = @()\r\n    $script:cutLogs = @()\r\n", "    $results = @()\r\n    $script:cutLogs = @()\r\n    $labelMismatch = ''\r\n"),
+        (guard_block, guard_block + GUARD),
+        ("    $collectorProblem = $false\r\n", "    $collectorProblem = $false\r\n    if ($labelMismatch) { $lines += $labelMismatch; $collectorProblem = $true }\r\n"),
+        ("    $lines += if ($bad.Count -ne 0)   {'STATUS: COPY SIZE MISMATCH'}\r\n", "    $lines += if ($labelMismatch)      {'STATUS: LABEL MISMATCH - NO FILES COPIED'}\r\n              elseif ($bad.Count -ne 0)   {'STATUS: COPY SIZE MISMATCH'}\r\n"),
+        ("    $allStatus += \"$logical account=$acct hash=$($active[$acct].Hash) copied=$(@($results).Count) mismatches=$($bad.Count)\"\r\n",
+         "    $allStatus += \"$logical account=$acct hash=$($active[$acct].Hash) copied=$(@($results).Count) mismatches=$($bad.Count) labelmismatch=$(if ($labelMismatch) { 1 } else { 0 })\"\r\n"),
         ("            \"Run started: $($runStart.ToString('yyyy-MM-dd HH:mm:ss'))\",\r\n            'STATUS: SOURCE NOT DISCOVERED',",
          "            \"Run started: $($runStart.ToString('yyyy-MM-dd HH:mm:ss'))\",\r\n            \"Run started UTC: $($runStart.ToUniversalTime().ToString(%s))\",\r\n            \"Sync profile: $MachineLabel\",\r\n            'STATUS: SOURCE NOT DISCOVERED'," % UTC),
         ("        \"Run started: $($runStart.ToString('yyyy-MM-dd HH:mm:ss'))\",\r\n        \"Run finished: $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))\",\r\n",

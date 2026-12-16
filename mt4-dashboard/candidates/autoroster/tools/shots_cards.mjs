@@ -1,6 +1,6 @@
 // Screenshots of roster cards for new / changed / flagged strategies. usage: PLAYWRIGHT_PATH=... node shots_cards.mjs <page.html> <gen dir> <out dir>
 import { mkdirSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, outDir] = process.argv.slice(2); mkdirSync(outDir, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outDir + '/work', paging: { recorded: true }, log: () => {}, viewport: { width: 1500, height: 1100 } });
 const p = S.page;

@@ -2,7 +2,7 @@
 // After every step the roster state the page built (AR.view) is recorded and checked against what that step must show.
 // usage: PLAYWRIGHT_PATH=... node scenarios.mjs <page.html> <scenarios dir (make_scenarios.mjs output)> <out.json>
 import { writeFileSync, readFileSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, scenDir, outFile] = process.argv.slice(2);
 const names = JSON.parse(readFileSync(scenDir + '/scenarios.json', 'utf8')).map((s) => s.name);
 const S = await openStaged({ page: pagePath, gen: scenDir + '/' + names[0], out: outFile + '.work', paging: { recorded: true }, log: () => {}, viewport: { width: 2000, height: 1000 } });

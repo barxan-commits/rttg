@@ -1,7 +1,7 @@
 // usage: node loader_test.mjs <feed_dir> <page.html>
 // A stub Google Drive (search_files / download_file_content) serves the feed files; scenarios exercise the pinned generation, archive mode,
 // incomplete reads (kept behind the last complete generation), retry without metadata change, file order and same-ticket conflicts.
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync } from 'fs';
 import { gunzipSync, gzipSync } from 'zlib';
 const [feed, page] = process.argv.slice(2);
@@ -36,7 +36,7 @@ function resetDrive(opts) {
   drive.files.push(mkFile('trades_99999999_2026-12.csv.gz', orphanBytes));      // not in the manifest
   drive.files.push(mkFile('mt4dash_manifest.json', manifestFor(names, (opts && opts.declared) || total)));
 }
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+const b = await chromium.launch(launchOptions()); const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 await p.exposeFunction('stubCall', async (tool, input) => {
   if (tool === 'search_files') {
     const q = input.query || '';
@@ -52,7 +52,7 @@ await p.exposeFunction('stubCall', async (tool, input) => {
   }
   return { files: [] };
 });
-await p.goto('file://' + page);
+await p.goto(fileUrl(page));
 await p.evaluate(() => { MCP = {}; driveCall = (t, i) => window.stubCall(t, i); window.claude = window.claude || {}; GEN_TRIES = 99; localStorage.removeItem('mt4dash-archive-mode'); ARCH_MODE = 'history'; DRIVE_SIG = ''; });
 const out = {};
 const snap = () => p.evaluate(() => ({ trades: DB.trades.length, digest: DB.gen.digest, complete: DB.gen.complete, partial: !!DB.gen.partial, gid: DB.gen.id, note: DB.genNote || '', archiveOnly: DB.gen.archiveOnly, archiveOnlyNet: +DB.gen.archiveOnlyNet.toFixed(2), archFiles: DB.gen.archiveFiles, orphans: (SOURCE.orphans || []).length, skipped: DB.files.filter((f) => f.kind === 'skipped').map((f) => f.name + ' | ' + f.note), problems: DB.gen.problems.map((x) => x.level + ': ' + x.text.slice(0, 120)), mode: ARCH_MODE, drvSig: !!DRIVE_SIG, banner: document.querySelector('#warn').hidden ? '' : document.querySelector('#warn').textContent.slice(0, 220) }));

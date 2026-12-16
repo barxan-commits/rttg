@@ -1,7 +1,7 @@
 // What the Health tab says about the sync of a frozen generation: how many terminals are "not syncing", which ones, how many accounts are unmapped.
 // usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node check_health.mjs <page.html> <gen dir> <out.json> [--switch-off]
 import { writeFileSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, outFile] = process.argv.slice(2);
 const OFF = process.argv.includes('--switch-off');
 const S = await openStaged({ page: pagePath, gen, out: outFile + '.work', paging: { recorded: true }, log: () => {}, viewport: { width: 1800, height: 1000 }, initScript: OFF ? "try { localStorage.setItem('mt4dash-autoroster', 'off'); } catch (e) {}" : undefined });

@@ -7,7 +7,7 @@
 //
 // <gen>/connector_listing.json = { folder, records:[{id,title,mimeType,modifiedTime,fileSize,parentId,...}], order:[ids] }   <gen>/files/<title> = the bytes of each record.
 // Limits (also stated in the report): this exercises the page's Drive loader code, not the claude.ai transport between the artifact and the connector.
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 
 // paging = null: pages of `pageCap` records without repeats (what the stand-in always did). paging = { sizes:[5,69,100,86], then:100, repeats:[0,3,1], repeatThen:0, extraRepeats:{ 2:['title', …] } } models the REAL
@@ -64,7 +64,7 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
     }
     throw toolError('this stand-in does not offer the tool ' + tool);
   };
-  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=' + maxHeapMb, ...chromeArgs] });   // chromeArgs: e.g. --enable-precise-memory-info for load benchmarks
+  const browser = await chromium.launch(launchOptions({ args: ['--js-flags=--max-old-space-size=' + maxHeapMb, ...chromeArgs] }));   // chromeArgs: e.g. --enable-precise-memory-info for load benchmarks
   const ctx = await browser.newContext({ acceptDownloads: true, viewport, deviceScaleFactor });   // deviceScaleFactor: 2 for a screenshot a person will look at
   const page = await ctx.newPage(); const errs = [], consoleErrs = [];
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') consoleErrs.push(m.text().slice(0, 300)); });
@@ -97,7 +97,7 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
   const initEff = initScript || (process.env.STAGE_INIT_SCRIPT ? readFileSync(process.env.STAGE_INIT_SCRIPT, 'utf8') : null);   // STAGE_INIT_SCRIPT: a file whose text runs before the page's own scripts (e.g. the automatic-roster switch set to off)
   if (initEff) await ctx.addInitScript({ content: initEff });   // runs before the page's own scripts on every load of this context (load benchmarks: phase timers, long-task and heap sampling)
   const t0 = Date.now();
-  await page.goto('file://' + pagePath);
+  await page.goto(fileUrl(pagePath));
   if (noWait) return { browser, ctx, page, calls, errs, saved, serve, getPlan: () => ({ plan, byId }), switchGen, close: () => browser.close() };   // the caller drives and times the loads itself
   // the page starts its own Drive read; wait until it has finished (not busy) with a complete generation on screen
   if (settle) await page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY && typeof DB !== 'undefined' && DB.gen && DB.gen.id > 0 && !DB.gen.partial && DB.trades.length > 0, null, { timeout: waitMs, polling: 2000 });

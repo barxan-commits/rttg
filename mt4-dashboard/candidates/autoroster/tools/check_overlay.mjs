@@ -1,7 +1,7 @@
 // Loads a replay generation through the page's own Drive loader, then compares what the roster overlay classified with what the dated evidence says.
 // usage: PLAYWRIGHT_PATH=... node check_overlay.mjs <page.html> <gen dir> <expected_overlay.json> <out.json>
 import { writeFileSync, readFileSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, expectedFile, outFile] = process.argv.slice(2);
 const expected = JSON.parse(readFileSync(expectedFile, 'utf8'));
 const S = await openStaged({ page: pagePath, gen, out: outFile + '.work', paging: { recorded: true }, log: () => {}, viewport: { width: 2000, height: 1000 } });

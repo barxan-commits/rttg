@@ -4,15 +4,15 @@
 //   roster  = Roster -> Faders -> One row per fader <-> master: card tiles + the opened capture / bucket sections
 //   compare = Roster Compare panel for pairs of routes of the same receiver account (every route appears in at least one pair)
 //   xlsx    = the workbook the Export Excel button saves (written to out_dir/workbook.xlsx, read back by release_table.py)
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
 import { gunzipSync } from 'zlib';
 const [feed, page, outDir, cutDate, cutTime, fromDate, filt] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const names = readdirSync(feed).filter((f) => f.endsWith('.csv.gz') && (!filt || new RegExp(filt).test(f))).sort();
 const items = names.map((n) => ({ name: n, path: 'x', size: 1, text: gunzipSync(readFileSync(feed + '/' + n)).toString('utf8') }));
-const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 2400, height: 1300 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('file://' + page);
+const b = await chromium.launch(launchOptions()); const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 2400, height: 1300 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(fileUrl(page));
 await p.evaluate(async (items) => { await loadSources(items); }, items);
 if (cutDate || fromDate) {
   await p.evaluate(({ f, t, tt }) => { if (f) $('#fFrom').value = f; if (t) $('#fTo').value = t; if (tt && $('#fToTime')) $('#fToTime').value = tt; $('#fFrom').dispatchEvent(new Event('change')); $('#fTo').dispatchEvent(new Event('change')); if ($('#fToTime')) $('#fToTime').dispatchEvent(new Event('change')); }, { f: fromDate || '', t: cutDate || '', tt: cutTime || '' });

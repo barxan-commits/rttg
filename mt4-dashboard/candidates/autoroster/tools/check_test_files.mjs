@@ -2,7 +2,7 @@
 // They are read in this browser only, replace the roster of the open generation, and are labelled "not pinned (test files)". A forced re-read of the folder restores the generation's own state.
 // usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node check_test_files.mjs <page.html> <gen dir WITHOUT sidecar> <staged sidecar dir> <out.json>
 import { writeFileSync, readdirSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 const [pagePath, gen, sideDir, outFile] = process.argv.slice(2);
 const S = await openStaged({ page: pagePath, gen, out: outFile + '.work', paging: { recorded: true }, log: () => {}, viewport: { width: 1800, height: 1000 } });
 const p = S.page; let bad = 0; const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); };

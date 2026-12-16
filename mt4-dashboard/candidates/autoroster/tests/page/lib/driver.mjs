@@ -7,9 +7,10 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { ROOT } from './world.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PW = process.env.PLAYWRIGHT_PATH || 'playwright';
-export const { chromium } = await import(PW.startsWith('/') || /^[A-Za-z]:/.test(PW) ? pathToFileURL(PW).href : PW);
-const stageUrl = pathToFileURL(path.resolve(ROOT, '..', '..', 'tools', 'verify', 'stage_drive.mjs')).href;
+const verifyDir = path.resolve(ROOT, '..', '..', 'tools', 'verify');   // the shared harness: .../mt4-dashboard/tools/verify (this candidate lives in .../mt4-dashboard/candidates/autoroster)
+const env = await import(pathToFileURL(path.join(verifyDir, 'env.mjs')).href);   // PLAYWRIGHT_PATH, BROWSER_PATH and Windows file URLs are handled there
+export const { chromium } = await env.loadPlaywright(); export const launchOptions = env.launchOptions; export const fileUrl = env.fileUrl;
+const stageUrl = pathToFileURL(path.join(verifyDir, 'stage_drive.mjs')).href;
 export const { openStaged } = await import(stageUrl);
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,7 +38,7 @@ export const FAKE_FS_INIT = `(() => {
   window.showDirectoryPicker = async () => mkDir('', 'SYNTH_DASHBOARD');
 })();`;
 export async function openFolder({ page: pagePath, dir, viewport = { width: 1600, height: 1000 }, wait = true }) {
-  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4000'] });
+  const browser = await chromium.launch(launchOptions({ args: ['--js-flags=--max-old-space-size=4000'] }));
   const ctx = await browser.newContext({ viewport, acceptDownloads: true }), page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   const abs = (p) => path.join(dir, p.replace(/^\/+/, ''));
@@ -57,7 +58,7 @@ export async function folderRefresh(F) {
 }
 // the same page with no Drive and no folder: files are handed over like the browser's file picker does
 export async function openManual({ page: pagePath, viewport = { width: 1600, height: 1000 } }) {
-  const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4000'] });
+  const browser = await chromium.launch(launchOptions({ args: ['--js-flags=--max-old-space-size=4000'] }));
   const ctx = await browser.newContext({ viewport, acceptDownloads: true }), page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.goto(pathToFileURL(pagePath).href); await page.waitForFunction(() => typeof DB !== 'undefined' && typeof loadFiles === 'function', null, { timeout: 30000 });

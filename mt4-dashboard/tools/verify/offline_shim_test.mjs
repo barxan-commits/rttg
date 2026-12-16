@@ -3,7 +3,7 @@
 // the REAL dashboard-shim.js from the user's DASH_OFFLINE folder, and the real generation's files as the "_DASHBOARD" folder.
 import http from 'http';
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'fs';
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();
 const [pagePath, genDir, shimPath, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const html = readFileSync(pagePath, 'utf8'), shim = readFileSync(shimPath);
@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
-const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=12000'] });
+const browser = await chromium.launch(launchOptions({ args: ['--js-flags=--max-old-space-size=12000'] }));
 const ctx = await browser.newContext({ viewport: { width: 1800, height: 1100 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage(); const errs = [], cerrs = [];
 page.on('pageerror', (e) => errs.push(String(e && e.stack || e).slice(0, 400)));

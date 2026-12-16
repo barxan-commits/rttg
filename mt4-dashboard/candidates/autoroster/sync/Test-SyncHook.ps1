@@ -1,10 +1,14 @@
 #requires -Version 5.1
 # Isolated test of Roster-SyncHook.ps1 against a synthetic installation and a synthetic "Drive" folder. Touches nothing outside its scratch folder.
 [CmdletBinding()]
-param([string]$ExporterPath = (Join-Path (Join-Path $PSScriptRoot '..') (Join-Path 'producer' 'Export-SavedRoster.ps1')))
+param([string]$ExporterPath = '')
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$base = Join-Path $PSScriptRoot ('scratch-hook-' + [guid]::NewGuid().ToString('N'))
+# Windows PowerShell 5.1 does not always evaluate $PSScriptRoot inside a parameter default (it is empty when the script is started through -Command, dot-sourced or from an editor): resolve the defaults here, in the body
+$here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { (Get-Location).Path }
+if (-not $ExporterPath) { $ExporterPath = [IO.Path]::GetFullPath([IO.Path]::Combine($here, '..', 'producer', 'Export-SavedRoster.ps1')) }
+if (-not (Test-Path -LiteralPath $ExporterPath -PathType Leaf)) { throw "Exporter not found: $ExporterPath (pass -ExporterPath)" }
+$base = Join-Path $here ('scratch-hook-' + [guid]::NewGuid().ToString('N'))
 $mock = Join-Path $base 'terminal'
 $drive = Join-Path $base 'drive\MT4_Terminals'
 $hookDir = Join-Path $base 'hook'
@@ -24,7 +28,7 @@ try {
     Set-Collector
     New-Chart 'chart01' 'Example_Fader' @('InpMagicNumber=200', 'InpMasterMagicNumber=111', 'InpMasterMagicList=101', 'InpLotMultiplier=1.0')
     Copy-Item -LiteralPath $ExporterPath -Destination (Join-Path $hookDir 'Export-SavedRoster.ps1')
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Roster-SyncHook.ps1') -Destination (Join-Path $hookDir 'Roster-SyncHook.ps1')
+    Copy-Item -LiteralPath (Join-Path $here 'Roster-SyncHook.ps1') -Destination (Join-Path $hookDir 'Roster-SyncHook.ps1')
     . (Join-Path $hookDir 'Roster-SyncHook.ps1')
     $enroll = Join-Path $hookDir 'ROSTER_ENROLLED.txt'
     [IO.File]::WriteAllLines($enroll, @('# profile | account | collector terminal | broker server | machine alias | logical folder', 'HOME | 100001 | Terminal_7 | Example-Demo | LAB-PC | Terminal_7',
@@ -111,7 +115,7 @@ try {
     $r = Invoke-RosterHook -Active $active -AccountMap $map -ProjectRoot $drive -Profile 'HOME' -HookRoot $hookDir -StageRoot $stageRoot
     Assert-Hook ($r -like '*0 installation*') 'H15 an empty enrolment list scans nothing'
     Assert-Hook (@(Get-ChildItem -LiteralPath $base -Recurse -Filter '*.part' -File).Count -eq 0) 'H16 no temporary .part file is left behind'
-    Assert-Hook ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Roster-SyncHook.ps1') -Raw) -notmatch '(?m)^Set-StrictMode') 'H17 dot-sourcing the hook sets no strict mode in the sync script that loads it'
+    Assert-Hook ((Get-Content -LiteralPath (Join-Path $here 'Roster-SyncHook.ps1') -Raw) -notmatch '(?m)^Set-StrictMode') 'H17 dot-sourcing the hook sets no strict mode in the sync script that loads it'
     # a snapshot that was NOT written by the exporter (the staged backlog) is published from the stage folder like any other: copied, read back, acknowledged, never overwriting
     [IO.File]::WriteAllLines($enroll, @('HOME | 100001 | Terminal_7 | Example-Demo | LAB-PC | Terminal_7'))
     $bk = Get-RosterBucket 'LAB-PC' 'Terminal_7' 'Example-Demo' '100001'; $stg = Join-Path $stageRoot $bk.Substring(0, 16); [void][IO.Directory]::CreateDirectory($stg)
@@ -124,5 +128,5 @@ try {
     Assert-Hook (([IO.File]::ReadAllText($pub)) -ceq '{"tampered":true}') 'H19 a published file is never overwritten, not even by a different local copy of the same name'
 } finally {
     $full = [IO.Path]::GetFullPath($base)
-    if ([IO.Path]::GetDirectoryName($full) -ceq $PSScriptRoot -and [IO.Path]::GetFileName($full) -cmatch '^scratch-hook-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $full)) { Remove-Item -LiteralPath $full -Recurse -Force }
+    if ([IO.Path]::GetDirectoryName($full) -ceq $here -and [IO.Path]::GetFileName($full) -cmatch '^scratch-hook-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $full)) { Remove-Item -LiteralPath $full -Recurse -Force }
 }

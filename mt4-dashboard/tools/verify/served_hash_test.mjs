@@ -5,7 +5,7 @@
 import http from 'http';
 import { readFileSync } from 'fs';
 import { createHash } from 'crypto';
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl, tmpFile } from './env.mjs'; const { chromium } = await loadPlaywright();
 const [pagePath] = process.argv.slice(2);
 const file = readFileSync(pagePath, 'utf8'); const sha = (s) => createHash('sha256').update(s).digest('hex');
 const want = sha(readFileSync(pagePath));
@@ -24,7 +24,7 @@ const variants = {
 let cur = 'plain';
 const server = http.createServer((req, res) => { if (req.url.startsWith('/shim.js')) { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end('/* shim stand-in */'); return; } res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(variants[cur]); });
 await new Promise((r) => server.listen(0, '127.0.0.1', r)); const port = server.address().port;
-const browser = await chromium.launch(); const bad = [], ok = (c, t) => { if (!c) { bad.push(t); console.log('  FAIL:', t); } else console.log('  ok:', t); };
+const browser = await chromium.launch(launchOptions()); const bad = [], ok = (c, t) => { if (!c) { bad.push(t); console.log('  FAIL:', t); } else console.log('  ok:', t); };
 const check = async (name) => { cur = name; const page = await (await browser.newContext()).newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e).slice(0, 200))); await page.goto('http://127.0.0.1:' + port + '/'); const fp = await page.evaluate(() => pageFingerprints()); const r = await page.evaluate(() => servedBuildCheck()); r.fp = fp; const txt = await page.evaluate((c) => servedText(c), r); await page.close(); return { r, txt, errs }; };
 console.log('file SHA-256 (what the report quotes): ' + want);
 for (const [name, expectShim] of [['plain', false], ['shim', true], ['wrapped', false], ['wrappedShim', false]]) {   // wrappedShim: the tag is injected after the HOST's <head>, outside the dashboard file
@@ -34,6 +34,6 @@ for (const [name, expectShim] of [['plain', false], ['shim', true], ['wrapped', 
 }
 { const { r, txt } = await check('changed'); console.log('  changed: ' + txt.slice(0, 120)); ok(r.ok && r.hash !== want && r.hash === sha(variants.changed), 'a one-byte change is visible in the hash'); }
 { const { r, txt } = await check('noMarkers'); console.log('  no markers: ' + txt.slice(0, 160)); ok(!r.ok && /markers/.test(r.why) && !!r.whole, 'a served copy without the markers is reported as such (no false match)'); }
-{ const page = await (await browser.newContext()).newPage(); const fs = await import('fs'); const tmp = '/tmp/served_hash_file_test.html'; fs.writeFileSync(tmp, file); await page.goto('file://' + tmp); const r = await page.evaluate(() => servedBuildCheck()); console.log('  file://: ' + JSON.stringify(r).slice(0, 160)); ok(!r.ok && !!r.why, 'a file:// page cannot read itself again and says so (' + String(r.why).slice(0, 60) + ')'); fs.unlinkSync(tmp); }
+{ const page = await (await browser.newContext()).newPage(); const fs = await import('fs'); const tmp = tmpFile('served_hash_file_test.html'); fs.writeFileSync(tmp, file); await page.goto(fileUrl(tmp)); const r = await page.evaluate(() => servedBuildCheck()); console.log('  file://: ' + JSON.stringify(r).slice(0, 160)); ok(!r.ok && !!r.why, 'a file:// page cannot read itself again and says so (' + String(r.why).slice(0, 60) + ')'); fs.unlinkSync(tmp); }
 await browser.close(); server.close();
 console.log(bad.length ? '\nFAILED: ' + bad.length : '\nALL CHECKS PASSED'); process.exit(bad.length ? 1 : 0);

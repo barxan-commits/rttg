@@ -3,7 +3,7 @@
 //   the same positions repeated on every route of a fader (the old magic-level figure)
 //   faders with open positions and no closed order in the selection
 import { writeFileSync } from 'fs';
-import { openStaged } from '/home/user/rttg/mt4-dashboard/tools/verify/stage_drive.mjs';
+import { openStaged } from './stage_drive.mjs';
 const [page, gen, out] = process.argv.slice(2);
 const S = await openStaged({ page, gen, out: out + '.stage', paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1100 } });
 const r = await S.page.evaluate(() => {

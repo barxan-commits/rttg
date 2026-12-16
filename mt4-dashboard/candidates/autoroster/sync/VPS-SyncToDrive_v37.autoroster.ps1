@@ -287,6 +287,7 @@ foreach ($acct in $AccountMap.Keys) {
     $src = $active[$acct].DataPath
     $results = @()
     $script:cutLogs = @()
+    $labelMismatch = ''
 
     # Reports: main statement + recent daily files + identity/status.
     $filesPath = Join-Path $src 'MQL4\Files'
@@ -314,6 +315,10 @@ foreach ($acct in $AccountMap.Keys) {
                          Where-Object { $_.Name -like $quantPattern -and $_.Extension -ne '.tmp' })) {
             $results += Copy-Verified $f.FullName (Join-Path (Join-Path $destRoot 'Reports') $f.Name)
         }
+        # AutoRoster (private staging): files of this account exist in GPT_REPORTS but the label of the account map selects none of them (the label must be the one the collector writes into its file names).
+        # Nothing is copied by guessing and the mask is not widened: the status says so and the dashboard shows the account as not syncing.
+        $labelSeen = @(Get-ChildItem -LiteralPath $quantPath -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*_${acct}_Quant*" -and $_.Extension -ne '.tmp' })
+        if ($labelSeen.Count -gt 0 -and @($labelSeen | Where-Object { $_.Name -like $quantPattern }).Count -eq 0) { $labelMismatch = "LABEL MISMATCH: $($labelSeen.Count) collector file(s) of account $acct exist in GPT_REPORTS but none matches the label '$logical' (mask $quantPattern); first: $($labelSeen[0].Name). Nothing was copied for this account." }
     }
 
     # Today + recent Journal/Experts logs. Use actual discovered terminal data path.
@@ -371,6 +376,7 @@ foreach ($acct in $AccountMap.Keys) {
     # minutes on 26 Aug while looking perfectly healthy in Drive.
     $health = Get-CollectorHealth (Join-Path $destRoot 'Reports') $logical $acct
     $collectorProblem = $false
+    if ($labelMismatch) { $lines += $labelMismatch; $collectorProblem = $true }
 
     if ($health) {
         $lines += "Collector build: $($health.Version)"
@@ -427,11 +433,12 @@ foreach ($acct in $AccountMap.Keys) {
         $lines += 'Trailer check: n/a (collector predates #END trailers)'
     }
 
-    $lines += if ($bad.Count -ne 0)   {'STATUS: COPY SIZE MISMATCH'}
+    $lines += if ($labelMismatch)      {'STATUS: LABEL MISMATCH - NO FILES COPIED'}
+              elseif ($bad.Count -ne 0)   {'STATUS: COPY SIZE MISMATCH'}
               elseif ($collectorProblem) {'STATUS: OK (COLLECTOR WARNING)'}
               else                     {'STATUS: OK'}
     Set-Content -LiteralPath (Join-Path $destRoot '_sync_status.txt') -Value ($lines -join "`r`n") -Encoding UTF8
-    $allStatus += "$logical account=$acct hash=$($active[$acct].Hash) copied=$(@($results).Count) mismatches=$($bad.Count)"
+    $allStatus += "$logical account=$acct hash=$($active[$acct].Hash) copied=$(@($results).Count) mismatches=$($bad.Count) labelmismatch=$(if ($labelMismatch) { 1 } else { 0 })"
 }
 
 # ---- AutoRoster (private staging; OFF unless $RosterHookEnabled is $true): read-only scan of the SAVED profile of the installations listed in ----

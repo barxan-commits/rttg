@@ -2,16 +2,16 @@
 // The same closed-trade digest and the same roster counts as the Drive path must come out; with the switch off the roster files are ignored and the page is v161-f.
 // usage: PLAYWRIGHT_PATH=... node check_manual_import.mjs <page.html> <gen dir> <reference scenarios.json (S0 step)> <out.json> [--switch-off]
 import { writeFileSync, readFileSync } from 'fs';
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+import { loadPlaywright, launchOptions, fileUrl } from '../../../tools/verify/env.mjs'; const { chromium } = await loadPlaywright();
 const [pagePath, gen, refFile, outFile] = process.argv.slice(2);
 const OFF = process.argv.includes('--switch-off');
 const ref = JSON.parse(readFileSync(refFile, 'utf8')).steps[0];
-const browser = await chromium.launch({ args: ['--no-sandbox', '--js-flags=--max-old-space-size=8192'] });
+const browser = await chromium.launch(launchOptions({ args: ['--no-sandbox', '--js-flags=--max-old-space-size=8192'] }));
 const ctx = await browser.newContext({ viewport: { width: 1800, height: 1000 }, acceptDownloads: true });
 if (OFF) await ctx.addInitScript("try { localStorage.setItem('mt4dash-autoroster', 'off'); } catch (e) {}");
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(String(e && e.message || e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 let bad = 0; const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); };
-await p.goto('file://' + pagePath);
+await p.goto(fileUrl(pagePath));
 await p.waitForSelector('#dirInput', { state: 'attached', timeout: 60000 });
 const t0 = Date.now();
 await p.setInputFiles('#dirInput', gen + '/files');

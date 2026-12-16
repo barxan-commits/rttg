@@ -1,12 +1,12 @@
 // usage: node smoke_tabs.mjs <feed_dir> <page.html>   : render every tab (and the roster modes) and report page errors
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
+import { loadPlaywright, launchOptions, fileUrl } from './env.mjs'; const { chromium } = await loadPlaywright();   // set PLAYWRIGHT_PATH to the playwright index.mjs if it is not installed next to this file
 import { readFileSync, readdirSync } from 'fs';
 import { gunzipSync } from 'zlib';
 const [feed, page] = process.argv.slice(2);
 const names = readdirSync(feed).filter((f) => f.endsWith('.csv.gz')).sort();
 const items = names.map((n) => ({ name: n, path: 'x', size: 1, text: gunzipSync(readFileSync(feed + '/' + n)).toString('utf8') }));
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 2000, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-await p.goto('file://' + page);
+const b = await chromium.launch(launchOptions()); const p = await b.newPage({ viewport: { width: 2000, height: 1000 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+await p.goto(fileUrl(page));
 await p.evaluate(async (items) => { await loadSources(items); }, items);
 const tabs = await p.$$eval('#tabs button', (bs) => bs.map((x) => x.textContent));
 const res = {};
