@@ -1,0 +1,31 @@
+build v160-f (2026-12-15)
+   2924 ms  p1 Faders tab, one row per fader (open tab)
+   2580 ms  p1 Faders tab: switch to one row per route
+   1337 ms  p1 Faders tab: switch back to one row per fader
+     91 ms  p1 Faders tab: sort by orders
+     71 ms  p1 Faders tab: next page
+   2883 ms  p1 Roster Faders, one card per fader (open)
+   4085 ms  p1 Roster: switch to one card per route
+   1202 ms  p1 Roster: Show only faders in profit
+   1273 ms  p1 Roster: change the sort
+     92 ms  p1 Roster: search one magic
+   3119 ms  p1 Roster: clear search and Show
+   3029 ms  p1 Global filter: one symbol (render, By magic tab)
+   5281 ms  p1 Global filter: all symbols again
+    847 ms  p1 Global filter: one account (render, By magic tab)
+   4307 ms  p1 Global filter: all accounts again
+   2120 ms  p2 Faders tab, one row per fader (open tab)
+   2127 ms  p2 Faders tab: switch to one row per route
+   1263 ms  p2 Faders tab: switch back to one row per fader
+     88 ms  p2 Faders tab: sort by orders
+     59 ms  p2 Faders tab: next page
+   2904 ms  p2 Roster Faders, one card per fader (open)
+   4248 ms  p2 Roster: switch to one card per route
+   1248 ms  p2 Roster: Show only faders in profit
+   1225 ms  p2 Roster: change the sort
+     88 ms  p2 Roster: search one magic
+   2933 ms  p2 Roster: clear search and Show
+   2816 ms  p2 Global filter: one symbol (render, By magic tab)
+   3857 ms  p2 Global filter: all symbols again
+    676 ms  p2 Global filter: one account (render, By magic tab)
+   3542 ms  p2 Global filter: all accounts again

@@ -1,0 +1,9 @@
+effFc routes 1042 pair list 3 ms 3767
+effAll routes 1042 pair list 3 ms 3227
+netFc routes 1042 pair list 3 ms 3401
+netAll routes 1042 pair list 3 ms 3516
+lossFc routes 1042 pair list 3 ms 3096
+lossAll routes 1042 pair list 3 ms 3669
+ddFcLow routes 1042 pair list 3 ms 3499
+ddAllLow routes 1042 pair list 3 ms 3197
+page errors 0 []

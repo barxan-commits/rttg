@@ -1,0 +1,28 @@
+{
+ "generatedUtc": "2026-12-15T21:02:05Z",
+ "manifest_trades": 713441,
+ "manifest_files": 236,
+ "manifest_files_missing": [],
+ "listing_records": 268,
+ "listing_distinct_ids": 268,
+ "titles_with_two_ids": [],
+ "extra_files_not_in_manifest": 32,
+ "extra_by_kind": {
+  "archive_equity": 12,
+  "archive_trades": 19,
+  "other": 1
+ },
+ "current_trade_files": 167,
+ "current_buy_sell_rows": 713441,
+ "current_equals_manifest": true,
+ "archive_trade_files": 19,
+ "archive_buy_sell_rows": 89466,
+ "unique_closed_trades": 727760,
+ "duplicate_rows": 75147,
+ "conflicting_copies": 0,
+ "archive_only_unique": 14319,
+ "archive_only_net": "-8259.49",
+ "net_all_unique": "-287968.37000000",
+ "open_positions": 7966,
+ "open_accounts": 55
+}

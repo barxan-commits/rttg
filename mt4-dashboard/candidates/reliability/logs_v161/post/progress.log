@@ -1,0 +1,15 @@
+04:23:04 post start, page 44073d8228068ef6
+04:23:54 pairs G3: RESULT: PASS (79 checks, 4584 comparisons)
+04:23:54 start info_rows
+04:24:25 done  info_rows rc=0 :: INFO · Convention · closed drawdown and ordering :: Closed drawdown = the largest fall of the cumulative net of the orders in close-time order, ties by ticket, on the same population as the figure beside it; a ratio wi
+04:24:25 start screens
+04:25:16 done  screens rc=0 :: page errors: 0 []
+04:25:16 start bench_load (3 pairs, v160-f against v161-f)
+04:33:00 done bench_load rc=0
+04:33:00 start bench_ui_v160f
+04:34:22 done  bench_ui_v160f rc=0 ::    3542 ms  p2 Global filter: all accounts again
+04:34:22 start bench_ui_v161f
+04:35:50 done  bench_ui_v161f rc=0 ::    3880 ms  p2 Global filter: all accounts again
+04:35:50 start bench_magic_panel
+04:38:21 done  bench_magic_panel rc=0 :: page errors: 0
+04:38:21 POST ALL DONE

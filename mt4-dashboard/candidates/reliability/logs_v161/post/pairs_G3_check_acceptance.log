@@ -1,0 +1,98 @@
+pass M1 pairs CSV: the reviewer's columns equal the reviewer build · 3 ok
+pass M1 port == reviewer build, every common field of the account · 3 ok
+pass M1 strategies CSV: the reviewer's columns equal the reviewer build · 3 ok
+pass M2 a pair that cannot be compared withholds the unmatched count and the coverage · 11 ok
+pass M2 a profitable or flat matched master has no loss recovery percentage · 10 ok
+pass M2 account is consistent (routes add up to their fader, one currency) · 3 ok
+pass M2 comparable pair: unmatched source closes = selected closes - matched firsts · 68 ok
+pass M2 every strategy is listed once · 3 ok
+pass M2 headline faders = sum of the Fader strategies · 3 ok
+pass M2 headline masters = sum of the Master strategies · 3 ok
+pass M2 headline selected net = sum of the strategies (each magic once) · 3 ok
+pass M2 masters + faders + other = selected net · 3 ok
+pass M2 matched sum = matched master net + matched first-copy net · 68 ok
+pass M2 pair rows are unique (fader, master account, master magic) · 3 ok
+pass M2 shared master flag equals the number of rows that use it · 68 ok
+pass M3 pairs CSV has one row per pair of the view · 3 ok
+pass M3 pairs CSV identity (account, fader, master account, master magic) · 79 ok
+pass M3 pairs CSV: Awaiting parent close = view · 79 ok
+pass M3 pairs CSV: Lot multiplier (matched firsts) = view · 79 ok
+pass M3 pairs CSV: Master max closed DD = view · 79 ok
+pass M3 pairs CSV: Matched first copies = view · 79 ok
+pass M3 pairs CSV: Matched first-copy net = view · 79 ok
+pass M3 pairs CSV: Matched master net = view · 79 ok
+pass M3 pairs CSV: Matched sum = view · 79 ok
+pass M3 pairs CSV: Not recognized as copies = view · 79 ok
+pass M3 pairs CSV: Reconstructed links = view · 79 ok
+pass M3 pairs CSV: Route closes = view · 79 ok
+pass M3 pairs CSV: Route max closed DD = view · 79 ok
+pass M3 pairs CSV: Route net all orders = view · 79 ok
+pass M3 pairs CSV: Route net without best day = view · 79 ok
+pass M3 pairs CSV: Selected master closes (reference only) = view · 79 ok
+pass M3 pairs CSV: Selected master net (reference only) = view · 79 ok
+pass M3 pairs CSV: Source closes outside matched firsts = view · 79 ok
+pass M3 pairs CSV: Source net outside matched firsts = view · 79 ok
+pass M3 pairs CSV: Source opened before period = view · 79 ok
+pass M3 pairs CSV: Unresolved = view · 79 ok
+pass M3 pairs CSV: Verified links = view · 79 ok
+pass M3 pairs CSV: coverage % = view · 79 ok
+pass M3 pairs CSV: every row carries the generation, archive mode, build, completeness, refresh and source · 3 ok
+pass M3 pairs CSV: loss recovered % = view · 79 ok
+pass M3 pairs CSV: open positions / floating P/L / snapshot state = view · 79 ok
+pass M3 pairs CSV: shared master flag · 79 ok
+pass M3 pairs CSV: the reviewer's headings and order, then the additions, then the data-set columns · 3 ok
+pass M3 strategies CSV has one row per strategy of the view · 3 ok
+pass M3 strategies CSV order = the ranking of the view (Net / closed DD, an unavailable ratio last, ties by magic) · 3 ok
+pass M3 strategies CSV: Avg win / avg loss = view · 82 ok
+pass M3 strategies CSV: Best day net = view · 82 ok
+pass M3 strategies CSV: Buy net = view · 82 ok
+pass M3 strategies CSV: Closes = view · 82 ok
+pass M3 strategies CSV: Closing days = view · 82 ok
+pass M3 strategies CSV: Commission + swap = view · 82 ok
+pass M3 strategies CSV: Largest order size = view · 82 ok
+pass M3 strategies CSV: Max closed DD (magnitude) = view · 82 ok
+pass M3 strategies CSV: Net / closed DD = view · 82 ok
+pass M3 strategies CSV: Net = view · 82 ok
+pass M3 strategies CSV: Net at largest size = view · 82 ok
+pass M3 strategies CSV: Net without best day = view · 82 ok
+pass M3 strategies CSV: Positive days = view · 82 ok
+pass M3 strategies CSV: Sell net = view · 82 ok
+pass M3 strategies CSV: Smaller size net = view · 82 ok
+pass M3 strategies CSV: best day = view · 82 ok
+pass M3 strategies CSV: every row carries the generation, archive mode, build, completeness, refresh and source · 3 ok
+pass M3 strategies CSV: role, symbols, dates = view · 82 ok
+pass M3 strategies CSV: the reviewer's headings and order, then the additions, then the data-set columns · 3 ok
+pass M3 strategies CSV: win % = view · 82 ok
+pass M4 headline closes = raw closes of the account · 3 ok
+pass M4 headline selected net = raw net of the account · 3 ok
+pass M4 strategy vs raw files: buy net, sell net, commission + swap, dates, symbols · 82 ok
+pass M4 strategy vs raw files: closes, net, closed DD, net / DD, win rate, payoff · 82 ok
+pass M4 strategy vs raw files: days, positive days, best day, net without best day · 82 ok
+pass M4 strategy vs raw files: largest size, net at that size, smaller sizes · 82 ok
+pass M4 the strategies of the view are exactly the magics with closed trades in the raw files · 3 ok
+pass M5 loss recovered % = ledger (blank when the matched master did not lose) · 68 ok
+pass M5 matched first copies = ledger matched parents · 79 ok
+pass M5 matched master net / first-copy net = ledger · 68 ok
+pass M5 route closed DD = ledger all-order DD · 79 ok
+pass M5 route closes / net = ledger totals · 79 ok
+pass M5 route closes, net and closed DD = independent ledger tickets on the raw files (same selection) · 79 ok
+pass M5 selected master closes / net / closed DD = raw files · 68 ok
+pass M7 T15 7691: 80 unassigned orders apart from 1,605 linked orders of 2604172 · 1 ok
+pass M7 T15 7691: first-copy net +1,077.40 on 932 parents · 1 ok
+pass M7 T15: 32,529 closes +2,986.92 · 1 ok
+pass M7 T29 M15: master closes 245, +9,870.27; matched 195, +4,033.04; outside 50, +5,837.23; fader -5,362.17 · 1 ok
+pass M7 T29 M5: master closes 1,301, -15,660.72; matched 1,289, -15,984.70; outside 12, +323.98; fader +6,940.54; combined matched -9,044.16; lots 1.00; recovered 43.42% · 1 ok
+pass M7 T29 rankings: 261121303 ratio 2.11, ex-best-day +120.06 · 1 ok
+pass M7 T29 rankings: 261121361 net / DD 3.20, ex-best-day +5,562.63 · 1 ok
+pass M7 T29 rankings: 261121372 without its best day -2,229.65 · 1 ok
+pass M7 T29: 12 strategy rows and 6 pair rows in the two CSVs · 1 ok
+pass M7 T29: 3,774 closes · 1 ok
+pass M7 T29: combined -4,721.44 · 1 ok
+pass M7 T29: six faders +1,622.31 · 1 ok
+pass M7 T29: six master strategies -6,343.75 · 1 ok
+pass M7 T29: six pairs, no positive sum on matched first copies · 1 ok
+pass M7 T30 261122206: 261122162 +6,200.94 and 261122167 +1,206.69 kept apart · 1 ok
+pass M7 T30 261122206: six populated master groups · 1 ok
+pass M7 T30: 9,317 closes -8,794.22 · 1 ok
+pass M7 acceptance applies to the December 13 generation (digest f43d22efe0b5b20f) · 1 ok
+RESULT: PASS (97 checks, 4602 comparisons)

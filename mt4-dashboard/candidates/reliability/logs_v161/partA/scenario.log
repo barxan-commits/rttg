@@ -1,0 +1,25 @@
+pass page loaded the synthetic data (6 + 1 master trades of 5001, 3 of 5002, 7 + 2 + 3 + 4 children of R1, 3 children of R2)
+pass no page error
+pass population = 4 configured + 1 observed
+pass grouped Faders table lists all 5 faders (also the one with no recognised copy order)
+pass grouped Roster lists the same 5
+pass route views list the same routes on both screens
+pass split Faders table: F1 has two routes, F2 one, F3 and F4 an unassigned row, F5 one
+pass F3 is configured, shows its 3 orders, matched nothing
+pass F2 is observed (settings unknown) with 2 copies
+pass F1 grouped coverage counts the open children of BOTH routes: copied 9 of known eligible 10
+pass F1 grouped broader population: 11 source tickets (the never-copied base ADD X and the open master A8 included)
+pass F1 grouped = sum of its routes (copied)
+pass route A: copied 6 (5 closed + 1 open child) of 7 known eligible; route B: 3 of 3
+pass route A: 8 source tickets of the same magic on the same symbol, route B: 3
+pass open inventory: route A 1 position (-1.25), route B 1 (+2.00), unresolved 1 on the unassigned route (+0.50); the fader 3 (+1.25)
+pass the unassigned route of F1 holds only the open position of the absent master (it has no closed order: open only)
+pass F1 has 2 masters, both declared, no flags besides the unresolved position
+pass route activity: route B last activity is its own (not the whole fader)
+pass F4 absent parents: 4 orders, nothing matched, coverage 0 of 0, on the unassigned row
+pass absent parents are counted (4 + the open child of F1 is not an order), never assigned to a master
+pass stale snapshot: R2 is stale, R1 is current
+pass stale profile: F5 open figures are NOT shown (blank), the state says stale
+pass F5 closed figures are unaffected by the stale snapshot
+pass the in-page consistency check has no failure on this data
+RESULT: PASS (24 checks) | build v161-f (2026-12-15) | in-page check 12 pass 0 fail

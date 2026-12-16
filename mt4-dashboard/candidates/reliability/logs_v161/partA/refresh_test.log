@@ -1,0 +1,52 @@
+
+== Google Drive: a good generation A is on screen
+
+== Google Drive: D1 manifest missing from the FINAL listing
+
+== Google Drive: D2 the FINAL listing throws
+
+== Google Drive: D3 manifest changed while the files were read
+
+== Google Drive: D3b manifest content changed with the SAME id, time and size (only its checksum differs)
+
+== Google Drive: D4 a data file was rewritten during the read
+
+== Google Drive: D5 count mismatch (manifest declares +7)
+
+== Google Drive: D6 unreadable manifest
+
+== Google Drive: D7 invalid manifest (no file list)
+
+== Google Drive: recovery (the next read is complete)
+
+== Google Drive: a metadata-only change of the manifest between the two listings is NOT a change
+
+== Google Drive: first load, nothing complete on screen (must be flagged incomplete)
+
+== Offline folder: a good generation A is on screen
+
+== Offline folder: F1 unreadable manifest (not JSON)
+
+== Offline folder: F2 no manifest in the folder
+
+== Offline folder: F3 invalid manifest (no file list)
+
+== Offline folder: F4 manifest changed during the read
+
+== Offline folder: F5 the final listing throws
+
+== Offline folder: F6 manifest gone from the final listing
+
+== Offline folder: F7 a data file was rewritten during the read
+
+== Offline folder: F8 count mismatch (manifest declares +7)
+
+== Offline folder: recovery
+
+== Offline folder: first load, unreadable manifest, nothing complete on screen
+
+== Manual file import: a separately labelled mode
+
+== Manual file import: automatic refreshes and the archive switch do not replace it
+
+271 checks, 0 failures

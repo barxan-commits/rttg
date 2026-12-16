@@ -1,0 +1,102 @@
+{
+ "gaps": {
+  "counts": {
+   "unmapped": 6,
+   "notSyncing": 2,
+   "stale": 0,
+   "inactive": 43,
+   "noTrades": 2,
+   "conflicts": 0,
+   "excludedMagics": 0,
+   "flagged": 10
+  },
+  "unmapped": [
+   "48745285 (HOME)",
+   "48764299 (HOME)",
+   "48764300 (HOME)",
+   "48755851 (VPS)",
+   "48762327 (VPS)",
+   "48765742 (VPS)"
+  ],
+  "notSyncing": [
+   "48745453 Terminal_8: SOURCE NOT DISCOVERED",
+   "48750176 Terminal_18: SOURCE NOT DISCOVERED"
+  ],
+  "noTrades": [
+   "48740712",
+   "48743741"
+  ]
+ },
+ "fresh": {
+  "level": "warn",
+  "built": 1797369022063,
+  "feed": 1797368905451,
+  "feedH": 4.449825833333334,
+  "text": "built 2026-12-15 21:10:22 UTC (4h 25m ago) · newest change of a data file 2026-12-15 21:08:25 UTC (4h 26m ago = 4h 26m of trading time; newest file equity_48761277.csv.gz) · this page read it 12s ago · LATE: more than 1.5 and at most 6 trading hours since a data file changed"
+ },
+ "populated": {
+  "routes": 1044,
+  "withPositions": 348,
+  "n": 4830,
+  "pnl": -8405.59,
+  "noPnl": 125,
+  "shownN": 1475,
+  "shownPnl": -6756.97,
+  "hiddenN": 3355,
+  "hiddenPnl": -1648.62,
+  "byState": {
+   "current": {
+    "n": 1475,
+    "pnl": -6756.97,
+    "routes": 238
+   },
+   "behind": {
+    "n": 0,
+    "pnl": 0,
+    "routes": 0
+   },
+   "stale": {
+    "n": 3355,
+    "pnl": -1648.62,
+    "routes": 110
+   },
+   "unknown": {
+    "n": 0,
+    "pnl": 0,
+    "routes": 0
+   }
+  },
+  "repeatedN": 16161,
+  "repeatedPnl": -11872.8,
+  "shownRoutes": 238
+ },
+ "repeatedFigure": {
+  "n": 16161,
+  "pnl": -11872.8
+ },
+ "duplicateTicketsAcrossRoutes": 0,
+ "openOnly": {
+  "faders": [
+   "7010230|77962 (17)",
+   "7010229|77966 (17)"
+  ],
+  "n": 34,
+  "pnl": -33.81,
+  "noPnl": 0,
+  "byState": {
+   "current": 0,
+   "behind": 0,
+   "stale": 34,
+   "unknown": 0
+  },
+  "shownN": 0,
+  "shownPnl": 0
+ },
+ "broader": {
+  "n": 4864,
+  "pnl": -8439.4
+ },
+ "dbOpen": 7242,
+ "openDigest": "070c4faa91890a99",
+ "errs": []
+}

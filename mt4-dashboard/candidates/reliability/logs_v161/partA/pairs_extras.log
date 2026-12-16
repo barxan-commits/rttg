@@ -1,0 +1,56 @@
+  ok: role filter partitions the strategies on all 68 accounts (All = Master + Fader + Copier + Mixed + Other)
+  routes 1044 · cross-account 89 · shared masters 192 · faders with several masters 81 · standalone masters 526
+  ok: the generation exercises cross-account routes, faders with several masters and standalone masters (89 / 81 / 526)
+  ok: 48761260 role All: strategies CSV has 12 rows = 12 strategies of the view
+  ok: 48761260 role Master: strategies CSV has 6 rows = 6 strategies of the view
+  ok: 48761260 role Fader: strategies CSV has 6 rows = 6 strategies of the view
+  ok: 48761260 role Copier: export disabled and no strategy (0)
+  ok: 48761260 role Mixed: export disabled and no strategy (0)
+  ok: 48761260 role Other: export disabled and no strategy (0)
+  ok: 48753031 role All: strategies CSV has 28 rows = 28 strategies of the view
+  ok: 48753031 role Master: strategies CSV has 6 rows = 6 strategies of the view
+  ok: 48753031 role Fader: strategies CSV has 20 rows = 20 strategies of the view
+  ok: 48753031 role Copier: export disabled and no strategy (0)
+  ok: 48753031 role Mixed: strategies CSV has 2 rows = 2 strategies of the view
+  ok: 48753031 role Other: export disabled and no strategy (0)
+  ok: 48761286 role All: strategies CSV has 42 rows = 42 strategies of the view
+  ok: 48761286 role Master: strategies CSV has 25 rows = 25 strategies of the view
+  ok: 48761286 role Fader: strategies CSV has 17 rows = 17 strategies of the view
+  ok: 48761286 role Copier: export disabled and no strategy (0)
+  ok: 48761286 role Mixed: export disabled and no strategy (0)
+  ok: 48761286 role Other: export disabled and no strategy (0)
+  ok: 7013972 role All: strategies CSV has 7 rows = 7 strategies of the view
+  ok: 7013972 role Master: strategies CSV has 1 rows = 1 strategies of the view
+  ok: 7013972 role Fader: strategies CSV has 6 rows = 6 strategies of the view
+  ok: 7013972 role Copier: export disabled and no strategy (0)
+  ok: 7013972 role Mixed: export disabled and no strategy (0)
+  ok: 7013972 role Other: export disabled and no strategy (0)
+  ok: 48765147 role All: strategies CSV has 10 rows = 10 strategies of the view
+  ok: 48765147 role Master: strategies CSV has 3 rows = 3 strategies of the view
+  ok: 48765147 role Fader: strategies CSV has 7 rows = 7 strategies of the view
+  ok: 48765147 role Copier: export disabled and no strategy (0)
+  ok: 48765147 role Mixed: export disabled and no strategy (0)
+  ok: 48765147 role Other: export disabled and no strategy (0)
+  ok: 48752374 role All: strategies CSV has 42 rows = 42 strategies of the view
+  ok: 48752374 role Master: strategies CSV has 22 rows = 22 strategies of the view
+  ok: 48752374 role Fader: strategies CSV has 20 rows = 20 strategies of the view
+  ok: 48752374 role Copier: export disabled and no strategy (0)
+  ok: 48752374 role Mixed: export disabled and no strategy (0)
+  ok: 48752374 role Other: export disabled and no strategy (0)
+  routes without a closed order, all accounts: {"openOnly":0,"never":70,"faderOpen":2,"faderIdle":32} · configured faders without a closed order 34
+  ok: no selection: faders with no closed order: the caption counters equal an independent derivation (roster + selection + open positions) on all 72 accounts
+  ok: no selection: the caption names each kind exactly when its count is above zero
+  ok: no selection: faders with open positions only 2 + configured faders with no trade 32 = 34 configured faders without a closed order (population 34) + 0 observed with open positions only
+  ok: no selection: the in-page check lists 2 faders with open positions and no closed order = the 2 of By magic
+  symbol XAUUSD: {"openOnly":0,"never":7,"faderOpen":0,"faderIdle":485} · configured faders without a closed order 485
+  ok: symbol XAUUSD: faders with no closed order: the caption counters equal an independent derivation (roster + selection + open positions) on all 72 accounts
+  ok: symbol XAUUSD: the caption names each kind exactly when its count is above zero
+  ok: symbol XAUUSD: faders with open positions only 0 + configured faders with no trade 485 = 485 configured faders without a closed order (population 485) + 0 observed with open positions only
+  ok: symbol XAUUSD: the in-page check lists 0 faders with open positions and no closed order = the 0 of By magic
+  warning now: ["Use for inspection only. Check Files for incomplete, staged or stale data."]
+  ok: staged evidence shown: the panel says inspection only and the pairs CSV is refused (no file saved)
+  ok: staged evidence shown: the strategies CSV is refused as well
+  ok: partial generation: the panel says inspection only
+  ok: no page error
+
+ALL CHECKS PASSED

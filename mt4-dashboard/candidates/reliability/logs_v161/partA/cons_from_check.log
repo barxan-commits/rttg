@@ -1,0 +1,88 @@
+page v161-f (2026-12-15) | generation 2026-12-15T21:02:05Z | digest 82e1694953cc8df9 | open 070c4faa91890a99 | trades 727760 | population {'cfgWith': 526, 'obsWith': 63, 'cfgNone': 34, 'cfgNoCopy': 60, 'withCloses': 589}
+script SHA-256 e90cd3517a46956d6b933616cd35604d441c0f790dfdd3f273b95d4e86882ff0 | roster SHA-256 36559f3517ca6035c20d6cceba1435f3dafe47ac4844e8395d1ddb41899f13da
+in-page full check: 12 pass 0 fail 7 info in 0.4 s
+    grouped: 118 rows with 50 or more closes
+[grouped] rows: Feed 267 (267 with orders) · Roster cards 612 (267 with orders) · workbook 612 (267 with orders) · workbook sheet "Roster faders"
+    split: 101 rows with 50 or more closes
+[split] rows: Feed 412 (412 with orders) · Roster cards 1104 (412 with orders) · workbook 1104 (412 with orders) · workbook sheet "Roster faders"
+pass S1 in-page full check · 1 ok
+pass S2 grouped keys with orders: Feed vs Roster · 1 ok
+pass S2 grouped keys with orders: Feed vs workbook · 1 ok
+pass S2 grouped rows with 50 or more closes: Feed vs workbook · 1 ok
+pass S2 split keys with orders: Feed vs Roster · 1 ok
+pass S2 split keys with orders: Feed vs workbook · 1 ok
+pass S2 split rows with 50 or more closes: Feed vs workbook · 1 ok
+pass S3 grouped Feed open columns blank exactly when the snapshot is stale or unknown · 267 ok
+pass S3 grouped Last trade on the card = last activity of the row · 267 ok
+pass S3 grouped NOT VERIFIED badge on the card exactly when the Feed row has a reason · 267 ok
+pass S3 grouped all-source copied: Feed = Roster · 267 ok
+pass S3 grouped all-source copied: Feed = workbook · 267 ok
+pass S3 grouped all-source tickets: Feed = Roster · 267 ok
+pass S3 grouped all-source tickets: Feed = workbook · 267 ok
+pass S3 grouped closed DD all orders: Feed = Roster · 267 ok
+pass S3 grouped closed DD all orders: Feed = workbook · 267 ok
+pass S3 grouped coverage 0 of 0 is "unavailable" in the workbook · 1 ok
+pass S3 grouped coverage 0 of 0 is "unavailable" on the card · 1 ok
+pass S3 grouped coverage copied: Feed = Roster · 267 ok
+pass S3 grouped coverage copied: Feed = workbook · 267 ok
+pass S3 grouped coverage eligible: Feed = Roster · 267 ok
+pass S3 grouped coverage eligible: Feed = workbook · 267 ok
+pass S3 grouped floating P/L: Feed = Roster · 267 ok
+pass S3 grouped floating P/L: Feed = workbook · 267 ok
+pass S3 grouped masters: Feed = workbook · 267 ok
+pass S3 grouped matched first-copy net: Feed = workbook · 267 ok
+pass S3 grouped matched master net: Feed = workbook · 267 ok
+pass S3 grouped matched tickets: Feed = workbook · 267 ok
+pass S3 grouped net all orders: Feed = Roster · 267 ok
+pass S3 grouped net all orders: Feed = workbook · 267 ok
+pass S3 grouped new route label: Feed = Roster · 267 ok
+pass S3 grouped new route label: Feed = workbook · 267 ok
+pass S3 grouped open positions: Feed = workbook · 267 ok
+pass S3 grouped open snapshot state in workbook is one of the four states · 267 ok
+pass S3 grouped orders: Feed = workbook · 267 ok
+pass S3 grouped pending references: not checked is never zero (Feed = workbook) · 267 ok
+pass S3 grouped result-not-verified reasons: Feed = workbook · 267 ok
+pass S3 grouped roster entry: Feed = workbook · 267 ok
+pass S3 grouped workbook Info says what the population is · 1 ok
+pass S3 split Feed open columns blank exactly when the snapshot is stale or unknown · 412 ok
+pass S3 split Last trade on the card = last activity of the row · 412 ok
+pass S3 split NOT VERIFIED badge on the card exactly when the Feed row has a reason · 412 ok
+pass S3 split all-source copied: Feed = Roster · 412 ok
+pass S3 split all-source copied: Feed = workbook · 412 ok
+pass S3 split all-source tickets: Feed = Roster · 412 ok
+pass S3 split all-source tickets: Feed = workbook · 412 ok
+pass S3 split closed DD all orders: Feed = Roster · 412 ok
+pass S3 split closed DD all orders: Feed = workbook · 412 ok
+pass S3 split coverage 0 of 0 is "unavailable" in the workbook · 2 ok
+pass S3 split coverage 0 of 0 is "unavailable" on the card · 2 ok
+pass S3 split coverage copied: Feed = Roster · 412 ok
+pass S3 split coverage copied: Feed = workbook · 412 ok
+pass S3 split coverage eligible: Feed = Roster · 412 ok
+pass S3 split coverage eligible: Feed = workbook · 412 ok
+pass S3 split floating P/L: Feed = Roster · 412 ok
+pass S3 split floating P/L: Feed = workbook · 412 ok
+pass S3 split masters: Feed = workbook · 412 ok
+pass S3 split matched first-copy net: Feed = workbook · 412 ok
+pass S3 split matched master net: Feed = workbook · 412 ok
+pass S3 split matched tickets: Feed = workbook · 412 ok
+pass S3 split net all orders: Feed = Roster · 412 ok
+pass S3 split net all orders: Feed = workbook · 412 ok
+pass S3 split new route label: Feed = Roster · 412 ok
+pass S3 split new route label: Feed = workbook · 412 ok
+pass S3 split open positions: Feed = workbook · 412 ok
+pass S3 split open snapshot state in workbook is one of the four states · 412 ok
+pass S3 split orders: Feed = workbook · 412 ok
+pass S3 split pending references: not checked is never zero (Feed = workbook) · 412 ok
+pass S3 split result-not-verified reasons: Feed = workbook · 412 ok
+pass S3 split roster entry: Feed = workbook · 412 ok
+pass S3 split workbook Info says what the population is · 1 ok
+pass S4 Compare Floating P/L = Feed · 58 ok
+pass S4 Compare Masters = Feed · 58 ok
+pass S4 Compare Net = Feed · 58 ok
+pass S4 Compare Trades = Feed · 58 ok
+pass S4 Compare all source tickets = Feed · 58 ok
+pass S5 grouped = sum of routes: copied · 267 ok
+pass S5 grouped = sum of routes: matched tickets · 267 ok
+pass S5 grouped = sum of routes: net · 267 ok
+pass S5 grouped = sum of routes: orders · 267 ok
+RESULT: PASS (80 checks, 21064 comparisons)

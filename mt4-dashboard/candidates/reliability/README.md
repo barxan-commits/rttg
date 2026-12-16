@@ -6,8 +6,8 @@ Nothing here was published to the live page, the reviewer Drive or the offline f
 
 | | v161-f (this file) | v160-f (start of the follow-up) |
 |---|---|---|
-| file | `index.html` · 2,277,270 bytes · SHA-256 `a3a7ad0df5c5827ee88914413490afe956c202296123828bde61cfb8033aaac0` | 2,230,210 bytes · `22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa` (= base + p10 … p16) |
-| main script | `1a1850af142a321a5547023e5adebc05d8979ca8ce661c2e7c8dfb3bec0289c3` (the page shows this under Files → Data generation → Fingerprints and writes it into every workbook) | `de0910cae1aeeb264a871f51e8ed4c658a142ca24e86b2d02b474844793665aa` |
+| file | `index.html` · 2,278,227 bytes · SHA-256 `44073d8228068ef62eef7ebb0bc5e0a5f8358c839e3e4bfd8e3ca3b41dba5359` | 2,230,210 bytes · `22a4fc962cbe84733e093f9876427fc46ee8d452671fc19479942e4cabc956fa` (= base + p10 … p16) |
+| main script | `e90cd3517a46956d6b933616cd35604d441c0f790dfdd3f273b95d4e86882ff0` (761,749 bytes; the page shows this under Files → Data generation → Fingerprints and writes it into every workbook) | `de0910cae1aeeb264a871f51e8ed4c658a142ca24e86b2d02b474844793665aa` |
 | roster data | `36559f3517ca6035c20d6cceba1435f3dafe47ac4844e8395d1ddb41899f13da` (unchanged) | same |
 | base | candidate e, SHA-256 `6ea91466e165e358084e7a7cc593b2beaf1cf058d3c9b8a1b8c5c1532d85ceed` (the reviewer's proposal was written against build d, `fc8a864d…`) | same |
 | live page for comparison | build d (v158), SHA-256 `fc8a864dce44ecc71f0ffbc4e9e90277152de4d98d26bc579848f0a684d5f83e` (unchanged) | same |
@@ -15,8 +15,8 @@ Nothing here was published to the live page, the reviewer Drive or the offline f
 Rebuild and prove the file is exactly base + patches:
 
 ```
-bash patches/build_candidate.sh ../source-coverage/index.html /path/to/out.html   # asserts the base hash, applies p10 … p24 and p29 in order, prints the hash after each patch
-sha256sum /path/to/out.html                                                      # a3a7ad0d…  (after p16: 22a4fc96… = v160-f)
+bash patches/build_candidate.sh ../source-coverage/index.html /path/to/out.html   # asserts the base hash, applies p10 … p25 and p29 in order, prints the hash after each patch
+sha256sum /path/to/out.html                                                      # 44073d82…  (after p16: 22a4fc96… = v160-f)
 ```
 
 Every patch edits by exact text match (`patches/pe.py`) and refuses to apply if the text is not found exactly once, so a changed base cannot be patched by accident.
@@ -46,6 +46,7 @@ Every patch edits by exact text match (`patches/pe.py`) and refuses to apply if 
 | p21 `open_only_inventory` | faders with open positions and no closed order are counted apart and classified by snapshot freshness |
 | p23 `coverage_date_window` | with a date window the coverage accounting counts the masters of children opened after the cutoff or closed before the first date as outside the eligible population (by rule), not as a defect; a copied master outside it for any other reason still fails the check (a defect that also existed in v160-f) |
 | p24 `settings_history` | "Settings history: unknown before <roster date>" for configured faders whose first trade predates the 6 Dec roster |
+| p25 `magic_open_only_faders` | By magic names the faders that have no closed order at all in the selection (open positions only, or no trade) in its "not listed" line, per account, as a count: nothing is added to a total and no row is invented; the in-page check lists an open-only fader only when a position of it passes the selection |
 | p29 `build_label` | label `v161-f (2026-12-15)` (last patch) |
 
 Existing downloads keep their columns. Additions are trailing columns and Info rows that the assignment asked for (population, fingerprint, open inventory, activity, masters, pending references).

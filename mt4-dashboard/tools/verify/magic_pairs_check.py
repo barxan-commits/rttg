@@ -57,7 +57,7 @@ if a.oracle:
 
 # ---- M2 internal consistency --------------------------------------------------------------------------------------------------------------------------------------------------------
 for acc, d in R['accounts'].items():
-    chk('M2 account is consistent (routes add up to their fader, one currency)', bool(d['consistent']) and len(d['currencies']) == 1, acc)
+    chk('M2 account is consistent (routes add up to their fader, one currency)', bool(d['consistent']) and (len(d['currencies']) == 1 or (not d['picked'] and not d['currencies'])), acc)   # an account with no closed order in the selection has no currency to name
     tot = round(sum(round(x['s']['net'] * 100) for x in d['whole'])) / 100 if d['whole'] else 0.0
     chk('M2 headline selected net = sum of the strategies (each magic once)', close(d['net'], tot), '%s %s %s' % (acc, d['net'], tot))
     byrole = defaultdict(float)

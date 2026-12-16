@@ -1,0 +1,34 @@
+ok      By magic                       247618 3875ms 
+ok      Compare                         63897 782ms 
+ok      Periods                         32442 1000ms 
+ok      Faders                         179613 4726ms 
+ok      Fader analysis                  35611 1944ms 
+ok      Master variants                 89978 1303ms 
+ok      Roster                           7134 854ms 
+ok      By comment                     129837 2622ms 
+ok      Magic × comment                153502 3140ms 
+ok      By symbol                        6085 1499ms 
+ok      By account                      33188 1669ms 
+ok      Added (first trade)            159900 2529ms 
+ok      Exit reasons                      706 645ms 
+ok      Baskets & depth                 60989 2353ms 
+ok      Hour / weekday                   1589 969ms 
+ok      Trades                          46938 734ms 
+ok      Open positions                  88706 575ms 
+ok      Accounts                        17114 597ms 
+ok      Health                         101520 636ms 
+ok      Files                           36421 534ms 
+ok      Data audit                        209 444ms 
+ok      Roster/families                  7134 586ms 
+ok      Roster/families (routes)         7134 600ms 
+ok      Roster/masters                1118200 2107ms 
+ok      Roster/masters (routes)       1118200 1615ms 
+ok      Roster/faders                 1232423 5696ms 
+ok      Roster/faders (routes)        2340437 7356ms 
+ok      Roster/copiers                  25885 669ms 
+ok      Roster/copiers (routes)         25885 615ms 
+ok      Roster/history                  46794 1127ms 
+ok      Roster/history (routes)         46794 980ms 
+ok      Roster/missing                  14535 529ms 
+ok      Roster/missing (routes)         14535 525ms 
+tabs: 33 problems: 0 page errors total: 0

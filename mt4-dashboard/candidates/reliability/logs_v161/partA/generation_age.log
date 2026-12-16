@@ -1,0 +1,12 @@
+  ok: feed changed 20 minutes ago: current, header says so, nothing added to the exports (ok)
+  ok: feed changed 3 hours ago, build 15 minutes ago: LATE although the build time looks fresh; the exports say so (warn)
+  ok: feed changed 10 hours ago behind a fresh build time: the banner and the export text say the feed may have stopped (bad)
+  ok: Friday 20:00 to Monday 01:00 is 5 trading hours, not 53: 5 (warn)
+  ok: a quiet Sunday after a Friday-evening change is 1 trading hour: 1 (ok)
+  ok: failed refresh: the export text names the age of the generation on screen: FAILED 2026-12-16 12:00:00 UTC (PC clock): test failure - no earlier complete generation: the figures on screen are NOT complete · generation on screen: built 1
+  ok: the warning of the last verified generation carries its age
+  ok: files without a Drive time: age unknown, no "fresh" mark: built 2026-12-16 11:45:00 UTC (15m ago) · the data files carry no Drive time: the age of the feed is
+  ok: manual import: age unknown, refresh text unchanged: unknown: a manual import has no Drive time, so the age of the data cannot be read against 
+  ok: no page error
+
+ALL CHECKS PASSED

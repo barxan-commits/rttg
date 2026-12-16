@@ -1,0 +1,269 @@
+{
+ "page": "$SCRATCH/work_g/f26.html",
+ "meta": {
+  "trades": 727760
+ },
+ "timings": [
+  {
+   "name": "p1 48753031 (34101 orders) mpCollect",
+   "ms": 326,
+   "err": ""
+  },
+  {
+   "name": "p1 48753031 (34101 orders) By magic tab, pairs view",
+   "ms": 3516,
+   "err": ""
+  },
+  {
+   "name": "p1 48753031 (34101 orders) all strategies view",
+   "ms": 2990,
+   "err": ""
+  },
+  {
+   "name": "p1 48753031 (34101 orders) role filter Fader",
+   "ms": 2859,
+   "err": ""
+  },
+  {
+   "name": "p1 48761286 (11134 orders) mpCollect",
+   "ms": 169,
+   "err": ""
+  },
+  {
+   "name": "p1 48761286 (11134 orders) By magic tab, pairs view",
+   "ms": 2847,
+   "err": ""
+  },
+  {
+   "name": "p1 48761286 (11134 orders) all strategies view",
+   "ms": 2860,
+   "err": ""
+  },
+  {
+   "name": "p1 48761286 (11134 orders) role filter Fader",
+   "ms": 2865,
+   "err": ""
+  },
+  {
+   "name": "p1 48761260 (4295 orders) mpCollect",
+   "ms": 158,
+   "err": ""
+  },
+  {
+   "name": "p1 48761260 (4295 orders) By magic tab, pairs view",
+   "ms": 3165,
+   "err": ""
+  },
+  {
+   "name": "p1 48761260 (4295 orders) all strategies view",
+   "ms": 3392,
+   "err": ""
+  },
+  {
+   "name": "p1 48761260 (4295 orders) role filter Fader",
+   "ms": 3272,
+   "err": ""
+  },
+  {
+   "name": "p1 48752374 (28033 orders) mpCollect",
+   "ms": 269,
+   "err": ""
+  },
+  {
+   "name": "p1 48752374 (28033 orders) By magic tab, pairs view",
+   "ms": 3368,
+   "err": ""
+  },
+  {
+   "name": "p1 48752374 (28033 orders) all strategies view",
+   "ms": 3393,
+   "err": ""
+  },
+  {
+   "name": "p1 48752374 (28033 orders) role filter Fader",
+   "ms": 3376,
+   "err": ""
+  },
+  {
+   "name": "p1 48765147 (738 orders) mpCollect",
+   "ms": 138,
+   "err": ""
+  },
+  {
+   "name": "p1 48765147 (738 orders) By magic tab, pairs view",
+   "ms": 3335,
+   "err": ""
+  },
+  {
+   "name": "p1 48765147 (738 orders) all strategies view",
+   "ms": 3337,
+   "err": ""
+  },
+  {
+   "name": "p1 48765147 (738 orders) role filter Fader",
+   "ms": 3265,
+   "err": ""
+  },
+  {
+   "name": "p1 7013972 (1086 orders) mpCollect",
+   "ms": 137,
+   "err": ""
+  },
+  {
+   "name": "p1 7013972 (1086 orders) By magic tab, pairs view",
+   "ms": 3277,
+   "err": ""
+  },
+  {
+   "name": "p1 7013972 (1086 orders) all strategies view",
+   "ms": 3248,
+   "err": ""
+  },
+  {
+   "name": "p1 7013972 (1086 orders) role filter Fader",
+   "ms": 3237,
+   "err": ""
+  },
+  {
+   "name": "p1 By magic tab, default (no account chosen by the test)",
+   "ms": 2793,
+   "err": ""
+  },
+  {
+   "name": "p2 48753031 (34101 orders) mpCollect",
+   "ms": 218,
+   "err": ""
+  },
+  {
+   "name": "p2 48753031 (34101 orders) By magic tab, pairs view",
+   "ms": 3110,
+   "err": ""
+  },
+  {
+   "name": "p2 48753031 (34101 orders) all strategies view",
+   "ms": 2983,
+   "err": ""
+  },
+  {
+   "name": "p2 48753031 (34101 orders) role filter Fader",
+   "ms": 3374,
+   "err": ""
+  },
+  {
+   "name": "p2 48761286 (11134 orders) mpCollect",
+   "ms": 168,
+   "err": ""
+  },
+  {
+   "name": "p2 48761286 (11134 orders) By magic tab, pairs view",
+   "ms": 2945,
+   "err": ""
+  },
+  {
+   "name": "p2 48761286 (11134 orders) all strategies view",
+   "ms": 2946,
+   "err": ""
+  },
+  {
+   "name": "p2 48761286 (11134 orders) role filter Fader",
+   "ms": 2915,
+   "err": ""
+  },
+  {
+   "name": "p2 48761260 (4295 orders) mpCollect",
+   "ms": 225,
+   "err": ""
+  },
+  {
+   "name": "p2 48761260 (4295 orders) By magic tab, pairs view",
+   "ms": 2912,
+   "err": ""
+  },
+  {
+   "name": "p2 48761260 (4295 orders) all strategies view",
+   "ms": 2882,
+   "err": ""
+  },
+  {
+   "name": "p2 48761260 (4295 orders) role filter Fader",
+   "ms": 3217,
+   "err": ""
+  },
+  {
+   "name": "p2 48752374 (28033 orders) mpCollect",
+   "ms": 230,
+   "err": ""
+  },
+  {
+   "name": "p2 48752374 (28033 orders) By magic tab, pairs view",
+   "ms": 3400,
+   "err": ""
+  },
+  {
+   "name": "p2 48752374 (28033 orders) all strategies view",
+   "ms": 3196,
+   "err": ""
+  },
+  {
+   "name": "p2 48752374 (28033 orders) role filter Fader",
+   "ms": 2924,
+   "err": ""
+  },
+  {
+   "name": "p2 48765147 (738 orders) mpCollect",
+   "ms": 132,
+   "err": ""
+  },
+  {
+   "name": "p2 48765147 (738 orders) By magic tab, pairs view",
+   "ms": 2919,
+   "err": ""
+  },
+  {
+   "name": "p2 48765147 (738 orders) all strategies view",
+   "ms": 3401,
+   "err": ""
+  },
+  {
+   "name": "p2 48765147 (738 orders) role filter Fader",
+   "ms": 3390,
+   "err": ""
+  },
+  {
+   "name": "p2 7013972 (1086 orders) mpCollect",
+   "ms": 139,
+   "err": ""
+  },
+  {
+   "name": "p2 7013972 (1086 orders) By magic tab, pairs view",
+   "ms": 3372,
+   "err": ""
+  },
+  {
+   "name": "p2 7013972 (1086 orders) all strategies view",
+   "ms": 3709,
+   "err": ""
+  },
+  {
+   "name": "p2 7013972 (1086 orders) role filter Fader",
+   "ms": 3358,
+   "err": ""
+  },
+  {
+   "name": "p2 By magic tab, default (no account chosen by the test)",
+   "ms": 3182,
+   "err": ""
+  }
+ ],
+ "exports": [
+  {
+   "label": "Export pairs CSV",
+   "ms": 1541
+  },
+  {
+   "label": "Export strategies CSV",
+   "ms": 1556
+  }
+ ],
+ "errs": []
+}

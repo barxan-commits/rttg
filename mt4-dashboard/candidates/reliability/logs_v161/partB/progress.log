@@ -1,0 +1,32 @@
+01:43:21 suite3 start page 44073d8228068ef6
+01:56:26 release final: base table rc=0: routes 1044 PASS 1044 FAIL 0 · global requirement failures 0;cut table rc=0: routes 982 PASS 982 FAIL 0 · global requirement failures 0;from table rc=0: routes 559 PASS 559 FAIL 0 · global requirement failures 0;narrow table rc=0: routes 443 PASS 443 FAIL 0 · global requirement failures 0;
+02:00:55 release v160-f base: base table rc=0: routes 1044 PASS 1044 FAIL 0 · global requirement failures 0
+02:00:55 start diff_f10_vs_final
+02:02:53 done  diff_f10_vs_final rc=1 ::     ('roster chips', '48753218|7674|48753218|26041863', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: 2026-12-15 20:30 (PC clock) · v", "['Settings: saved', 'Settings history: unknown b
+02:02:53 start pairs_port
+02:08:57 done  pairs_port rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_port/pairs.json
+02:08:57 start pairs_check
+02:09:08 done  pairs_check rc=0 :: RESULT: PASS (87 checks, 73318 comparisons)
+02:09:08 start pairs_sel_xau_port
+02:10:36 done  pairs_sel_xau_port rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_xau/port/pairs.json
+02:10:36 start pairs_sel_xau_oracle
+02:12:08 done  pairs_sel_xau_oracle rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_xau/oracle/pairs.json
+02:12:08 start pairs_sel_xau_check
+02:12:15 done  pairs_sel_xau_check rc=1 :: RESULT: FAIL (73 checks, 1833 comparisons)
+02:12:15 start pairs_sel_win_port
+02:12:51 done  pairs_sel_win_port rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_win/port/pairs.json
+02:12:51 start pairs_sel_win_oracle
+02:13:33 done  pairs_sel_win_oracle rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_win/oracle/pairs.json
+02:13:33 start pairs_sel_win_check
+02:13:40 done  pairs_sel_win_check rc=0 :: RESULT: PASS (72 checks, 3603 comparisons)
+02:13:40 start pairs_sel_sell_port
+02:14:16 done  pairs_sel_sell_port rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_sell/port/pairs.json
+02:14:16 start pairs_sel_sell_oracle
+02:14:56 done  pairs_sel_sell_oracle rc=0 :: page errors: 0 | written $SCRATCH/work_g/final_b/pairs_sel_sell/oracle/pairs.json
+02:14:56 start pairs_sel_sell_check
+02:15:03 done  pairs_sel_sell_check rc=0 :: RESULT: PASS (71 checks, 4085 comparisons)
+02:15:45 start switch_run
+02:17:56 done  switch_run rc=0 :: page errors 0 [] | connector errors []
+02:17:56 start switch_check
+02:17:57 done  switch_check rc=0 :: 38 checks, 0 failures
+02:17:57 SUITE3 PART B1 DONE

@@ -1,0 +1,20 @@
+compared: Feed 1044 rows, Roster 1148 cards, Compare 536 pairs, workbook + 58 per-account workbooks
+NUMBER differences: 6517
+    ('feed Pending references (fader)', '48752374|665|48752374|2604182', 'NaN', 'not checked')
+    ('feed New route', '48752374|665|48752374|2604182', 'None', '')
+    ('feed Result not verified because', '48752374|665|48752374|2604182', 'None', '')
+    ('feed Pending references (fader)', '48741426|261122521|48741426|6101015', 'NaN', 'not checked')
+    ('feed New route', '48741426|261122521|48741426|6101015', 'None', '')
+    ('feed Result not verified because', '48741426|261122521|48741426|6101015', 'None', '')
+    ('feed Pending references (fader)', '48765100|4103940|48765100|3103940', 'NaN', 'not checked')
+    ('feed New route', '48765100|4103940|48765100|3103940', 'None', 'NEW')
+    ('feed Result not verified because', '48765100|4103940|48765100|3103940', 'None', 'no roster entry (settings unknown)')
+    ('feed Pending references (fader)', '48754085|7713|48754085|260419823', 'NaN', 'not checked')
+WORDING differences: 1020  (roster chips: 1020)
+wording differences by kind of route: {'configured route': 1020}
+    ('roster chips', '48752374|665|48752374|2604182', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: none observed in available logs", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")
+    ('roster chips', '48741426|261122521|48741426|6101015', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: none observed in available logs", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")
+    ('roster chips', '48754085|7713|48754085|260419823', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: 2026-12-14 22:20 (PC clock) (ol", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")
+    ('roster chips', '48752374|7669|48752374|2604183', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: none observed in available logs", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")
+    ('roster chips', '48750176|19033202||', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: none observed in available logs", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")
+    ('roster chips', '48753218|7674|48753218|26041863', "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: 2026-12-15 20:30 (PC clock) · v", "['Settings: saved', 'Settings history: unknown before 2026-12-06', 'Initialized: not observed in available log")

@@ -1,0 +1,40 @@
+build v161-f (2026-12-15) · pair ['48753031|7691|48753031|2604172', '48753031|7692|48753031|2604172']
+effFc     1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+effAll    1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+netFc     1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+netAll    1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+lossFc    1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+lossAll   1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+ddFcLow   1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+ddAllLow  1042 route cards (253 with orders, 789 idle): screen sorted OK · workbook order identical
+
+pair order per sort (screen · workbook) with the values read back from Excel
+  effFc     7691 > 7692                            
+  effAll    7692 > 7691                            
+  netFc     7691 > 7692                            
+  netAll    7691 > 7692                            
+  lossFc    7692 > 7691                            
+  lossAll   7692 > 7691                            
+  ddFcLow   7691 > 7692                            
+  ddAllLow  7692 > 7691                            
+  ledger: net / closed DD order ['7691', '7692'] vs ['7692', '7691'] -> the two populations DISAGREE
+  ledger: net order ['7691', '7692'] vs ['7691', '7692'] -> the two populations agree
+  ledger: closed DD order ['7691', '7692'] vs ['7692', '7691'] -> the two populations DISAGREE
+
+Compare panel of the pair read: 85 rows
+
+threshold filters (pair): measure, bound, threshold -> routes kept
+  net   min 1315.49    -> ['7691'] OK
+  net   max 1315.49    -> ['7692'] OK
+  netFc min 951.83     -> ['7691'] OK
+  netFc max 951.83     -> ['7692'] OK
+  dd    min 2640.415   -> ['7691'] OK
+  dd    max 2640.415   -> ['7692'] OK
+  ddFc  min 1797.735   -> ['7692'] OK
+  ddFc  max 1797.735   -> ['7691'] OK
+  eff   min 0.5049     -> ['7692'] OK
+  eff   max 0.5049     -> ['7691'] OK
+  effFc min 0.5295     -> ['7691'] OK
+  effFc max 0.5295     -> ['7692'] OK
+
+12485 checks, 0 failures

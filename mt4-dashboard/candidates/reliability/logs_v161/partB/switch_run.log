@@ -1,0 +1,10 @@
+staged page ready in 19.2 s: 2026-12-13T09:22:02Z · 16951c17 · complete true · 703714 trades · 255 files
+compare selection made on generation 1: [
+  '1420790397|3612|48752374|2604172',
+  '1420790397|1246|48750213|19033506'
+]
+stand-in connector now serves $SCRATCH/gen_1213c/G3
+step 2 2026-12-13T17:02:03Z · f43d22ef trades 704706 feed 999 cards 1103 observed entries 43 refresh ms 37485 compare {"text":"CompareGreen = the better value of the two. Orange settings differ. The period and other filters above the tabs apply to the results.ClearObserved copy
+stand-in connector now serves $SCRATCH/gen_1215/G4
+step 3 2026-12-15T21:02:05Z · 82e16949 trades 727760 feed 1044 cards 1148 observed entries 63 refresh ms 39763 compare {"text":"CompareGreen = the better value of the two. Orange settings differ. The period and other filters above the tabs apply to the results.ClearObserved copy
+page errors 0 [] | connector errors []

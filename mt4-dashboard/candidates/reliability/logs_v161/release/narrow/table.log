@@ -1,0 +1,17 @@
+routes 443 PASS 443 FAIL 0 · global requirement failures 0
+  feed     PASS 443  FAIL 0  n/a 0
+  roster   PASS 443  FAIL 0  n/a 0
+  compare  PASS 443  FAIL 0  n/a 0
+  excel    PASS 443  FAIL 0  n/a 0
+largest dollar difference over all routes: 0.00
+ROUTE SETS  ledger 443 routes with orders (38088 orders, net 47683.56)
+  configured                352 routes,  34478 orders, net   50081.05   Feed 352 · Roster card with orders 352 · workbook row with orders 352
+  configured, unassigned      2 routes,    358 orders, net    -272.55   Feed 2 · Roster card with orders 2 · workbook row with orders 2
+  observed                   89 routes,   3252 orders, net   -2124.94   Feed 89 · Roster card with orders 89 · workbook row with orders 89
+  observed, unassigned        0 routes,      0 orders, net       0.00   Feed 0 · Roster card with orders 0 · workbook row with orders 0
+  Feed 443 rows · Roster 1113 cards (443 with orders, 670 idle configured routes; 1113 cards counted, duplicates 0) · workbook 1113 rows (443 with orders, 670 idle; duplicate rows 0)
+  missing / unexpected per surface (Feed, Roster, workbook): {'feed': (0, 0), 'roster': (0, 0), 'excel': (0, 0)} · Feed == Roster-with-orders == workbook-with-orders == ledger: True
+  grand totals (orders, net): ledger (38088, 47683.56) · feed (38088, 47683.559999999976) · roster cards (None, 47683.56000000009) · workbook (38088, 47683.56000000007)
+  routes populated on a surface but unknown to the ledger: 0
+workbook of all routes: Roster rows 1113 · Info: routes 1113.0 · child orders 38088.0 · Tickets sheet: 38088 child orders, one row each, with the bucket they are counted in
+per-account workbooks read: 57 · routes with tickets read back: 443 of 443 with orders · notes: none

@@ -1,0 +1,52 @@
+    326 ms   p1 48753031 (34101 orders) mpCollect 
+   3516 ms   p1 48753031 (34101 orders) By magic tab, pairs view 
+   2990 ms   p1 48753031 (34101 orders) all strategies view 
+   2859 ms   p1 48753031 (34101 orders) role filter Fader 
+    169 ms   p1 48761286 (11134 orders) mpCollect 
+   2847 ms   p1 48761286 (11134 orders) By magic tab, pairs view 
+   2860 ms   p1 48761286 (11134 orders) all strategies view 
+   2865 ms   p1 48761286 (11134 orders) role filter Fader 
+    158 ms   p1 48761260 (4295 orders) mpCollect 
+   3165 ms   p1 48761260 (4295 orders) By magic tab, pairs view 
+   3392 ms   p1 48761260 (4295 orders) all strategies view 
+   3272 ms   p1 48761260 (4295 orders) role filter Fader 
+    269 ms   p1 48752374 (28033 orders) mpCollect 
+   3368 ms   p1 48752374 (28033 orders) By magic tab, pairs view 
+   3393 ms   p1 48752374 (28033 orders) all strategies view 
+   3376 ms   p1 48752374 (28033 orders) role filter Fader 
+    138 ms   p1 48765147 (738 orders) mpCollect 
+   3335 ms   p1 48765147 (738 orders) By magic tab, pairs view 
+   3337 ms   p1 48765147 (738 orders) all strategies view 
+   3265 ms   p1 48765147 (738 orders) role filter Fader 
+    137 ms   p1 7013972 (1086 orders) mpCollect 
+   3277 ms   p1 7013972 (1086 orders) By magic tab, pairs view 
+   3248 ms   p1 7013972 (1086 orders) all strategies view 
+   3237 ms   p1 7013972 (1086 orders) role filter Fader 
+   2793 ms   p1 By magic tab, default (no account chosen by the test) 
+    218 ms   p2 48753031 (34101 orders) mpCollect 
+   3110 ms   p2 48753031 (34101 orders) By magic tab, pairs view 
+   2983 ms   p2 48753031 (34101 orders) all strategies view 
+   3374 ms   p2 48753031 (34101 orders) role filter Fader 
+    168 ms   p2 48761286 (11134 orders) mpCollect 
+   2945 ms   p2 48761286 (11134 orders) By magic tab, pairs view 
+   2946 ms   p2 48761286 (11134 orders) all strategies view 
+   2915 ms   p2 48761286 (11134 orders) role filter Fader 
+    225 ms   p2 48761260 (4295 orders) mpCollect 
+   2912 ms   p2 48761260 (4295 orders) By magic tab, pairs view 
+   2882 ms   p2 48761260 (4295 orders) all strategies view 
+   3217 ms   p2 48761260 (4295 orders) role filter Fader 
+    230 ms   p2 48752374 (28033 orders) mpCollect 
+   3400 ms   p2 48752374 (28033 orders) By magic tab, pairs view 
+   3196 ms   p2 48752374 (28033 orders) all strategies view 
+   2924 ms   p2 48752374 (28033 orders) role filter Fader 
+    132 ms   p2 48765147 (738 orders) mpCollect 
+   2919 ms   p2 48765147 (738 orders) By magic tab, pairs view 
+   3401 ms   p2 48765147 (738 orders) all strategies view 
+   3390 ms   p2 48765147 (738 orders) role filter Fader 
+    139 ms   p2 7013972 (1086 orders) mpCollect 
+   3372 ms   p2 7013972 (1086 orders) By magic tab, pairs view 
+   3709 ms   p2 7013972 (1086 orders) all strategies view 
+   3358 ms   p2 7013972 (1086 orders) role filter Fader 
+   3182 ms   p2 By magic tab, default (no account chosen by the test) 
+exports (click to file saved, ms): [{"label":"Export pairs CSV","ms":1541},{"label":"Export strategies CSV","ms":1556}]
+page errors: 0

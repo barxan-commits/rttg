@@ -1,0 +1,22 @@
+compared: Feed 1044 rows, Roster 1148 cards, Compare 536 pairs, workbook + 58 per-account workbooks
+differences: 7482 in 20 columns / labels
+   2296  workbook Roster faders | Pending historical references (fader)                                  e.g. 48761260|261121372|48761260|261121362 'None' -> 'not checked'
+   1044  feed | New route                                                                                e.g. 48752374|7669|48752374|2604161 'None' -> ''
+   1044  feed | Pending references (fader)                                                               e.g. 48752374|7669|48752374|2604161 'NaN' -> 'not checked'
+   1044  feed | Result not verified because                                                              e.g. 48752374|7669|48752374|2604161 'None' -> ''
+    394  workbook Roster faders | Copied % of all source tickets                                         e.g. 48745452|1781152|| 'None' -> 'unavailable'
+    394  workbook Roster faders | Coverage %                                                             e.g. 48745452|1781152|| 'None' -> 'unavailable'
+    260  feed | Open positions (this row)                                                                e.g. 7011221|664|7011221|2604195 'NaN' -> ''
+    195  roster row | Coverage % (distinct master trades copied ÷ eligib                                 e.g. 48758868|261117704|48758868|260411822 "['–']" -> "['unavailable (0 of 0 eligible master tr"
+     93  feed | Copied % of all source tickets                                                           e.g. 48745072|7530002|| '–' -> 'unavailable'
+     93  feed | Coverage %                                                                               e.g. 48745072|7530002|| '–' -> 'unavailable'
+     93  roster tile | Copied %                                                                          e.g. 48745072|7530002|| '–' -> 'unavailable'
+     93  roster tile | Copied % · all source tickets                                                     e.g. 48745072|7530002|| '–' -> 'unavailable'
+     59  workbook Info | Dashboard build                                                                 e.g.  "['Dashboard build', 'v160-f (2026-12-15)" -> "['Dashboard build', 'v161-f (2026-12-15)"
+     59  workbook Info | Dashboard file fingerprint                                                      e.g.  "['Dashboard file fingerprint', 'main scr" -> "['Dashboard file fingerprint', 'main scr"
+     59  workbook Info | Roster                                                                          e.g.  "['Roster', 'updated 2026-12-06: export m" -> "['Roster', 'updated 2026-12-06: export m"
+     59  workbook Roster faders | column only in build 2: New route (first trade within 14 days of the n e.g.  '' -> ''
+     59  workbook Roster faders | column only in build 2: Result not verified because                    e.g.  '' -> ''
+     48  compare | Common dates: eligible · copied · unexplained miss                                    e.g. 48753031|7677||~48753031|7677|48753031|2 "['0 · 0 · 0', '3309 · 2993 · 316 (90.5% " -> "['0 · 0 · 0 (coverage unavailable: 0 eli"
+     48  compare | Copied % of all source tickets                                                        e.g. 48753031|7677||~48753031|7677|48753031|2 "['–', '90.5%']" -> "['unavailable', '90.5%']"
+     48  compare | Whole selected dates (as on the card)                                                 e.g. 48753031|7677||~48753031|7677|48753031|2 "['0 eligible · 0 copied', '3309 eligible" -> "['0 eligible · 0 copied (coverage unavai"

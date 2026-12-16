@@ -1,0 +1,37 @@
+01:25:46 suite2 start page 44073d8228068ef6
+01:25:46 start current_data
+01:26:19 done  current_data rc=0 :: ALL CHECKS PASSED
+01:26:19 start e_cov_versioned_G2
+01:27:48 done  e_cov_versioned_G2 rc=0 :: ALL CHECKS PASSED
+01:27:48 start scenario
+01:27:49 done  scenario rc=0 :: RESULT: PASS (24 checks) | build v161-f (2026-12-15) | in-page check 12 pass 0 fail
+01:27:49 start served_hash
+01:27:51 done  served_hash rc=0 :: ALL CHECKS PASSED
+01:27:51 start smoke_G4
+01:29:08 done  smoke_G4 rc=0 :: tabs: 33 problems: 0 page errors total: 0
+01:29:08 start cons_full_collect
+01:29:59 done  cons_full_collect rc=0 :: 01:29:59 page errors 0 []
+01:29:59 start cons_full_check
+01:30:00 done  cons_full_check rc=0 :: RESULT: PASS (95 checks, 60246 comparisons)
+01:30:00 start cons_sym
+01:30:51 done  cons_sym rc=0 :: RESULT: PASS (80 checks, 19044 comparisons)
+01:30:51 start cons_acct
+01:31:18 done  cons_acct rc=0 :: RESULT: PASS (76 checks, 391 comparisons)
+01:31:18 start cons_dates
+01:32:02 done  cons_dates rc=0 :: RESULT: PASS (80 checks, 21365 comparisons)
+01:32:02 start cons_from
+01:32:40 done  cons_from rc=0 :: RESULT: PASS (80 checks, 21064 comparisons)
+01:32:40 start cons_to
+01:33:40 done  cons_to rc=0 :: RESULT: PASS (80 checks, 47828 comparisons)
+01:33:40 start digest_final
+01:34:01 done  digest_final rc=0 :: digest 82e1694953cc8df9 trades 727760 files 267 accounts 68 complete true
+01:34:01 start digest_d
+01:34:35 done  digest_d rc=0 :: digest 82e1694953cc8df9 trades 727760 files 267 accounts 68 complete true
+01:34:35 digest diff d vs final: 0 differing lines
+01:34:35 start refresh_test
+01:35:00 done  refresh_test rc=0 :: 271 checks, 0 failures
+01:35:00 start open_scope
+01:35:24 done  open_scope rc=0 :: }
+01:35:24 start pairs_extras
+01:43:18 done  pairs_extras rc=0 :: ALL CHECKS PASSED
+01:43:18 SUITE2 PART A DONE

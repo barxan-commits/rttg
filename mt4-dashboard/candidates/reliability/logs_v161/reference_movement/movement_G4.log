@@ -1,0 +1,43 @@
+ledger_rows                                   1615
+published                                     1445
+published_exactly_once_in_current_files       1445
+published_in_current_files_more_than_once     0
+published_archive_only                        0
+absent_from_closed                            170
+absent_but_open                               0
+earlier_absent                                803
+earlier_absent_now_published                  633
+earlier_absent_still_absent                   170
+earlier_absent_now_published_net              -3729.12
+earlier_absent_now_published_by_account       {8 entries}
+earlier_absent_still_absent_by_account        {12 entries}
+earlier_absent_still_absent_by_evidence       {'EA_AND_JOURNAL': 65, 'JOURNAL_ONLY': 95, 'EA_ONLY': 10}
+earlier_absent_now_published_by_evidence      {'JOURNAL_ONLY': 495, 'EA_AND_JOURNAL': 83, 'EA_ONLY': 55}
+hash_file                                     {9 entries}
+hash_set_published                            633
+hash_set_published_net                        -3729.12
+hash_set_absent                               170
+hash_set_published_exactly_once               633
+hash_set_open                                 0
+terminals_equal                               20
+terminals_total                               20
+  Phase4--223      fixture {'old': 4, 'confirmed': 0, 'absent': 4, 'net': '0.00'} here {'old': 4, 'confirmed': 0, 'absent': 4, 'net': '0'} EQUAL
+  Terminal_15      fixture {'old': 14, 'confirmed': 0, 'absent': 14, 'net': '0.00'} here {'old': 14, 'confirmed': 0, 'absent': 14, 'net': '0'} EQUAL
+  Terminal_20      fixture {'old': 9, 'confirmed': 0, 'absent': 9, 'net': '0.00'} here {'old': 9, 'confirmed': 0, 'absent': 9, 'net': '0'} EQUAL
+  Terminal_22      fixture {'old': 12, 'confirmed': 0, 'absent': 12, 'net': '0.00'} here {'old': 12, 'confirmed': 0, 'absent': 12, 'net': '0'} EQUAL
+  Terminal_24      fixture {'old': 18, 'confirmed': 0, 'absent': 18, 'net': '0.00'} here {'old': 18, 'confirmed': 0, 'absent': 18, 'net': '0'} EQUAL
+  Terminal_25      fixture {'old': 27, 'confirmed': 0, 'absent': 27, 'net': '0.00'} here {'old': 27, 'confirmed': 0, 'absent': 27, 'net': '0'} EQUAL
+  Terminal_26      fixture {'old': 32, 'confirmed': 0, 'absent': 32, 'net': '0.00'} here {'old': 32, 'confirmed': 0, 'absent': 32, 'net': '0'} EQUAL
+  Terminal_27      fixture {'old': 8, 'confirmed': 0, 'absent': 8, 'net': '0.00'} here {'old': 8, 'confirmed': 0, 'absent': 8, 'net': '0'} EQUAL
+  Terminal_28      fixture {'old': 15, 'confirmed': 0, 'absent': 15, 'net': '0.00'} here {'old': 15, 'confirmed': 0, 'absent': 15, 'net': '0'} EQUAL
+  Terminal_3       fixture {'old': 155, 'confirmed': 155, 'absent': 0, 'net': '701.53'} here {'old': 155, 'confirmed': 155, 'absent': 0, 'net': '701.53'} EQUAL
+  Terminal_31      fixture {'old': 46, 'confirmed': 46, 'absent': 0, 'net': '-10.84'} here {'old': 46, 'confirmed': 46, 'absent': 0, 'net': '-10.84'} EQUAL
+  Terminal_33      fixture {'old': 2, 'confirmed': 0, 'absent': 2, 'net': '0.00'} here {'old': 2, 'confirmed': 0, 'absent': 2, 'net': '0'} EQUAL
+  Terminal_34      fixture {'old': 25, 'confirmed': 25, 'absent': 0, 'net': '8.15'} here {'old': 25, 'confirmed': 25, 'absent': 0, 'net': '8.15'} EQUAL
+  Terminal_40      fixture {'old': 22, 'confirmed': 22, 'absent': 0, 'net': '-578.37'} here {'old': 22, 'confirmed': 22, 'absent': 0, 'net': '-578.37'} EQUAL
+  Terminal_41      fixture {'old': 4, 'confirmed': 4, 'absent': 0, 'net': '-12.56'} here {'old': 4, 'confirmed': 4, 'absent': 0, 'net': '-12.56'} EQUAL
+  Terminal_43      fixture {'old': 25, 'confirmed': 25, 'absent': 0, 'net': '-3101.51'} here {'old': 25, 'confirmed': 25, 'absent': 0, 'net': '-3101.51'} EQUAL
+  Terminal_5       fixture {'old': 165, 'confirmed': 165, 'absent': 0, 'net': '-1014.64'} here {'old': 165, 'confirmed': 165, 'absent': 0, 'net': '-1014.64'} EQUAL
+  Terminal_7       fixture {'old': 10, 'confirmed': 0, 'absent': 10, 'net': '0.00'} here {'old': 10, 'confirmed': 0, 'absent': 10, 'net': '0'} EQUAL
+  Terminal_99      fixture {'old': 191, 'confirmed': 191, 'absent': 0, 'net': '279.12'} here {'old': 191, 'confirmed': 191, 'absent': 0, 'net': '279.12'} EQUAL
+  Terminal_fusion3 fixture {'old': 19, 'confirmed': 0, 'absent': 19, 'net': '0.00'} here {'old': 19, 'confirmed': 0, 'absent': 19, 'net': '0'} EQUAL

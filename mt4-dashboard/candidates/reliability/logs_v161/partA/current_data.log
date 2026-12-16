@@ -1,0 +1,40 @@
+A. the generation
+  page: {"manifest":"2026-12-15T21:02:05Z","trades":727760,"complete":true,"build":"v161-f (2026-12-15)","staged":0} · key list: 2026-12-15T21:02:05Z 727760 unique tickets
+  ok: the page read the generation of the key list, complete, nothing staged
+  ok: closed trades (account + ticket, history included) equal the independent count: 727760 = 727760
+B. no reference list
+  ok: state "none", no number: none
+  ok: the row says "not checked": not checked: no reference list is loaded, so the page cannot say which references are still absent on this generation (2
+  ok: every fader cell says "not checked" (never 0): 500 cells
+  ok: exceptions: PROOF_UNAVAILABLE x1 and PENDING_NOT_CHECKED x1 {"a":1,"b":1}
+C. reference list: recomputed by account + ticket on this generation
+  derived from the files: ledger 1615 tickets, present 1445, absent 170 on 12 accounts
+  ok: page: 1445 present / 170 absent = derived 1445 / 170
+  ok: per-account absent counts equal the derived ones (12 accounts)
+  ok: pending model: state "ledger", current 170 = derived absent 170
+  ok: the per-account table lists exactly the accounts with a reference still absent
+  ok: ledger row: still absent 170 · Reference ledgerreference_ledger.csv · 1,615 tickets on 24 accounts → in the data: 1,445 · still absent: 170Load another ledger…Remove
+  ok: pending row recomputed (170 of 1615), the figure 803 is shown nowhere on the Files tab
+  ok: verdict line names the 170 absent tickets
+  ok: header names the 170 absent tickets
+  ok: exceptions: LEDGER_ABSENT x170, no PROOF_UNAVAILABLE, no PENDING_NOT_CHECKED
+D. counts file: used exactly where it equals the reference list on this generation
+  derived: file 170 references on 12 accounts; usable on 12, not on 0 → verified; tied 75, unknown 95
+  ok: model: verified · used 12/12 · unused 0/0 · tied 75/75 · unknown 95/95
+  ok: the current total stays the recomputed 170 (the file never changes it)
+  ok: every fader cell equals the derived value (589 faders, 58 with a count): []
+  ok: exceptions: PENDING_REFERENCES x58 (derived 58), PENDING_COUNTS_NOT_USED x0
+E. counts file of another generation, and of this one
+  ok: stamped for another generation: state "older", dated on screen, excluded, current still 170
+  ok: no fader shows a count from the old file
+  ok: stamped for THIS generation: judged per account like an unstamped file (verified)
+F. counts file without a reference list
+  ok: no list, no stamp: "not checked", the file is used nowhere
+  ok: no list, stamped for this generation: the file's own count (170), labelled as such
+G. staged broker evidence against this generation
+  derived: 312 evidence lines, 312 already in the generation
+  ok: rejected as "already in the published generation": 312 = derived 312
+  ok: eligible 0 + rejected 312 = 312
+  ok: no page error
+
+ALL CHECKS PASSED

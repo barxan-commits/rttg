@@ -1,0 +1,73 @@
+pass M1 pairs CSV: the reviewer's columns equal the reviewer build · 4 ok
+pass M1 port == reviewer build, every common field of the account · 4 ok
+pass M1 strategies CSV: the reviewer's columns equal the reviewer build · 4 ok
+pass M2 a pair that cannot be compared withholds the unmatched count and the coverage · 1 ok
+pass M2 a profitable or flat matched master has no loss recovery percentage · 11 ok
+pass M2 account is consistent (routes add up to their fader, one currency) · 4 ok
+pass M2 comparable pair: unmatched source closes = selected closes - matched firsts · 64 ok
+pass M2 every strategy is listed once · 4 ok
+pass M2 headline faders = sum of the Fader strategies · 4 ok
+pass M2 headline masters = sum of the Master strategies · 4 ok
+pass M2 headline selected net = sum of the strategies (each magic once) · 4 ok
+pass M2 masters + faders + other = selected net · 4 ok
+pass M2 matched sum = matched master net + matched first-copy net · 64 ok
+pass M2 pair rows are unique (fader, master account, master magic) · 4 ok
+pass M2 shared master flag equals the number of rows that use it · 64 ok
+pass M3 pairs CSV has one row per pair of the view · 4 ok
+pass M3 pairs CSV identity (account, fader, master account, master magic) · 65 ok
+pass M3 pairs CSV: Awaiting parent close = view · 65 ok
+pass M3 pairs CSV: Lot multiplier (matched firsts) = view · 65 ok
+pass M3 pairs CSV: Master max closed DD = view · 65 ok
+pass M3 pairs CSV: Matched first copies = view · 65 ok
+pass M3 pairs CSV: Matched first-copy net = view · 65 ok
+pass M3 pairs CSV: Matched master net = view · 65 ok
+pass M3 pairs CSV: Matched sum = view · 65 ok
+pass M3 pairs CSV: Not recognized as copies = view · 65 ok
+pass M3 pairs CSV: Reconstructed links = view · 65 ok
+pass M3 pairs CSV: Route closes = view · 65 ok
+pass M3 pairs CSV: Route max closed DD = view · 65 ok
+pass M3 pairs CSV: Route net all orders = view · 65 ok
+pass M3 pairs CSV: Route net without best day = view · 65 ok
+pass M3 pairs CSV: Selected master closes (reference only) = view · 65 ok
+pass M3 pairs CSV: Selected master net (reference only) = view · 65 ok
+pass M3 pairs CSV: Source closes outside matched firsts = view · 65 ok
+pass M3 pairs CSV: Source net outside matched firsts = view · 65 ok
+pass M3 pairs CSV: Source opened before period = view · 65 ok
+pass M3 pairs CSV: Unresolved = view · 65 ok
+pass M3 pairs CSV: Verified links = view · 65 ok
+pass M3 pairs CSV: coverage % = view · 65 ok
+pass M3 pairs CSV: every row carries the generation, archive mode, build, completeness, refresh and source · 4 ok
+pass M3 pairs CSV: loss recovered % = view · 65 ok
+pass M3 pairs CSV: open positions / floating P/L / snapshot state = view · 65 ok
+pass M3 pairs CSV: shared master flag · 65 ok
+pass M3 pairs CSV: the reviewer's headings and order, then the additions, then the data-set columns · 4 ok
+pass M3 strategies CSV has one row per strategy of the view · 4 ok
+pass M3 strategies CSV order = the ranking of the view (Net / closed DD, an unavailable ratio last, ties by magic) · 4 ok
+pass M3 strategies CSV: Avg win / avg loss = view · 77 ok
+pass M3 strategies CSV: Best day net = view · 77 ok
+pass M3 strategies CSV: Buy net = view · 77 ok
+pass M3 strategies CSV: Closes = view · 77 ok
+pass M3 strategies CSV: Closing days = view · 77 ok
+pass M3 strategies CSV: Commission + swap = view · 77 ok
+pass M3 strategies CSV: Largest order size = view · 77 ok
+pass M3 strategies CSV: Max closed DD (magnitude) = view · 77 ok
+pass M3 strategies CSV: Net / closed DD = view · 77 ok
+pass M3 strategies CSV: Net = view · 77 ok
+pass M3 strategies CSV: Net at largest size = view · 77 ok
+pass M3 strategies CSV: Net without best day = view · 77 ok
+pass M3 strategies CSV: Positive days = view · 77 ok
+pass M3 strategies CSV: Sell net = view · 77 ok
+pass M3 strategies CSV: Smaller size net = view · 77 ok
+pass M3 strategies CSV: best day = view · 77 ok
+pass M3 strategies CSV: every row carries the generation, archive mode, build, completeness, refresh and source · 4 ok
+pass M3 strategies CSV: role, symbols, dates = view · 77 ok
+pass M3 strategies CSV: the reviewer's headings and order, then the additions, then the data-set columns · 4 ok
+pass M3 strategies CSV: win % = view · 77 ok
+pass M4 headline closes = raw closes of the account · 4 ok
+pass M4 headline selected net = raw net of the account · 4 ok
+pass M4 strategy vs raw files: buy net, sell net, commission + swap, dates, symbols · 77 ok
+pass M4 strategy vs raw files: closes, net, closed DD, net / DD, win rate, payoff · 77 ok
+pass M4 strategy vs raw files: days, positive days, best day, net without best day · 77 ok
+pass M4 strategy vs raw files: largest size, net at that size, smaller sizes · 77 ok
+pass M4 the strategies of the view are exactly the magics with closed trades in the raw files · 4 ok
+RESULT: PASS (72 checks, 3603 comparisons)

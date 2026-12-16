@@ -1,0 +1,9 @@
+01:43:21 base ledger start
+01:47:58 base table rc=0: routes 1044 PASS 1044 FAIL 0 · global requirement failures 0
+01:47:58 cut ledger start
+01:52:25 cut table rc=0: routes 982 PASS 982 FAIL 0 · global requirement failures 0
+01:52:25 from ledger start
+01:54:44 from table rc=0: routes 559 PASS 559 FAIL 0 · global requirement failures 0
+01:54:44 narrow ledger start
+01:56:26 narrow table rc=0: routes 443 PASS 443 FAIL 0 · global requirement failures 0
+01:56:26 ALL DONE
