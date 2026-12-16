@@ -207,3 +207,10 @@ node tools/check_health.mjs index.html <G5r> out.json [--switch-off]
 node ../../tools/verify/staging_release.mjs index.html <generation> <out dir> ; python3 ../../tools/verify/release_table.py <out dir> <ledger2.json> <roster_src.json>
 node tools/roster_keys.mjs engine/roster_engine.js <sidecar dir> <UTC read time> keys.json
 ```
+
+## 15. Private staging publish (record)
+
+* Artifact `RGjH5kvFpCZqpgf2fPTdck` (private staging; the live page `TN6q9WSaaW2kGbwTjtYrq5` was **not** touched): **Version 6**, version id `1797445517-6783`, build `v162-a (2026-12-16)`, 2,365,314 bytes, SHA-256 `9ca077879aae14fa447a548935843646df4b454efd060c30af6e072b31afefbb`.
+* Read back from the artifact service and compared after removing the host wrapper (364 bytes): **byte-identical** to `index.html` of this folder.
+* The previous version (v161-f, Version 5, version id `1797396504-ac72`, SHA-256 `44073d82...`) stays in the artifact's history; the repository copy `../reliability/index.html` is the rollback file.
+* The private evidence package was handed to the owner as `AutoRoster_private_backlog_2026-12-16.zip` (SHA-256 in `HASHES.md`); it is not in the repository and not in the artifact.
