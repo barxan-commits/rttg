@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the roster sidecar step and the open-selection records to the staged builder (d7e33ec0...). Additive only: nothing removed or changed.
+"""Adds the roster sidecar step and the open-selection records to the staged builder (d7e33ec0...). Additive: 34 added lines, and two existing lines of the C# open-snapshot reader get extra statements appended on the same line; nothing is removed.
 Usage: make_builder.py <Build-DashboardData.staged.ps1> <output> [--any-base]
 --any-base (tests only) skips the hash check so that the SAME additive lines can be applied to the deployed builder, which runs end to end on Linux with the synthetic tree."""
 import sys, hashlib

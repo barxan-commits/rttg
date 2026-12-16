@@ -3,7 +3,7 @@
 Everything below is read-only analysis of the owner's frozen generation G4 (2026-12-15 21:02:05 UTC), the review package evidence (December 15 and the December 16 dry run) and the research roster of 2026-12-06.
 Nothing here was applied to a terminal, a sync script, a schedule, Drive or the production page. Proposed lines are **proposals for the owner's decision**.
 
-**Rechecked on a newly frozen complete generation, G5 (2026-12-16 15:42:04 UTC build, 739,824 unique closed trades, 725,505 current rows):** the sync report still names the same four terminals (`SOURCE_NOT_DISCOVERED`) and the same six unmapped accounts; nothing changed in sections 1 and 2. The historical references moved (section 5).
+**Rechecked on two complete real generations, G5 (2026-12-16 15:42:04 UTC build, 739,824 unique closed trades, 725,505 current rows) and G6 (21:42:03 UTC build, 742,908 unique closed trades, 728,589 current rows, read-only reads of the Drive folder):** the sync report still names the same four terminals (`SOURCE_NOT_DISCOVERED`) and the same six unmapped accounts; sections 1 and 2 did not change. The 803 historical references are unchanged between G5 and G6 (section 5). v162-b changes how several of these exceptions are *shown and tested*, not whether the owner has to act: see `CHANGES.md`, `ACCOUNT_MAPPING.md`, `CLASSIFICATION.md` and `RECOVERY.md`.
 
 ## 1. The four source discovery failures (SOURCE NOT DISCOVERED)
 
@@ -36,37 +36,26 @@ Nothing here was applied to a terminal, a sync script, a schedule, Drive or the 
 * An unmapped account alone does not prove missed trades: the collector files of the three VPS accounts stopped being written on 10-28, 11-25 and 12-10. Whether they contain closed trades can only be known after the sync collects them.
 * Broker-server collisions were checked: none of the 65 accounts with a collector status reports more than one broker server.
 
-**Proposal (not applied).** Map each new login. Two conventions exist in the deployed script; both keep the old accounts separate, because the dashboard keys everything by account:
+**The earlier proposal "Option B" (new labels with the account number appended, `'48764299' = 'Terminal_8--48764299'`) is WITHDRAWN.** The label in the account map is also the file mask (`*_<label>_<account>_Quant*`): the collector writes its own label into every file name, so a different label selects **no file** and the sync stays silent (fixtures: 6, 7 and 8 files with the collector's label, 0 with the appended label; `sync/Test-LabelGuard.ps1`). The patched sync scripts now report `STATUS: LABEL MISMATCH - NO FILES COPIED` in that case. What is safe, the account-by-account table and the owner decisions are in `ACCOUNT_MAPPING.md`; the T16 history and the 1,173 trades that are not in Drive are in `RECOVERY.md`.
 
-```
-# Option A, the convention used for Terminal_6 on 2026-09-16 (new account on the existing label):
-'48764299' = 'Terminal_8'      # replaces '48745453' = 'Terminal_8'   (collector silent since 2026-10-31)
-'48764300' = 'Terminal_18'     # replaces '48750176' = 'Terminal_18'  (collector silent since 2026-10-31)
-'48762327' = 'Terminal_2'      # replaces '48733632' = 'Terminal_2'   (silent since 2026-10-18)
-'48755851' = 'Terminal_9'      # replaces '48740502' = 'Terminal_9'   (silent since 2026-09-12)
-# Option B, new labels (keeps the old lines; the old failures then stay on the health list until the old lines are removed):
-'48764299' = 'Terminal_8--48764299'     '48764300' = 'Terminal_18--48764300'     '48745285' = 'Terminal_16--48745285'
-'48762327' = 'Terminal_2--48762327'     '48755851' = 'Terminal_9--48755851'     '48765742' = 'M15_Terminal--48765742'
-```
+## 3. The 55 configuration exceptions (the saved profile cannot settle them) - status in v162-b
 
-Decisions for the owner: A or B per terminal; whether `48745285` and `48765742` are wanted at all; whether the four silent old accounts are retired (the dashboard cannot know that: it shows the failure with the age of the silence, and keeps the history).
+They are questions about saved configuration, not 55 failed strategies. Nothing was added, changed or routed from them without evidence; the research-roster cards stay as they were. `CLASSIFICATION.md` has the evidence per group.
 
-## 3. The 55 configuration exceptions (the saved profile cannot settle them)
+| Lines | Terminal | Reason | Status in v162-b |
+|---|---|---|---|
+| 13 | Phase4 | explicit controller method magics (`PH4_Matrix_ATR_DEMO`) | **resolved**: the saved inputs name and enable each method magic, so each is a saved master |
+| 13 | T7 | same (`Master_Matrix_ATR`) | **resolved** (same rule) |
+| 12 | T99 | strict-mirror identity conflict (`PropFirm_MultiPyramid_Auto-31-5-3_STRICT_TRUE_MIRROR`) | evidence shown (40,093 own orders, none a copy; 77 tickets copied by account 1420790397); needs the build hash and the owner's role decision |
+| 1 | T3 | same expert, magic 1781072 | evidence shown (3,152 own orders, no observed children); different build; same needs |
+| 8 | T33 | remote faders (`HC_RemoteReverse_*`, `HC_P378_*`) | observed sources shown: six copy only from 48761286 (T30), two only from 48763186 (T34), 0 unresolved; awaits the owner's decision to bind them |
+| 5 | T30, T34, T40, T44, T45 | controllers whose method magics are not in their saved inputs | the five reviewed maps are simulated (19 / 18 / 1 / 19 / 13 identities); not applied |
+| 2 | T36 | `DirectReverse_v1_00_DEMO` (magic 4104063, 4104064) | evidence shown (30 and 36 own orders, no children); a direct reverse receiver is not a reverse fader; awaits the owner |
+| 1 | T15 | fader 7667: the saved chart names a wildcard source | declared wildcard kept apart from the four observed sources (2604194, 2604195, 261122410, 261122411); awaits the owner |
+| 5 | T25 | HC199 History / Fast demo versions | needs the owner's PC (exact builds, inputs, charts) |
+| 1 | T46 | pacer | **resolved**: infrastructure |
 
-They are questions about saved configuration, not 55 failed strategies. Nothing was added, changed or routed from them; the research-roster cards stay as they were.
-
-| Lines | Terminal | Reason | What the roster has | What is needed |
-|---|---|---|---|---|
-| 13 | Phase4 | explicit controller method magics (`PH4_Matrix_ATR_DEMO`) | 13 masters as `Master_Matrix_ATR` | a reviewed method map for this build (name + input version + on-disk build fingerprint) |
-| 13 | T7 | same (`Master_Matrix_ATR`) | 13 masters | same |
-| 12 | T99 | strict-mirror identity conflict (`PropFirm_MultiPyramid_Auto-31-5-3_STRICT_TRUE_MIRROR`) | 12 masters | the role of a strict true mirror (master, fader or direct mirror), from tickets and settings |
-| 1 | T3 | same expert, magic 1781072 | a fader named UNKNOWN | same |
-| 8 | T33 | remote faders (`HC_RemoteReverse_*`, `HC_P378_*`): the saved inputs name no source account | 8 faders with declared source magics (2611221xx / 2611223xx) | the source account of each remote fader; no route is created from the saved profile |
-| 5 | T30, T34, T40, T44, T45 | controllers whose method magics are not in their saved inputs | the controller is a configured master | the candidate method lists are held (section 4) |
-| 2 | T36 | `DirectReverse_v1_00_DEMO` (magic 4104063, 4104064): role not recognised | not in the roster | which family it belongs to (a direct reverse receiver is **not** a reverse fader: do not combine by magic alone) |
-| 1 | T15 | fader 7667: the saved chart now names no source | declared sources 2604194, 2604195, 261122410, 261122411 | whether the source list was cleared on purpose |
-
-Totals: 26 explicit method rows + 13 strict mirrors + 8 remote faders + 5 controllers + 2 unknown roles + 1 missing source = 55. The page shows them grouped (16 lines) with the 55 below.
+Totals: 26 + 1 resolved; the review list on G5 shows 29 lines (55 before). 8 + 1 + 2 wait for an owner decision with evidence on screen; 13 + 5 need the owner's PC (build hashes).
 
 ## 4. IDs held with their reasons (70)
 
@@ -80,9 +69,9 @@ Each is a **candidate mapping only** from the review package (`Controller_candid
 | T45 | 48766388 | `P417_T45_MatrixF_Master_DEMO` | 13 | new masters | 2c8e96f908f7 |
 | T40 | 48765147 | `Matrix_Gold_D_P400_DEMO` | 1 | new master | 03a955ee417b |
 
-The complete list is `held_ids.csv` (private backlog package). **A mechanism to release them after review now exists:** the exporter (v1.3) reads an owner-approved `ROSTER_CONTROLLER_MAPS.txt` next to it. A line is applied only when the account, the expert name **and** the SHA-256 of the compiled `.ex4` all match; a replaced binary is never expanded with an old map (the rows stay held and say `controller_map_stale`); two different lines for one build are a conflict (`controller_map_conflict`). `ROSTER_CONTROLLER_MAPS.proposed.txt` contains the five candidate lines, **commented out**.
+The complete list is `held_ids.csv` (private backlog package). **A mechanism to release them after review exists:** the exporter (v1.3) reads an owner-approved `ROSTER_CONTROLLER_MAPS.txt` next to it. A line is applied only when the account, the expert name **and** the SHA-256 of the compiled `.ex4` all match; a replaced binary is never expanded with an old map (the rows stay held and say `controller_map_stale`). The five reviewed lines are in `ROSTER_CONTROLLER_MAPS.proposed.txt`; **simulated on the real sidecar, nothing applied**: the five controllers expand to exactly 19 / 18 / 1 / 19 / 13 master identities, each shown once in Masters and in the Excel export, with the 33 additions and 37 updates preserved, no duplicate, and the two retired T34 sources not added. See `CLASSIFICATION.md`.
 
-## 5. Historical references (100 absent on G5, 170 on G4)
+## 5. Historical references (100 absent on G5 and G6, 170 on G4)
 
 Read-only: the question is only whether an (account, ticket) pair of the earlier list of 803 is in the published closed data (current or archive files) or in the open positions. No reference was assigned to a master, no cash was invented, nothing was imported from an example CSV.
 
@@ -91,6 +80,7 @@ Read-only: the question is only whether an (account, ticket) pair of the earlier
 | review package / earlier build (04:32 UTC) | 633 | 170 | -3,729.12 |
 | **G4** (2026-12-15 21:02 UTC) | 633 | 170 | -3,729.12 |
 | **G5** (2026-12-16 15:42 UTC) | **703** (+70) | **100** | -3,557.59 (the 70 new ones: +171.53) |
+| **G6** (2026-12-16 21:42 UTC) | **703** (unchanged) | **100** (the same eight accounts and classes) | unchanged |
 
 * The 70 newly published references: 35 `EA_AND_JOURNAL`, 30 `JOURNAL_ONLY`, 5 `EA_ONLY`.
 * The 100 still absent: 65 `JOURNAL_ONLY`, 30 `EA_AND_JOURNAL`, 5 `EA_ONLY`, on **eight accounts**: 7011221 (19), 48755314 (18), 48759452 (15), 48753031 (14), 48753218 (12), 48752709 (10), 48758868 (8), 48747502 (4). None of the 100 is cited by a loaded order comment; none is in the open data.

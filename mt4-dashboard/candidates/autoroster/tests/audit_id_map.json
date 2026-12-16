@@ -1,0 +1,32 @@
+{
+  "note": "The 27 assertions of the auditor's regressions.cjs (pinned to v162-a, SHA-256 9ca07787..., sliced by line numbers) and the test that carries each of them in this candidate. engine = engine/test_audit.mjs (ids A01...), page = tests/page/page_audit.mjs (results json ids). The original regressions.cjs is kept unchanged in tests/audit/ and still reproduces 27 assertions / 20 failures on v162-a.",
+  "map": [
+    { "audit": "control-two-absent", "engine": ["A01"] },
+    { "audit": "control-source-change", "engine": ["A02"] },
+    { "audit": "blind-confirmed-absence", "engine": ["A03"] },
+    { "audit": "partial-confirmed-absence", "engine": ["A04"] },
+    { "audit": "flagged-reappearance-confirmed-absence", "engine": ["A05"] },
+    { "audit": "blind-changed-versions", "engine": ["A06", "A06b"], "deviation": "the auditor expects ['superseded','present'] although three configurations were observed; the engine keeps three versions (two superseded, one present) and exactly ONE open version (A06b)" },
+    { "audit": "blind-savedAt-current", "engine": ["A07", "A07b"] },
+    { "audit": "partial-overwrites-past", "engine": ["A08", "A08b", "A08c", "A08d", "A08e"] },
+    { "audit": "receipt-returns", "engine": ["A09"] },
+    { "audit": "receipt-future", "engine": ["A10"] },
+    { "audit": "receipt-valid", "engine": ["A11", "A11b", "A11c", "A11d"] },
+    { "audit": "receipt-for-another-inventory", "engine": ["A12", "A12b", "A12c"] },
+    { "audit": "lost-snapshot-still-held", "engine": ["A13", "A13b", "A13c"] },
+    { "audit": "warm-cache-metadata-same-as-cold", "engine": ["A14", "A14b"] },
+    { "audit": "control-overlay-drive", "page": ["F1-drive-control-overlay"] },
+    { "audit": "switch-off-drive", "page": ["F1-drive-off-immediate", "F1-drive-off-load-drops-old-sidecar", "F1-drive-off-after-failed-refresh"] },
+    { "audit": "control-overlay-folder", "page": ["F1-folder-control-overlay"] },
+    { "audit": "switch-off-folder", "page": ["F1-folder-off-immediate", "F1-folder-refresh-while-off", "F1-folder-off-after-interrupted"] },
+    { "audit": "control-overlay-manual", "page": ["F1-manual-overlay-and-label"] },
+    { "audit": "switch-off-manual", "page": ["F1-manual-off-immediate", "F1-manual-selection-while-off"] },
+    { "audit": "same-closed-trades-after-new-source", "page": ["same-closed-trades-after-new-source", "F2-per-route-tickets-fader-and-master-net-unchanged", "F2-order-placed-after-the-edit-uses-the-new-list"] },
+    { "audit": "master-followers-consistent", "page": ["master-followers-consistent", "F2-switch-off-restores-followers"] },
+    { "audit": "same-name-multiplier-change-listed", "page": ["same-name-multiplier-change-listed", "F3-multiplier-both-values"] },
+    { "audit": "same-name-multiplier-reflected", "page": ["same-name-multiplier-reflected", "F3-multiplier-size-pill"] },
+    { "audit": "reused-magic-roles-flagged", "page": ["reused-magic-roles-flagged"] },
+    { "audit": "manual-unpinned-sidecar-labelled", "page": ["manual-unpinned-sidecar-labelled", "F-labels-manual-import-replaced-the-roster"] },
+    { "audit": "failed-refresh-pinned-label", "page": ["failed-refresh-pinned-label", "F-labels-stage-not-attached-to-the-new-generation", "F-labels-says-so"] }
+  ]
+}
