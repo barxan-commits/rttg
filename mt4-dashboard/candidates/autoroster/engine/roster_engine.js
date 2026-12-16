@@ -78,6 +78,7 @@ const RosterEngine = (() => {
     valid(Number.isFinite(parseUtc(s.observed_utc)) && new Date(parseUtc(s.observed_utc)).toISOString().slice(0, 23) === s.observed_utc.slice(0, 23), 'time', 'invalid time');
     valid(s.key_id === undefined || (typeof s.key_id === 'string' && keyIdRE.test(s.key_id)), 'key', 'invalid key id');
     valid(s.semantic_hash === undefined || (typeof s.semantic_hash === 'string' && hashRE.test(s.semantic_hash)), 'semantic', 'invalid semantic hash');
+    valid(s.exporter === undefined || (typeof s.exporter === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(s.exporter)), 'exporter', 'invalid exporter label');
     for (const r of s.rows) {
       valid(r && typeof r === 'object' && Object.keys(r).every((k) => ROW_KEYS.has(k)), 'fields', 'unexpected field in a chart row');
       valid(r && typeof r === 'object' && ROLES.has(r.role) && hashRE.test(r.chart_id) && expertRE.test(r.expert) && symbolRE.test(r.host_symbol) && minutesRE.test(r.host_minutes), 'chart', 'invalid chart');
@@ -93,7 +94,7 @@ const RosterEngine = (() => {
   function verifyReceipt(r) {
     valid(r && typeof r === 'object' && r.schema === RECEIPT && [r.machine_id, r.terminal, r.server].every((v) => typeof v === 'string' && nameRE.test(v)) && typeof r.account === 'string' && accountRE.test(r.account)
       && utcRE.test(r.scan_utc || '') && SCAN.has(r.status) && (r.inventory_hash === '' || hashRE.test(r.inventory_hash || '')) && (r.semantic_hash === undefined || r.semantic_hash === '' || hashRE.test(r.semantic_hash))
-      && (r.reason === undefined || /^[A-Za-z0-9_ .:-]{0,120}$/.test(r.reason)), 'receipt', 'invalid scan receipt');
+      && (r.reason === undefined || /^[A-Za-z0-9_ .:-]{0,120}$/.test(r.reason)) && (r.exporter === undefined || (typeof r.exporter === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(r.exporter))), 'receipt', 'invalid scan receipt');
   }
 
   /* ---------------- classification of one row ----------------
@@ -101,6 +102,7 @@ const RosterEngine = (() => {
      Reasons are explicit; nothing is guessed. */
   function classifyRow(s, r, counts) {
     if (r.role === 'sender' || r.role === 'observer') return { kind: 'infrastructure', reasons: [] };
+    if (r.flags.includes('partial_evidence')) return { kind: 'infrastructure', reasons: [] };   // marker of an observation that lists only some strategies (a dated backlog): it proves no absence
     if (r.flags.includes('chart_unparsed')) return { kind: 'review', reasons: [...new Set(r.flags)] };   // a chart the exporter could not read: only its reason is known
     const why = [];
     if (counts && r.magic && counts.get(r.magic) > 1) why.push('duplicate_magic');
@@ -116,7 +118,8 @@ const RosterEngine = (() => {
   }
   // what makes two observations of one identity the same version: chart_id, order, flags and observation time never do
   const visibleSettings = (st) => { const o = {}; for (const k of Object.keys(st)) if (k !== 'extra_revision') o[k] = st[k]; return o; };
-  const materialVisible = (r) => keys([r.expert, r.host_symbol, String(r.host_minutes), r.role, r.magic, r.source_server, r.source_account, [...new Set(r.source_magics)].sort(), settingsHash(visibleSettings(r.settings)), r.binary_sha256 || '']);
+  const materialVisible = (r, binary) => keys([r.expert, r.host_symbol, String(r.host_minutes), r.role, r.magic, r.source_server, r.source_account, [...new Set(r.source_magics)].sort(), settingsHash(visibleSettings(r.settings)), binary === undefined ? (r.binary_sha256 || '') : binary]);
+  const identityFacts = (r) => keys([r.expert, r.host_symbol, String(r.host_minutes), r.role, r.magic, r.source_server, r.source_account, [...new Set(r.source_magics)].sort()]);
   const msOf = (t) => Date.parse(t.slice(0, 23) + 'Z');
 
   /* ---------------- merge ----------------
@@ -153,7 +156,7 @@ const RosterEngine = (() => {
     if (strict) for (const x of allowed) if (!per.has(x)) throw new Problem('missing', 'missing stream');
     const versions = [], exceptions = [], inventory = [], streams = new Map(), identities = new Map();
     for (const stream of [...allowed].sort()) {
-      const st = { key: stream, machine_id: '', terminal: '', server: '', account: '', status: 'awaiting', snapshots: 0, first: '', last: '', lastInventory: '', lastSemantic: '', heldReason: '', heldAt: '', notes: [], keyId: '', late: 0 };
+      const st = { key: stream, machine_id: '', terminal: '', server: '', account: '', status: 'awaiting', snapshots: 0, first: '', last: '', lastInventory: '', lastSemantic: '', blind: false, partial: false, heldReason: '', heldAt: '', notes: [], keyId: '', late: 0 };
       try { [st.machine_id, st.terminal, st.server, st.account] = JSON.parse(stream); } catch (e) { /* keep empty */ }
       streams.set(stream, st);
       const times = per.get(stream), missAt = opts.missing && opts.missing.get(stream);
@@ -176,6 +179,7 @@ const RosterEngine = (() => {
       for (let i = 0; i < use.length; i++) {
         const time = use[i], s = times.get(time), current = new Map(), counts = new Map(), flagged = [];
         for (const r of s.rows) if (r.magic) counts.set(r.magic, 1 + (counts.get(r.magic) || 0));
+        const partialSnap = s.rows.some((r) => r.flags.includes('partial_evidence'));
         inventory.push({ stream, time, inventory_hash: s.inventory_hash });
         if (Number.isFinite(readMs) && msOf(time) > readMs) st.notes.push('observation ' + Math.round((msOf(time) - readMs) / 1000) + ' s ahead of the generation clock at ' + time);
         for (const r of s.rows) {
@@ -189,24 +193,33 @@ const RosterEngine = (() => {
             continue;
           }
           if (old && !current.has(key)) {
-            const sameEpoch = old.key_id === s.key_id, exNew = r.settings.extra_revision || '';
-            const changed = materialVisible(old.row) !== materialVisible(r) || (sameEpoch && old.extra !== exNew);
+            const sameEpoch = old.key_id === s.key_id, exNew = r.settings.extra_revision || '', hadBin = !!old.row.binary_sha256, first = !old.key_id && !old.extra;   // first: the earlier observation came from the dated backlog (no opaque revision, no key)
+            const changed = materialVisible(old.row, hadBin ? undefined : '') !== materialVisible(r, hadBin ? undefined : '') || (sameEpoch && old.extra !== exNew);
+            if (changed && old.partial && !partialSnap && identityFacts(old.row) === identityFacts(r)) {   // the first complete observation after a dated partial one: the saved values are now recorded in full (the earlier list was a subset), which is not a settings change
+              old.rebaselines.push({ at: time, why: 'first complete observation after a dated partial one: the saved values were recorded in full (the earlier list was a subset), not a settings change' });
+              old.row = r; old.extra = exNew; old.key_id = s.key_id; old.partial = false; old.uncertainNow = null; old.lastSeen = time; current.set(key, old); continue;
+            }
             if (!changed) {
-              if (!sameEpoch) { if (old.extra !== exNew) old.rebaselines.push({ at: time, why: 'the exporter key changed (cache lost or exporter reinstalled): the opaque revision was re-based, not a settings change' }); old.extra = exNew; old.key_id = s.key_id; }
+              if (!partialSnap) old.partial = false;
+              if (!sameEpoch) { if (old.extra !== exNew) old.rebaselines.push({ at: time, why: first ? 'first observation by the exporter: the opaque revision was recorded for the first time (the earlier dated observation had none), not a settings change' : 'the exporter key changed (cache lost or exporter reinstalled): the opaque revision was re-based, not a settings change' }); old.extra = exNew; old.key_id = s.key_id; }
+              if (!hadBin && r.binary_sha256) { old.row = Object.assign({}, old.row, { binary_sha256: r.binary_sha256 }); old.rebaselines.push({ at: time, why: 'the program fingerprint was recorded for the first time: added evidence, not a settings change' }); }
               old.uncertainNow = null; old.lastSeen = time; current.set(key, old); continue;
             }
             old.uncertainNow = null;
           }
           if (current.has(key)) continue;   // the same identity twice in one snapshot is flagged above; never reached for a saved row
           const item = { key, stream, role: r.role, magic: r.magic, server: s.server, account: s.account, terminal: s.terminal, machine_id: s.machine_id, observed_from: time, superseded_at: null, reason: null, state: 'saved only',
-            row: r, extra: r.settings.extra_revision || '', key_id: s.key_id, lastSeen: time, rebaselines: [], uncertain: null, uncertainNow: null, absence: null,
+            row: r, extra: r.settings.extra_revision || '', key_id: s.key_id, partial: partialSnap, lastSeen: time, rebaselines: [], uncertain: null, uncertainNow: null, absence: null,
             declared_sources: r.source_magics.map((m) => keys([r.source_server, r.source_account, m])), firstSeen: old ? old.firstSeen : time, previous: old ? old.observed_from : null };
           versions.push(item); current.set(key, item);
         }
-        const blind = s.rows.some((r) => r.flags.includes('chart_unparsed'));   // a chart could not be read: this snapshot proves no absence
+        const blind = s.rows.some((r) => r.flags.includes('chart_unparsed') || r.flags.includes('partial_evidence'));   // a chart could not be read, or only some strategies are listed: this snapshot proves no absence
         for (const [key, v] of previous) {
           if (current.get(key) === v) continue;
-          if (blind) { current.set(key, v); (v.uncertain = v.uncertain || []).push({ at: time, reasons: ['chart_unparsed'] }); v.uncertainNow = { at: time, reasons: ['chart_unparsed'] }; continue; }
+          if (blind) {
+            if (s.rows.some((r) => r.flags.includes('partial_evidence'))) { current.set(key, v); continue; }   // lists only some strategies: the others keep the state of their own last observation, neither ended nor re-confirmed
+            const why = ['chart_unparsed']; current.set(key, v); (v.uncertain = v.uncertain || []).push({ at: time, reasons: why }); v.uncertainNow = { at: time, reasons: why }; continue;
+          }
           v.superseded_at = time;
           if (current.has(key)) v.reason = 'settings changed';
           else { v.reason = 'absent in later saved profile'; v.absence = { at: time, confirmed: false, via: '' }; pendingAbsent.push(v); }
@@ -216,6 +229,7 @@ const RosterEngine = (() => {
         previous = current; lastFlagged = flagged;
       }
       const last = times.get(use[use.length - 1]);
+      st.blind = last.rows.some((r) => r.flags.includes('chart_unparsed') || r.flags.includes('partial_evidence')); st.partial = last.rows.some((r) => r.flags.includes('partial_evidence'));
       st.snapshots = use.length; st.first = use[0]; st.last = use[use.length - 1]; st.lastInventory = last.inventory_hash; st.lastSemantic = last.semantic_hash || ''; st.keyId = last.key_id || ''; st.machine_id = last.machine_id; st.terminal = last.terminal;
       if (st.status !== 'held') st.status = 'ok';
       for (const x of lastFlagged) exceptions.push(x);

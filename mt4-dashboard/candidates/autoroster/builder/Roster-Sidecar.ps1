@@ -9,7 +9,12 @@
 # never dropped silently. The trade data of the build never depends on this step: an error here is reported and the build goes on.
 function Get-RosterSha256Hex($Data) {
     $sha = [Security.Cryptography.SHA256]::Create()
-    try { $b = if ($Data -is [string]) { (New-Object Text.UTF8Encoding($false)).GetBytes($Data) } else { [byte[]]$Data }; return [BitConverter]::ToString($sha.ComputeHash($b)).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
+    try {
+        # assigned inside the branches, never as the value of an if-expression: an empty byte array would be unrolled to $null by the pipeline and ComputeHash($null) is ambiguous
+        [byte[]]$b = @()
+        if ($Data -is [string]) { $b = (New-Object Text.UTF8Encoding($false)).GetBytes($Data) } else { $b = [byte[]]$Data }
+        return [BitConverter]::ToString($sha.ComputeHash($b)).Replace('-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
 }
 function Read-RosterEnrollmentFile([string]$Path) {
     $out = @()
@@ -57,6 +62,7 @@ function Test-RosterSnapshotObject($S, [string]$StartedUtcText, [string]$Raw) {
     $lim = [datetime]::ParseExact($StartedUtcText, 'yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal).AddMinutes(10)
     if ($obs -gt $lim) { return 'time_ahead' }
     foreach ($f in 'key_id', 'semantic_hash') { if ($S.PSObject.Properties[$f]) { if ($S.$f -isnot [string] -or ($f -eq 'key_id' -and $S.$f -cnotmatch '^[0-9a-f]{16}$') -or ($f -eq 'semantic_hash' -and $S.$f -cnotmatch '^[0-9a-f]{64}$')) { return 'field_format' } } }
+    if ($S.PSObject.Properties['exporter'] -and ($S.exporter -isnot [string] -or $S.exporter -cnotmatch '^[A-Za-z0-9_.-]{1,40}$')) { return 'field_format' }
     if ($S.inventory_hash -isnot [string] -or $S.inventory_hash -cnotmatch '^[0-9a-f]{64}$') { return 'inventory_hash' }
     $rowLines = @()
     foreach ($r in @($S.rows)) {
@@ -74,7 +80,7 @@ function Test-RosterSnapshotObject($S, [string]$StartedUtcText, [string]$Raw) {
         foreach ($f in $fl) { if ($f -isnot [string] -or $f -cnotmatch '^[A-Za-z0-9_-]+$') { return 'ids' } }
         if ($r.PSObject.Properties['binary_sha256'] -and ($r.binary_sha256 -isnot [string] -or ($r.binary_sha256 -cne '' -and $r.binary_sha256 -cnotmatch '^[0-9a-f]{64}$'))) { return 'ids' }
         if ($r.settings -isnot [pscustomobject]) { return 'settings' }
-        $keys = @($r.settings.PSObject.Properties.Name)
+        $keys = @($r.settings.PSObject.Properties | ForEach-Object { $_.Name })   # an empty settings object (an unreadable-chart or partial-observation row) has no member to enumerate under strict mode
         foreach ($k in $keys) {
             $v = $r.settings.$k
             if ($k -cnotmatch '^[A-Za-z][A-Za-z0-9_]{0,80}$' -or $k -match 'password|secret|credential|token|license|^constructor$|prototype|__proto__' -or $v -isnot [string] -or $v.Length -gt 180 -or $v -match '[|\r\n]') { return 'settings' }
@@ -96,6 +102,7 @@ function Test-RosterReceiptObject($R, [string]$StartedUtcText, [string]$Raw) {
     if ($R.schema -cne 'mt4.roster.receipt.v1' -or @('changed', 'unchanged', 'failed', 'pending') -cnotcontains $R.status) { return 'receipt' }
     foreach ($f in 'machine_id', 'terminal', 'server') { if ($R.$f -isnot [string] -or $R.$f -cnotmatch '^[A-Za-z0-9_. -]{1,120}$') { return 'receipt' } }
     if ($R.account -isnot [string] -or $R.account -cnotmatch '^[1-9][0-9]{0,11}$' -or $null -eq $scanText -or $scanText -cnotmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$') { return 'receipt' }
+    if ($R.PSObject.Properties['exporter'] -and ($R.exporter -isnot [string] -or $R.exporter -cnotmatch '^[A-Za-z0-9_.-]{1,40}$')) { return 'receipt' }
     if ($R.PSObject.Properties['reason'] -and ($R.reason -isnot [string] -or $R.reason -cnotmatch '^[A-Za-z0-9_ .:-]{0,120}$')) { return 'receipt' }
     foreach ($f in 'inventory_hash', 'semantic_hash') { if ($R.PSObject.Properties[$f] -and ($R.$f -isnot [string] -or ($R.$f -cne '' -and $R.$f -cnotmatch '^[0-9a-f]{64}$'))) { return 'receipt' } }
     return ''

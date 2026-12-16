@@ -255,6 +255,35 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   ok(e17b.versions.length === 2 && e17b.versions.every((v) => v.superseded_at === null), 'E17b when the chart becomes readable again nothing was lost and no version was added');
   const e17c = merge([mk(1, [F('200'), F('201')]), ph(2, [F('200')]), mk(3, [F('200')])]);
   ok(e17c.versions.find((v) => v.magic === '201').presence === 'detach_pending', 'E17c an absence is judged only by snapshots that read every chart');
+  // E18 a dated backlog (only the new and changed strategies) is evidence of those and proves nothing about the others
+  const part = (i, rest) => mk(i, [...rest, row({ chart_id: 'c'.repeat(64), expert: 'PARTIAL_EVIDENCE', host_symbol: 'UNKNOWN', host_minutes: '1', role: 'unknown', magic: '', source_account: '', source_server: '', source_magics: [], settings: {}, flags: ['partial_evidence'] })]);
+  const e18 = merge([mk(1, [F('200'), F('201')]), part(2, [F('202')])]);
+  ok(e18.identities.has(keyOf('202')) && e18.identities.get(keyOf('201')).superseded_at === null && e18.exceptions.length === 0 && e18.streams.get(stream).partial === true, 'E18 a partial observation adds what it lists, ends nothing and is not a review line');
+  // E18b a partial observation leaves the others as their own last observation (present, not uncertain)
+  ok(e18.identities.get(keyOf('201')).presence === 'present' && e18.identities.get(keyOf('200')).presence === 'present', 'E18b strategies a partial observation does not list stay present as last observed (not uncertain, not detached)');
+  const e18c = merge([mk(1, [F('200'), F('201')]), part(2, [F('202')]), mk(3, [F('200'), F('202')])]);
+  ok(e18c.versions.find((v) => v.magic === '201').presence === 'detach_pending', 'E18c the first complete observation after a partial one judges the absence (one scan = pending)');
+  // E19 the dated backlog followed by the first real exporter observation: same visible settings = same version; opaque revision and program fingerprint are recorded, not reported as a change
+  const withKey = (o) => o.settings && o.settings.extra_revision ? o : o;
+  const backlog = mk(1, [F('200'), part(1, []).rows[0]]); backlog.rows.splice(1, 0);
+  const real = (i, mutate) => { const x = mk(i, [F('200', { binary_sha256: '9'.repeat(64), settings: Object.assign({}, F('200').settings, { extra_revision: '7'.repeat(64) }) })], { key_id: 'a1b2c3d4e5f60718' }); if (mutate) mutate(x); return seal(x); };
+  const e19 = merge([backlog, real(2), real(3)]);
+  ok(e19.versions.filter((v) => v.magic === '200').length === 1 && e19.versions.find((v) => v.magic === '200').row.binary_sha256 === '9'.repeat(64) && e19.versions.find((v) => v.magic === '200').rebaselines.length === 2, 'E19 the first real observation after the dated backlog adds the opaque revision and the program fingerprint to the same version (labelled, not a change)');
+  const e19b = merge([backlog, real(2), real(3, (x) => { x.rows[0].binary_sha256 = '8'.repeat(64); })]);
+  ok(e19b.versions.filter((v) => v.magic === '200').length === 2, 'E19b a later program replacement is still a new version after the fingerprint was first recorded');
+  const e19c = merge([backlog, real(2, (x) => { x.rows[0].expert = 'Example_Fader_v2'; })]);
+  ok(e19c.versions.filter((v) => v.magic === '200').length === 2 && e19c.versions.find((v) => v.superseded_at === null).previous === backlog.observed_utc, 'E19c a different EA name after the dated backlog is a new version that keeps the backlog one');
+  // E19d/E19e the first COMPLETE observation after a dated PARTIAL one supersedes it prospectively: more recorded values are completeness, a different identity fact is a change
+  const sub = (i, extraSettings, o) => { const x = mk(i, [F('200', Object.assign({ settings: Object.assign({}, F('200').settings, extraSettings || {}) }, o || {})), part(i, []).rows[0]]); return x; };
+  const fullSnap = (i, extraSettings, o) => mk(i, [F('200', Object.assign({ settings: Object.assign({}, F('200').settings, extraSettings || {}) }, o || {}))], { key_id: 'a1b2c3d4e5f60718' });
+  const e19d = merge([sub(1, {}), fullSnap(2, { InpFixedLot: '0.050000', InpSyncCloseWithMaster: 'true' })]);
+  ok(e19d.versions.filter((v) => v.magic === '200').length === 1 && e19d.versions[0].rebaselines.some((z) => /first complete observation/.test(z.why)) && e19d.versions[0].partial === false, 'E19d more recorded values after a dated partial observation are completeness: same version, labelled');
+  const e19e = merge([sub(1, {}), fullSnap(2, {}, { source_magics: ['101', '102'] })]);
+  ok(e19e.versions.filter((v) => v.magic === '200').length === 2 && e19e.versions.find((v) => v.superseded_at === null).previous === time(1), 'E19e a different source list after a dated partial observation is a real change: new version, the dated one kept');
+  const e19f = merge([fullSnap(1, {}), fullSnap(2, { InpFixedLot: '0.050000' })]);
+  ok(e19f.versions.filter((v) => v.magic === '200').length === 2, 'E19f two complete observations that differ in settings are still a settings change (the completeness rule applies to partial observations only)');
+  // E20 the exporter label is plain text from a fixed alphabet (it is shown on the page)
+  { const bad = clone(mk(1, [F('200')])); bad.exporter = '<img src=x onerror=alert(1)>'; seal(bad); rejects(() => E.verifySnapshot(bad), /exporter/, 'E20 an exporter label with markup is refused'); const good = clone(mk(1, [F('200')])); good.exporter = 'backlog-dec15'; seal(good); let okv = true; try { E.verifySnapshot(good); } catch (e) { okv = false; } ok(okv, 'E20b a plain exporter label is accepted'); }
   // E16 the unchanged-verification cache: an immutable file is verified once
   const cache = new Map();
   const bytesAll = new Map(); const fl = []; for (const s of [sA, sA2]) { const b = Buffer.from(JSON.stringify(s)); const d = sha(b); fl.push({ sha256: d, machine_id: s.machine_id, terminal: s.terminal, server: s.server, account: s.account, observed_utc: s.observed_utc }); bytesAll.set(d, new Uint8Array(b)); }

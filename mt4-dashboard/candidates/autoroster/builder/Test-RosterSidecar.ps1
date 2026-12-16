@@ -91,6 +91,20 @@ try {
     $t0 = (Get-Item -LiteralPath $firstPayload).LastWriteTimeUtc.Ticks
     [void](Build-RosterSidecar -ProjectRoot $drive -OutDir $out -EnrollFile $enroll -Started $started)
     Assert-Side ((Get-Item -LiteralPath $firstPayload).LastWriteTimeUtc.Ticks -eq $t0) 'S9 an immutable payload is not rewritten'
+    # a snapshot whose rows carry no settings at all (the unreadable-chart placeholder and the partial-observation marker) must be accepted: strict-mode enumeration of an empty object once refused it
+    $g = ConvertFrom-Json -InputObject $good
+    $empty = { param([string]$Expert, [string]$Flag) [ordered]@{ chart_id = (Get-RosterSha256Hex ('chart|' + $Expert)); expert = $Expert; host_symbol = 'UNKNOWN'; host_minutes = '1'; role = 'unknown'; magic = ''; source_account = ''; source_server = ''; source_magics = @(); settings = [ordered]@{}; settings_hash = (Get-RosterSha256Hex ''); flags = @($Flag) } }
+    $rows = @((& $empty 'PARTIAL_EVIDENCE' 'partial_evidence'), (& $empty 'UNPARSED_CHART' 'chart_unparsed'))
+    $lines = @(foreach ($r in $rows) { @($r.chart_id, $r.expert, $r.host_symbol, $r.host_minutes, $r.role, $r.magic, $r.source_account, $r.source_server, '', $r.settings_hash, ($r.flags -join ',')) -join '|' })
+    $inv = Get-RosterSha256Hex ((@($g.schema, $g.machine_id, $g.terminal, $g.account, $g.server, $g.profile_id) + $lines) -join "`n")
+    $obsE = [datetime]::UtcNow.AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ss.fffffff', [Globalization.CultureInfo]::InvariantCulture) + 'Z'
+    $snapE = [ordered]@{ schema = $g.schema; machine_id = $g.machine_id; terminal = $g.terminal; account = $g.account; server = $g.server; profile_id = $g.profile_id; observed_utc = $obsE; complete = $true; inventory_hash = $inv; exporter = 'test'; rows = $rows }
+    [IO.File]::WriteAllText((Join-Path $bad 'emptysettings.snapshot.json'), (ConvertTo-Json -InputObject $snapE -Compress -Depth 6), (New-Object Text.UTF8Encoding($false)))
+    $outE = Join-Path $base 'outE'; [void][IO.Directory]::CreateDirectory($outE)
+    $blockE = Build-RosterSidecar -ProjectRoot $drive -OutDir $outE -EnrollFile $enroll -Started ([datetime]::UtcNow)
+    $indexE = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $outE 'mt4dash_roster_index.json')))
+    Assert-Side (@($indexE.files).Count -eq 3 -and $blockE.rejected -eq 0) 'S10 a snapshot whose rows carry no settings (unreadable chart, partial observation) is accepted'
+    Remove-Item -LiteralPath (Join-Path $bad 'emptysettings.snapshot.json') -Force
     if ($KeepOutput) { Remove-Item -LiteralPath $KeepOutput -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item -LiteralPath $out -Destination $KeepOutput -Recurse; [IO.File]::WriteAllText((Join-Path $KeepOutput '_enrolled.txt'), [IO.File]::ReadAllText($enroll)) }
 } finally {
     $full = [IO.Path]::GetFullPath($base)

@@ -1,0 +1,240 @@
+/* ---------------- automatic saved roster (private staging) ----------------
+   A terminal's SAVED profile (the charts MT4 wrote to disk) is read by the sync, published as immutable hash-pinned snapshots and pinned by the build manifest.
+   This block turns those snapshots into entries of the roster WITHOUT touching the research roster that is embedded above: the embedded arrays stay as they are
+   (AR.base) and the visible ones (ROSTER.faders / masters / copiers) are rebuilt from them on every change. Switch OFF = the embedded arrays, nothing else.
+   What it does:  a strategy attached on an enrolled terminal appears from its first saved observation, before its first closed trade;
+                  a changed source list updates the entry and keeps the earlier version;  a strategy that disappears from two consecutive scans is shown as detached,
+                  after one scan only as "pending";  anything the saved profile cannot settle (unknown role, duplicate magic, remote or controller routes, unreadable chart)
+                  goes to a short review list and never becomes a route.  A saved profile is evidence of what was SAVED, never of what ran or of what it copied.
+   What it never does: create a trade, assign a ticket to a master, mark a route verified, or change a number computed from closed trades. */
+/*@@ENGINE@@*/
+const AR_KEY = 'mt4dash-autoroster';
+let AUTOROSTER_ON = (() => { try { return localStorage.getItem(AR_KEY) !== 'off'; } catch (e) { return true; } })();
+const AR_NAME = /^(?:mt4dash_roster_index\.json|roster_[0-9a-f]{64}\.json)$/i;
+const AR = { base: ROSTER ? { masters: ROSTER.masters, faders: ROSTER.faders, copiers: ROSTER.copiers, pretty: ROSTER.pretty } : null, stage: null, index: null, cache: new Map(), warn: [], err: '', at: 0, view: null, source: '' };
+const arBytes = async (f) => (f.bytes instanceof Uint8Array ? f.bytes : f.readBytes ? await f.readBytes() : new TextEncoder().encode(f.text !== undefined && f.text !== null ? f.text : await f.read()));
+function arSetEnabled(on) {
+  AUTOROSTER_ON = !!on; try { localStorage.setItem(AR_KEY, on ? 'on' : 'off'); } catch (e) { /* storage unavailable: the choice lasts for this view only */ }
+  if (!on) { arApply(); render(); return; }
+  if (AR.stage) { arApply(); render(); return; }
+  if (SOURCE && SOURCE.kind === 'drive') loadFromDrive(true, false, true); else if (SOURCE && SOURCE.kind === 'folder') loadFromFolder(true); else { arApply(); render(); }
+}
+// keep / restore together with the data generation (a refresh that fails brings the earlier generation back with the roster it was shown with)
+const arSnapshot = () => ({ stage: AR.stage, index: AR.index, warn: AR.warn, err: AR.err, at: AR.at, source: AR.source });
+function arRestore(s) { if (!s) return; AR.stage = s.stage; AR.index = s.index; AR.warn = s.warn; AR.err = s.err; AR.at = s.at; AR.source = s.source; }
+/* ---- read the sidecar of one generation: items = the roster files the loader presented (index + payloads) ---- */
+async function arIngest(items, opts) {
+  opts = opts || {}; const t0 = perfNow(), man = opts.manual ? null : (SOURCE && SOURCE.manifest && SOURCE.manifest.roster);
+  try {
+    if (!AUTOROSTER_ON) return;
+    if (man && man.error) { AR.err = 'the build could not write the roster sidecar: ' + man.error; AR.warn = []; return; }
+    const idx = items.find((f) => /^mt4dash_roster_index\.json$/i.test(f.name));
+    if (!idx) { if (man) AR.err = 'the manifest lists a roster index that was not found next to the data files (still syncing?): the earlier roster stays'; else if (!opts.manual) { AR.stage = null; AR.index = null; AR.err = ''; AR.warn = []; } return; }   // no roster block in this generation = no roster in it
+    const ib = await arBytes(idx);
+    if (man && man.indexSha256 && RosterEngine.sha256(ib) !== man.indexSha256) throw new Error('the roster index is not the one the manifest pins (a build is still being written): the earlier roster stays');
+    const index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(ib)); const bytesByHash = new Map();
+    for (const f of items) { const m = /^roster_([0-9a-f]{64})\.json$/i.exec(f.name); if (m) bytesByHash.set(m[1].toLowerCase(), await arBytes(f)); }
+    const readUtc = man && man.generatedUtc ? man.generatedUtc : new Date().toISOString();   // the generation clock: what was saved after the build started cannot be part of it
+    const res = RosterEngine.stage({ roster: index, bytesByHash, readUtc, previous: AR.stage ? AR.stage.state : null, cache: AR.cache });
+    AR.warn = res.warnings || []; AR.err = res.accepted ? '' : (res.warnings[0] || 'roster update held');
+    if (res.accepted) { AR.stage = res; AR.index = index; AR.at = Date.now(); AR.source = opts.source || (SOURCE && SOURCE.kind) || ''; }
+    perfAdd('roster', perfNow() - t0); perfCount('rosterFiles', bytesByHash.size);
+  } catch (e) { AR.err = 'roster sidecar not read: ' + ((e && e.message) || e) + ' (the earlier roster stays)'; }
+}
+/* ---- build the visible roster from the embedded one plus the newest saved version of every identity ---- */
+const arKV = (S, k, f) => (S[k] === undefined ? 'not in the saved subset' : f ? f(S[k]) : S[k]);
+const arB = (v) => String(v) === 'true';
+const arN = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
+const arSrc = (r) => [...new Set(r.source_magics)].sort((a, b) => a - b).join(',');
+const arTf = (m) => { m = +m; return m === 1 ? 'M1' : m === 5 ? 'M5' : m === 15 ? 'M15' : m === 30 ? 'M30' : m === 60 ? 'H1' : m === 240 ? 'H4' : m === 1440 ? 'D1' : 'M' + m; };
+function arTerm(account, snapTerminal, tmap, machine) { const known = tmap.get(account); if (known) return known; const m = machine === 'HOME' && /^Terminal_([1-9][0-9]{0,2})$/.exec(snapTerminal); return m ? 'T' + m[1] : snapTerminal; }   // a terminal the roster has never seen is named as the roster names its siblings (T36, as T10), only on the PC the roster's T-codes come from
+function arTermMap(B) {
+  const c = new Map();   // the terminal code the roster already uses for an account, as the earlier import did (a renamed local terminal must not split a terminal in two)
+  for (const l of [B.masters, B.faders, B.copiers]) for (const e of l) { let o = c.get(e.a); if (!o) c.set(e.a, o = new Map()); o.set(e.t, (o.get(e.t) || 0) + 1); }
+  const out = new Map(); for (const [a, o] of c) { const all = [...o].sort((x, y) => y[1] - x[1]); const pref = all.filter(([t]) => !/^Terminal_|^Phase4-/.test(t)); out.set(a, (pref[0] || all[0])[0]); } return out;
+}
+function arInfo(x, H, now) {
+  const st = H.streams.get(x.stream), r = x.row;
+  return { key: x.key, state: x.presence, first: x.firstSeen, since: x.observed_from, ended: x.superseded_at, expert: r.expert, host: r.host_symbol + ' ' + arTf(r.host_minutes), stream: x.stream, terminal: x.terminal, machine: x.machine_id,
+    versions: 1, uncertain: x.uncertainNow ? x.uncertainNow.reasons : null, rebaselines: x.rebaselines.length, binary: r.binary_sha256 || '', lastScan: st ? st.lastScan : '', ageMin: st ? st.ageMinutes : NaN, streamStatus: st ? st.status : '', confirmedVia: x.confirmedVia || '', changes: [] };
+}
+function arFaderEntry(x, t, info) {
+  const r = x.row, S = r.settings, lot = arN(S.InpLotMultiplier), fix = arN(S.InpFixedLot), cap = arB(S.InpUseMasterGroupLossCap), fl = arN(S.InpFaderMaxFloatingLossUSD), dg = arB(S.InpUseDailyLossGuard), add = arN(S.InpAddCopy);
+  const kv = [['Account', x.account], ['EA version', r.expert], ['Configuration', 'Saved profile, observed ' + x.observed_from.slice(0, 16).replace('T', ' ') + ' UTC (automatic)'], ['Deployment check', 'Saved settings; runtime not inferred'],
+    ['Trade selection', 'not in the saved subset'], ['Close handling', arKV(S, 'InpSyncCloseWithMaster', (v) => (arB(v) ? 'Follow source close' : 'Does not follow source close'))], ['Wait on close', arKV(S, 'InpSpreadWaitMaxSeconds', (v) => arN(v) + ' seconds maximum')],
+    ['Source protection', arKV(S, 'InpAllowMissingMasterTP', (v) => (arB(v) ? 'May copy missing TP using fallback' : 'Both source SL and TP required'))], ['Daily guard', arKV(S, 'InpUseDailyLossGuard', (v) => (arB(v) ? 'On' : 'Off'))],
+    ['Extra copies', S.InpAddCopy === undefined ? 'not in the saved subset' : add > 0 ? 'On; share undefined' : 'Off'], ['Entry age', S.InpMaxMasterAgeSeconds === undefined ? 'not in the saved subset' : (arN(S.InpMinMasterAgeSeconds) || 0) + '–' + arN(S.InpMaxMasterAgeSeconds) + ' seconds'],
+    ['Rollover', S.InpRolloverStart === undefined ? 'not in the saved subset' : S.InpRolloverStart + '–' + S.InpRolloverEnd + ' broker time']];
+  const p = [[fix > 0 ? 'Size: fixed ' + fix + ' lots' : lot !== null ? 'Size: ' + lot + '× source' : 'Size: not in the saved subset', ''], ['Symbols: ' + (S.InpSymbols || 'not in the saved subset'), '']]; if (dg) p.push(['Daily guard on', 'amber']); if (add > 0) p.push(['Extra copies', 'amber']);
+  return { t, a: x.account, r: 'FADER', m: x.magic, n: 'Saved profile · ' + (cap ? '$' + arN(S.InpMasterGroupLossUSD) + ' source loss cap' : fl > 0 ? '$' + fl + ' loss cap' : S.InpUseMasterGroupLossCap === undefined ? 'cap not in the saved subset' : 'no money cap'), l: r.expert + ' · ' + info.host,
+    d: 'Saved profile, automatic. ' + (S.InpSyncCloseWithMaster === undefined ? '' : arB(S.InpSyncCloseWithMaster) ? 'Follows source closes. ' : 'Does not follow source closes. ') + (arN(S.InpFaderDisasterSLPips) > 0 ? 'Separate stop ceiling: ' + arN(S.InpFaderDisasterSLPips) + ' pips. ' : '') + (S.InpAddCopy === undefined ? '' : add > 0 ? 'Extra orders enabled.' : 'No extra orders.'),
+    st: ['Saved profile (auto)', 'neutral'], nw: 0, b: r.expert, src: arSrc(r), fby: '', p, k: kv, rt: ['UNVERIFIED', null, null, false, true, 'AUTO_SAVED_PROFILE', 'Automatic saved-profile observation ' + x.observed_from.slice(0, 16).replace('T', ' ') + ' UTC; not verified by trades'],
+    sc: ['UNKNOWN', null, null, null], em: add > 0 ? Math.round(add) : 0, pw: arB(S.InpPreWindowAddon) ? 1 : 0, cs: 'UNKNOWN', fc: 0,
+    fg: [cap, cap ? arN(S.InpMasterGroupLossUSD) : null, fl || 0, dg, dg ? arN(S.InpDailyLossLimit) : null, arN(S.InpFaderDisasterSLPips) || 0, arN(S.InpFaderSLMultiplier) || 0, arN(S.InpMaxMasterAgeSeconds) || 0, ''], sz: [lot === null ? 1.0 : lot, fix || 0.0] };
+}
+function arMasterEntry(x, t, info) {
+  const r = x.row, S = r.settings, p = []; if (S.SignalTimeframe !== undefined) p.push(['Signal: ' + S.SignalTimeframe, '']); if (S.StopLossATRMult !== undefined) p.push(['Stop: ' + S.StopLossATRMult + ' ATR', '']); const om = S.MaximumOrderLots || S.MaxLotPerTrade || S.MaximumLots; if (om !== undefined) p.push(['Order max: ' + om + ' lots', '']);
+  return { t, a: x.account, r: 'MASTER', m: x.magic, n: r.expert + ' · ' + info.host, l: r.expert, d: 'Saved profile, automatic: attached on ' + info.host + '. Nothing about its trading is inferred from the saved profile.', st: ['Saved profile (auto)', 'neutral'], nw: 0, b: r.expert, src: '', fby: '', p,
+    k: [['Account', x.account], ['EA version', r.expert], ['Configuration', 'Saved profile, observed ' + x.observed_from.slice(0, 16).replace('T', ' ') + ' UTC (automatic)'], ['Deployment check', 'Saved settings; runtime not inferred']], rt: ['UNVERIFIED', null, null, false, true, 'AUTO_SAVED_PROFILE', 'Automatic saved-profile observation ' + x.observed_from.slice(0, 16).replace('T', ' ') + ' UTC; not verified by trades'], mc: ['UNKNOWN', null, null, null] };
+}
+function arCopierEntry(x, t, info) {
+  const r = x.row, S = r.settings;
+  return { t, a: x.account, r: 'COPIER', m: x.magic, n: r.expert + ' receiver', l: r.expert + ' receiver', d: 'Same-direction receiver (saved profile, automatic): source account ' + r.source_account + ' (' + r.source_server + ') fader ' + r.source_magics.join(',') + '. ' + (S.LotMultiplier !== undefined ? 'Lot multiplier ' + S.LotMultiplier + '. ' : '') + (S.ObserveOnly === 'true' ? 'Observation only. ' : ''), st: ['Saved profile (auto)', 'neutral'], nw: 0, b: r.expert, src: arSrc(r), fby: '', p: [],
+    k: [['Account', x.account], ['EA version', r.expert], ['Configuration', 'Saved profile, observed ' + x.observed_from.slice(0, 16).replace('T', ' ') + ' UTC (automatic)'], ['Deployment check', 'Saved settings; runtime not inferred']], rt: ['UNVERIFIED', null, null, false, true, 'AUTO_SAVED_PROFILE', 'Automatic saved-profile observation; source account ' + r.source_account], _pa: r.source_account };
+}
+const arStateText = (s) => ({ present: 'saved profile · attached', uncertain: 'saved profile · uncertain', detach_pending: 'saved profile · detachment pending (one scan)', detached: 'saved profile · detached (two scans)', absent_pending: 'not in the saved profile (one scan)', absent: 'not in the saved profile (two scans)', held: 'saved profile lists it but it needs review', blind: 'cannot tell (a chart could not be read)', partial: 'cannot tell (this observation lists only new or changed strategies)', controller: 'cannot tell (a controller can hide methods)' }[s] || s);
+function arApply() {
+  if (!ROSTER || !AR.base) return;
+  const B = AR.base, view = { on: false, adds: [], changes: [], absent: [], notes: [], review: [], streams: [], counts: {}, pretty: B.pretty };
+  let F = B.faders, M = B.masters, C = B.copiers, P = B.pretty;
+  const stg = AUTOROSTER_ON && AR.stage && AR.stage.state;
+  if (stg && stg.history) {
+    const H = stg.history, now = new Date().toISOString(), tmapAll = arTermMap(B);
+    RosterEngine.presence(H, stg.receipts, now); view.on = true; view.index = AR.index; view.streams = [...H.streams.values()];
+    const idx = (l) => { const m = new Map(); for (const e of l) m.set(e.a + '|' + e.m, e); return m; }, iF = idx(B.faders), iM = idx(B.masters), iC = idx(B.copiers), tmap = tmapAll;
+    const addF = [], addM = [], addC = [], repF = new Map(), repM = new Map(), repC = new Map(), pretty = Object.assign({}, B.pretty);
+    const latest = new Map(); for (const x of H.versions) { const o = latest.get(x.key); if (!o || x.observed_from > o.observed_from) latest.set(x.key, x); }
+    const verCount = new Map(); for (const x of H.versions) verCount.set(x.key, (verCount.get(x.key) || 0) + 1);
+    const followers = new Map();
+    for (const x of latest.values()) if (x.role === 'fader' && x.presence !== 'detached') for (const m of x.row.source_magics) { if (x.row.source_account !== x.account) continue; const k = x.account + '|' + m; let s = followers.get(k); if (!s) followers.set(k, s = new Set()); s.add(x.magic); }
+    const seen = new Set();
+    for (const x of latest.values()) {
+      if (x.role !== 'fader' && x.role !== 'master' && x.role !== 'receiver') continue;
+      const k = x.account + '|' + x.magic, set = x.role === 'fader' ? [iF, repF, addF] : x.role === 'master' ? [iM, repM, addM] : [iC, repC, addC];
+      const other = x.role === 'fader' ? (iM.get(k) || iC.get(k)) : x.role === 'master' ? (iF.get(k) || iC.get(k)) : (iF.get(k) || iM.get(k));
+      const base = set[0].get(k), info = arInfo(x, H, now); info.versions = verCount.get(x.key) || 1; seen.add(x.role + '|' + k);
+      if (!base && other) { view.notes.push('Magic ' + x.magic + ' on account ' + x.account + ' is a ' + x.role + ' in the saved profile but the roster lists it as ' + other.r.toLowerCase() + ': nothing was added or changed (role conflict, review).'); view.review.push({ account: x.account, magic: x.magic, terminal: (B.pretty[other.t] || other.t), expert: x.row.expert, host: info.host, reasons: ['role_differs_from_roster'], at: x.observed_from, stream: x.stream }); continue; }
+      const t = arTerm(x.account, x.terminal, tmap, x.machine_id); if (!pretty[t]) pretty[t] = /^T([1-9][0-9]{0,2})$/.test(t) ? 'Terminal ' + t.slice(1) : t;
+      if (!base) {
+        const e = x.role === 'fader' ? arFaderEntry(x, t, info) : x.role === 'master' ? arMasterEntry(x, t, info) : arCopierEntry(x, t, info); info.added = true; e._auto = info; set[2].push(e);
+        view.adds.push({ e, info, role: x.role });
+      } else {
+        const e = Object.assign({}, base); info.added = false;
+        if (x.role === 'fader' && x.presence !== 'detached' && x.presence !== 'detach_pending') {
+          const ns = arSrc(x.row), os = String(base.src || '').split(',').map((s) => s.trim()).filter(Boolean).sort((a, b) => a - b).join(',');
+          if (ns && ns !== os) { info.changes.push({ field: 'source masters', from: os || '(none)', to: ns }); e.src = ns; }
+        }
+        if (base.b && base.b !== 'UNKNOWN') { if (base.b !== x.row.expert) info.changes.push({ field: 'EA name', from: base.b, to: x.row.expert }); }   // a known name is never overwritten: the saved name is recorded next to it
+        else if (x.row.expert) { info.changes.push({ field: 'EA name', from: '(not recorded in the roster)', to: x.row.expert }); e.b = x.row.expert; }   // a gap in the roster is filled from the saved chart, and listed
+        e._auto = info; set[1].set(k, e); if (info.changes.length) view.changes.push({ e, info, role: x.role });
+      }
+      if (x.presence === 'detach_pending' || x.presence === 'detached') view.absent.push({ e: (set[1].get(k) || set[2].find((z) => z.a === x.account && z.m === x.magic)), info, role: x.role });
+    }
+    // identities of the registry that no saved version mentions: state them (never "detached": nothing was seen attached), unless the saved profile cannot settle it
+    const flaggedBy = new Map(), ctrl = new Set();
+    for (const x of H.exceptions) { const a = H.streams.get(x.stream) ? H.streams.get(x.stream).account : ''; flaggedBy.set(a + '|' + x.magic, x); if (x.reasons.some((z) => /controller_methods|magic_unknown|method_unverified/.test(z))) ctrl.add(a); }
+    const okAcc = new Map(); for (const s of H.streams.values()) if (s.status === 'ok' && s.snapshots) okAcc.set(s.account, s);
+    const mark = (list, rep, role) => { for (const e of list) {
+      if (!okAcc.has(e.a) || seen.has(role + '|' + e.a + '|' + e.m)) continue; const s = okAcc.get(e.a), fb = flaggedBy.get(e.a + '|' + e.m);
+      const state = fb ? 'held' : s.partial ? 'partial' : s.blind ? 'blind' : role === 'master' && ctrl.has(e.a) ? 'controller' : (s.snapshots >= 2 || s.confirmedAt ? 'absent' : 'absent_pending');
+      const c = Object.assign({}, e); c._auto = { state, first: '', since: s.last, ended: '', expert: '', host: '', stream: s.key, terminal: s.terminal, machine: s.machine_id, versions: 0, uncertain: fb ? fb.reasons : null, rebaselines: 0, binary: '', lastScan: s.lastScan, ageMin: s.ageMinutes, streamStatus: s.status, confirmedVia: '', changes: [], added: false, registryOnly: true };
+      rep.set(e.a + '|' + e.m, rep.get(e.a + '|' + e.m) || c); if (state === 'absent' || state === 'absent_pending') view.absent.push({ e: c, info: c._auto, role }); } };
+    mark(B.faders, repF, 'fader'); mark(B.masters, repM, 'master'); mark(B.copiers, repC, 'receiver');
+    // masters: followers named by the saved source lists
+    for (const [k, set] of followers) { const [a, m] = k.split('|'); const cur = repM.get(k) || addM.find((z) => z.a === a && z.m === m) || iM.get(k); if (!cur) continue; const have = new Set(String(cur.fby || '').split(',').map((s) => s.trim()).filter(Boolean)); let grew = false; for (const f of set) if (!have.has(f)) { have.add(f); grew = true; }
+      if (!grew) continue; const fby = [...have].sort((x, y) => x - y).join(','); if (repM.has(k)) repM.get(k).fby = fby; else if (iM.has(k)) repM.set(k, Object.assign({}, iM.get(k), { fby })); else cur.fby = fby; }
+    F = B.faders.map((e) => repF.get(e.a + '|' + e.m) || e).concat(addF); M = B.masters.map((e) => repM.get(e.a + '|' + e.m) || e).concat(addM); C = B.copiers.map((e) => repC.get(e.a + '|' + e.m) || e).concat(addC); P = pretty;
+    for (const x of H.exceptions) { const s = H.streams.get(x.stream); view.review.push({ account: s ? s.account : '', magic: x.magic, terminal: s ? (B.pretty[tmapAll.get(s.account)] || s.terminal) : '', expert: x.expert, host: x.host_symbol + ' ' + arTf(x.host_minutes), reasons: x.reasons, at: x.time, stream: x.stream }); }
+    view.counts = { newFaders: addF.length, newMasters: addM.length, newReceivers: addC.length, changed: view.changes.length, pending: view.absent.filter((z) => !z.info.registryOnly && z.info.state === 'detach_pending').length, detached: view.absent.filter((z) => !z.info.registryOnly && z.info.state === 'detached').length, notListed: view.absent.filter((z) => z.info.registryOnly).length, review: view.review.length,
+      streams: view.streams.length, ok: view.streams.filter((s) => s.status === 'ok').length, held: view.streams.filter((s) => s.status === 'held').length, awaiting: view.streams.filter((s) => s.status === 'awaiting').length, snapshots: H.inventory.length, versions: H.versions.length };
+  }
+  ROSTER.faders = F; ROSTER.masters = M; ROSTER.copiers = C; ROSTER.pretty = P; AR.view = view; AR_REV++;
+  ROS_SRC = null; ROS_IDX = null; ROS_FIDX = null; ROS_FIDX_N = -1; ROS_FIRST = null; MC_CACHE = null; MC_DB = null; FS_CACHE = null; MO_CACHE = null; COV = null; UNA = null; CB_CACHE = null; FD_CACHE = null; CONS_POP = null; ROSC = { sig: '', byAM: null, map: new Map() }; ROS_ALLAM = null; ROS_MT = null; ROS_MA = null;
+}
+/* ---- screens ---- */
+const AR_WHY = {
+  controller_methods: ['Controller: methods listed in the saved inputs', 'The chart is a controller whose methods carry their own magic numbers. Held until a reviewed method map exists for this exact build (name + input version + file fingerprint).'],
+  method_unverified: ['Controller: a method switch is unreadable', 'An EnableMethod / MagicMethod pair could not be read: its methods are not listed.'],
+  magic_unknown: ['Controller: magic numbers not in the saved inputs', 'The controller hides its method magics. Its masters stay as the roster has them; nothing is added.'],
+  magic_conflict: ['Two magic inputs disagree', 'The chart carries more than one different magic number input: none was picked.'],
+  role_conflict: ['Strict-mirror identity conflict', 'The EA name says strict true mirror but no role could be settled.'], role_unknown: ['Role not recognised', 'The expert is not a known family: it is not guessed.'],
+  remote_unresolved: ['Remote fader: source account not in the saved inputs', 'A remote fader names no source account. The route stays as the roster has it; no route is created.'], source_unknown: ['Source magic or account missing', 'The saved inputs do not name where this strategy copies from.'], receiver_unresolved: ['Receiver: source not complete', 'A receiver needs source account, server and fader magic.'],
+  duplicate_magic: ['Duplicate magic number', 'Two charts on one account use the same magic: neither is picked.'], self_source: ['A fader lists its own magic as its source', 'Held: a copy of itself.'], chart_unparsed: ['A chart could not be read', 'The snapshot shows what it could read; it proves no absence.'], partial_evidence: ['Partial observation', 'This observation lists only some strategies, so it proves no absence.'], inputs_unavailable: ['Inputs not available', 'The chart holds no readable inputs.'], setting_unparsed: ['A saved value is not a plain number or flag', 'The value was left out; the strategy stays as it was.'], role_differs_from_roster: ['Role differs from the roster', 'The roster lists this magic with another role. Nothing was changed.'] };
+const arWhy = (c) => (AR_WHY[c] || [c.replace(/^unparsed_/, 'unreadable chart: '), ''])[0];
+const arAge = (m) => (Number.isFinite(m) ? (m < 1 ? 'just now' : fmtDur(m * 60) + ' ago') : '–');
+function arEntryBadge(e) {
+  const a = e._auto; if (!a) return null; const bad = a.state === 'detached' || a.state === 'absent' || a.state === 'held', warn = a.state === 'detach_pending' || a.state === 'absent_pending' || a.state === 'uncertain' || a.state === 'blind' || a.state === 'partial' || a.state === 'controller';
+  const t = el('span', { class: 'badge' + (bad || warn ? ' stale' : ''), title: arStateText(a.state) + (a.since ? ' · version since ' + String(a.since).slice(0, 16).replace('T', ' ') + ' UTC' : '') + (a.added ? ' · added by the automatic roster (not in the research roster of ' + ROSTER.updated + ')' : '') + (a.changes.length ? ' · changed: ' + a.changes.map((c) => c.field + ' ' + c.from + ' → ' + c.to).join('; ') : '') + (a.lastScan ? ' · last scan ' + String(a.lastScan).slice(0, 16).replace('T', ' ') + ' UTC (' + arAge(a.ageMin) + ')' : '') + '. A saved profile is evidence of what was saved, not of what ran.' }, (a.added ? 'NEW · ' : '') + arStateText(a.state).replace('saved profile · ', 'saved · '));
+  return t;
+}
+function arNewCount() { return AR.view && AR.view.on ? AR.view.review.length + AR.view.adds.length : 0; }
+function arAdapt() { return AUTOROSTER_ON; }
+const arDate = (s) => (s ? String(s).slice(0, 16).replace('T', ' ') : '–');
+function arRenderAuto(host, byAM) {
+  const V = AR.view; host.appendChild(el('h2', null, 'Saved profile (automatic roster)'));
+  host.appendChild(el('p', { class: 'sub' }, 'What the terminals SAVED, read by the sync and pinned by the build manifest. It shows new strategies from their first saved observation, before any closed trade, keeps every earlier version, and lists what it could not settle. It never creates a trade, a route or a verified result.'));
+  if (!V || !V.on) { host.appendChild(el('p', { class: 'muted' }, AR.err || (AUTOROSTER_ON ? 'This generation has no roster sidecar yet: the build has not written one (see the installation steps) or the files are still syncing. The research roster of ' + ROSTER.updated + ' is shown unchanged.' : 'The automatic roster is switched off: the research roster is shown exactly as before.'))); return; }
+  const c = V.counts, ix = V.index || {}, s = V.streams;
+  const newest = s.reduce((m, z) => (Number.isFinite(z.ageMinutes) && (!(z.ageMinutes >= 0) || z.ageMinutes < m) ? z.ageMinutes : m), Infinity), oldest = s.filter((z) => z.status === 'ok').reduce((m, z) => (Number.isFinite(z.ageMinutes) && z.ageMinutes > m ? z.ageMinutes : m), -1);
+  const sum = el('p', { class: 'ros-sum' }, c.ok + ' of ' + c.streams + ' installations read' + (c.held ? ' · ' + c.held + ' held at their last good snapshot' : '') + (c.awaiting ? ' · ' + c.awaiting + ' waiting for the first scan' : '') + ' · ' + c.snapshots + ' snapshots · newest scan ' + arAge(Number.isFinite(newest) ? newest : NaN) + ' · oldest installation scan ' + arAge(oldest >= 0 ? oldest : NaN) + ' · index built ' + arDate(ix.generatedUtc) + ' UTC');
+  host.appendChild(sum);
+  host.appendChild(el('p', { class: 'ros-sum' }, 'New: ' + c.newFaders + ' faders, ' + c.newMasters + ' masters, ' + c.newReceivers + ' receivers · changed sets ' + c.changed + ' · detachments pending ' + c.pending + ', confirmed ' + c.detached + ' · research-roster entries not in the saved profile ' + c.notListed + ' · needs review ' + c.review));
+  host.appendChild(el('p', { class: 'hint' }, 'Freshness is kept apart: this panel is the age of the SAVED PROFILE scans. The age of closed trades, open positions and the sync is on the Files and Health tabs and is not changed by a roster update.'));
+  if (AR.err) host.appendChild(el('p', { class: 'warn' }, AR.err));
+  for (const w of AR.warn.slice(0, 6)) host.appendChild(el('p', { class: 'warn' }, '⚠ ' + w));
+  const tn = (e) => (ROSTER.pretty[e.t] || e.t);
+  const rows = (list, fn) => list.map((z, i) => Object.assign({ key: String(i) }, fn(z)));
+  const cnt = (e) => { const a = byAM && byAM.get(e.a + '|' + e.m); return a ? a.length : 0; };
+  const sect = (title, n, build) => { const d = el('details'); d.open = n > 0 && n <= 60; d.appendChild(el('summary', null, title + ' (' + n + ')')); build(d); host.appendChild(d); };
+  sect('Needs review', V.review.length, (d) => { d.appendChild(el('p', { class: 'hint' }, 'Nothing here was added, and no route was created from it. Each line says why; the research roster entry, if there is one, is unchanged.'));
+    table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'why', label: 'Why' }, { key: 'at', label: 'Saved profile of (UTC)' }],
+      rows(V.review, (z) => ({ terminal: z.terminal, account: z.account, magic: z.magic || '(none visible)', expert: z.expert, host: z.host, why: z.reasons.map(arWhy).join('; '), at: arDate(z.at) })), { tabId: 'auto-review', defKey: 'why', defDir: 'asc', exportName: 'roster_review_list', exportLabel: 'Save the review list (CSV)' }); });
+  sect('New strategies since the research roster (' + ROSTER.updated.slice(0, 10) + ')', V.adds.length, (d) => { d.appendChild(el('p', { class: 'hint' }, 'In the Roster lists from their first saved observation. "Closed orders" is for the dates selected above: zero is expected before the first trade.'));
+    table(d, [{ key: 'role', label: 'Role' }, { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'expert', label: 'Expert' }, { key: 'host', label: 'Chart' }, { key: 'src', label: 'Declared source masters' }, { key: 'first', label: 'First saved' }, { key: 'n', label: 'Closed orders (selection)', num: true }, { key: 'state', label: 'State' }],
+      rows(V.adds, (z) => ({ role: z.role, terminal: tn(z.e), account: z.e.a, magic: z.e.m, expert: z.info.expert, host: z.info.host, src: z.e.src || '', first: arDate(z.info.first), n: cnt(z.e), state: arStateText(z.info.state) })), { tabId: 'auto-new', defKey: 'first', defDir: 'desc', exportName: 'roster_new_strategies', exportLabel: 'Save the list (CSV)' }); });
+  sect('Changed sets (earlier version kept)', V.changes.length, (d) => { table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'field', label: 'What changed' }, { key: 'from', label: 'Roster / earlier' }, { key: 'to', label: 'Saved profile now' }, { key: 'since', label: 'Since (UTC)' }, { key: 'v', label: 'Versions', num: true }],
+    V.changes.flatMap((z, i) => z.info.changes.map((ch, j) => ({ key: i + ':' + j, terminal: tn(z.e), account: z.e.a, magic: z.e.m, field: ch.field, from: ch.from, to: ch.to, since: arDate(z.info.since), v: z.info.versions }))), { tabId: 'auto-changed', defKey: 'since', defDir: 'desc', exportName: 'roster_changed_sets', exportLabel: 'Save the list (CSV)' }); });
+  const det = V.absent.filter((z) => !z.info.registryOnly);
+  sect('Detachments seen by the saved profile', det.length, (d) => { d.appendChild(el('p', { class: 'hint' }, 'Pending = missing from ONE scan (MT4 may not have saved yet). Detached = missing from two consecutive scans. The entry and its history stay in the roster.'));
+    table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'role', label: 'Role' }, { key: 'state', label: 'State' }, { key: 'since', label: 'Missing since (UTC)' }, { key: 'via', label: 'Confirmed by' }],
+      rows(det, (z) => ({ terminal: tn(z.e), account: z.e.a, magic: z.e.m, role: z.role, state: arStateText(z.info.state), since: arDate(z.info.ended), via: z.info.confirmedVia || '–' })), { tabId: 'auto-detached', defKey: 'since', defDir: 'desc', exportName: 'roster_detachments', exportLabel: 'Save the list (CSV)' }); });
+  const reg = V.absent.filter((z) => z.info.registryOnly);
+  sect('Research-roster entries on enrolled terminals that the saved profile does not list', reg.length, (d) => { d.appendChild(el('p', { class: 'hint' }, 'Mostly retired strategies. Their cards say "not in the saved profile"; nothing is removed. Controllers that can hide methods, unreadable charts and partial observations are not listed here (the saved profile cannot settle them).'));
+    table(d, [{ key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'magic', label: 'Magic' }, { key: 'role', label: 'Role' }, { key: 'state', label: 'State' }, { key: 'scan', label: 'Saved profile of (UTC)' }],
+      rows(reg, (z) => ({ terminal: tn(z.e), account: z.e.a, magic: z.e.m, role: z.role, state: arStateText(z.info.state), scan: arDate(z.info.since) })), { tabId: 'auto-registry', defKey: 'terminal', defDir: 'asc', exportName: 'roster_not_in_saved_profile', exportLabel: 'Save the list (CSV)' }); });
+  sect('Installations', V.streams.length, (d) => { table(d, [{ key: 'status', label: 'Read' }, { key: 'terminal', label: 'Terminal' }, { key: 'account', label: 'Account' }, { key: 'machine', label: 'Machine alias' }, { key: 'snaps', label: 'Snapshots', num: true }, { key: 'last', label: 'Newest snapshot (UTC)' }, { key: 'scan', label: 'Last good scan (UTC)' }, { key: 'age', label: 'Scan age', num: true, f: (v) => (Number.isFinite(v) ? arAge(v) : '–') }, { key: 'res', label: 'Last scan result' }, { key: 'why', label: 'Held / note' }],
+    V.streams.map((z) => ({ key: z.key, status: z.status, terminal: ROSTER.pretty[z.terminal] || z.terminal, account: z.account, machine: z.machine_id, snaps: z.snapshots, last: arDate(z.last), scan: arDate(z.lastScan), age: z.ageMinutes, res: z.lastScanStatus ? z.lastScanStatus + (z.lastScanReason ? ': ' + z.lastScanReason : '') + (z.failedAfter ? ' (' + arDate(z.failedAfter) + ')' : '') : (z.status === 'awaiting' ? 'no scan received yet' : '–'), why: [z.heldReason, ...(z.notes || [])].filter(Boolean).join('; ') })), { tabId: 'auto-streams', defKey: 'status', defDir: 'asc', exportName: 'roster_installations', exportLabel: 'Save the list (CSV)' }); });
+  const rej = (ix.rejected || []), un = (ix.unenrolled || []);
+  if (rej.length || un.length || V.notes.length) sect('Files refused, not enrolled, and other notes', rej.length + un.length + V.notes.length, (d) => { const ul = el('ul'); for (const r of rej.slice(0, 40)) ul.appendChild(el('li', null, 'refused ' + r.path + ': ' + r.code)); for (const u of un) ul.appendChild(el('li', null, 'not enrolled, ignored: ' + u.machine_id + ' / ' + u.terminal + ' / ' + u.account + ' (' + u.files + ' file(s))')); for (const n of V.notes) ul.appendChild(el('li', null, n)); d.appendChild(ul); });
+}
+function arFilesPanel(host) {
+  const box = el('div', { class: 'gen-box' }); box.appendChild(el('h2', null, 'Automatic roster (private staging)'));
+  const kv = (k, v) => { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, k)); r.appendChild(el('span', null, v)); box.appendChild(r); };
+  const sw = el('div', { class: 'gen-row' }); sw.appendChild(el('span', { class: 'gen-k' }, 'Switch'));
+  sw.appendChild(toggleBtn('Automatic roster from the saved profiles', AUTOROSTER_ON, (v) => arSetEnabled(v), 'On: strategies attached on enrolled terminals appear from their first saved observation, changed source lists update, detachments and conflicts are listed. Off: the page behaves exactly like the build v161-f (nothing is read, nothing is added).')); box.appendChild(sw);
+  if (!AUTOROSTER_ON) { kv('State', 'off: the research roster of ' + ROSTER.updated + ' is shown exactly as in v161-f'); host.appendChild(box); return; }
+  const man = SOURCE && SOURCE.manifest && SOURCE.manifest.roster, V = AR.view;
+  kv('Manifest', man ? (man.error ? 'the build reports: ' + man.error : man.files + ' snapshot files · ' + man.streams + ' enrolled installations (' + man.observedStreams + ' reporting) · newest observation ' + arDate(man.newestObservedUtc) + ' · newest scan ' + arDate(man.newestScanUtc) + ' UTC · index ' + String(man.indexSha256).slice(0, 12) + '…') : 'the manifest of this generation has no roster block (the build is not writing the sidecar)');
+  if (V && V.on) kv('Result', V.counts.ok + ' of ' + V.counts.streams + ' installations read · ' + V.counts.snapshots + ' snapshots · ' + V.counts.versions + ' versions · ' + V.adds.length + ' new entries · ' + V.changes.length + ' changed sets · ' + V.review.length + ' to review');
+  if (AR.err) kv('Held', AR.err);
+  { const r = el('div', { class: 'gen-row' }); r.appendChild(el('span', { class: 'gen-k' }, 'Test files'));
+    const inp = el('input', { type: 'file', multiple: 'multiple', accept: '.json', style: 'display:none' }); inp.addEventListener('change', async () => { const fs = [...inp.files]; inp.value = ''; if (!fs.length) return; const items = fs.map((f) => ({ name: f.name, readBytes: async () => new Uint8Array(await f.arrayBuffer()) })); await arIngest(items, { source: 'test files', manual: true }); arApply(); render(); });
+    const b = el('button', { type: 'button', class: 'btn small', title: 'Private test: pick mt4dash_roster_index.json and the roster_<hash>.json files of a staged sidecar. They are read in this browser only, never uploaded, and replace the roster of the generation until the next refresh.' }, 'Load a staged sidecar from files…'); b.addEventListener('click', () => inp.click()); r.appendChild(b); r.appendChild(inp); box.appendChild(r); }
+  host.appendChild(box);
+}
+function arInfoRows() {
+  if (!AUTOROSTER_ON) return []; const V = AR.view, man = SOURCE && SOURCE.manifest && SOURCE.manifest.roster;
+  return [['Automatic roster', V && V.on ? 'on · ' + V.counts.ok + ' of ' + V.counts.streams + ' installations read · ' + V.adds.length + ' entries added to the research roster of ' + ROSTER.updated + ', ' + V.changes.length + ' changed sets, ' + V.review.length + ' lines for review (saved-profile evidence only: never trades, routes or verified results)' : 'on, no sidecar in this generation (' + (AR.err || 'the build is not writing one') + ')'],
+    ['Automatic roster generation', V && V.on && V.index ? 'index built ' + V.index.generatedUtc + ' · ' + (man ? 'pinned by the manifest (' + String(man.indexSha256).slice(0, 12) + '…)' : 'not pinned (test files)') : '']];
+}
+function arHeads() { return AUTOROSTER_ON && AR.view && AR.view.on ? ['Saved profile state', 'Saved profile version since (UTC)', 'Saved profile review reasons'] : []; }
+function arCells(e) { if (!(AUTOROSTER_ON && AR.view && AR.view.on)) return []; const a = e._auto; return [a ? arStateText(a.state) + (a.added ? ' (added by the automatic roster)' : '') : '', a ? arDate(a.since) : '', a && a.uncertain ? a.uncertain.map(arWhy).join('; ') : '']; }
+/* ---- Drive: the index changes with every build, a payload is immutable and named by its own SHA-256, so it is downloaded once per browser ---- */
+async function arDriveBytes(f) {
+  const m = /^roster_([0-9a-f]{64})\.json$/i.exec(f.title || ''), ck = m ? 'roster:' + m[1].toLowerCase() : '';
+  const hit = await idb.get(ck || f.id); if (hit && hit.bytes && (ck || hit.modifiedTime === f.modifiedTime)) { perfCount('cacheHit'); return hit.bytes; }
+  perfCount('cacheMiss'); const p = await driveCall('download_file_content', { fileId: f.id });
+  if (!p || typeof p.content !== 'string') throw new Error('unexpected download result');
+  const bytes = b64ToBytes(p.content); perfCount('downloads'); perfCount('bytes', bytes.length);
+  if (!m || RosterEngine.sha256(bytes) === m[1].toLowerCase()) idb.put(ck || f.id, ck ? { bytes } : { modifiedTime: f.modifiedTime, bytes });   // only a payload that matches its own name is remembered
+  return bytes;
+}
+async function arDownload(list, out) {
+  const queue = list.slice();
+  const worker = async () => { while (queue.length) { const f = queue.shift(); const item = { name: f.title, path: 'Google Drive/_DASHBOARD/' + f.title, size: +f.fileSize || 0, bytes: null, id: f.id || '', mtime: f.modifiedTime || '', listed: f.listed || 1 };
+    for (let attempt = 1; attempt <= 3 && !item.bytes; attempt++) { try { item.bytes = await arDriveBytes(f); } catch (e) { if (e && ['needs_reauth', 'server_not_connected', 'selection_required', 'not_in_manifest', 'consent_required', 'blocked_by_policy', 'approval_required'].includes(e.code)) throw e; perfCount('fileRetry'); if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 2500)); } }
+    if (item.bytes) out.push(item); } };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+}
+// two manifests describe the same closed-trade data: same count and the same file list (the build time and the roster block may differ)
+const arSameData = (a, b) => !!a && !!b && a.trades === b.trades && JSON.stringify((a.files || []).map((x) => (typeof x === 'string' ? x : x && x.name)).sort()) === JSON.stringify((b.files || []).map((x) => (typeof x === 'string' ? x : x && x.name)).sort());
