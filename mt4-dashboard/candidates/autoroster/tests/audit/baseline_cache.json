@@ -1,0 +1,17 @@
+{
+  "ps": "7.7.0",
+  "oldRole": "observer",
+  "afterUpgrade": "observer",
+  "afterForcedScan": "master",
+  "upgradeRowsParsed": 0,
+  "priorRows": 3,
+  "postSwapRows": 3,
+  "differentBinary": true,
+  "fullScanDetectedChange": false,
+  "fullScanUsesObsoleteHash": true,
+  "coldCacheFlags": [
+    "controller_map_stale",
+    "magic_unknown"
+  ],
+  "coldCacheRows": 2
+}

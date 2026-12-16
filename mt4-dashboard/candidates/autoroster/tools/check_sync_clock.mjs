@@ -1,5 +1,7 @@
 // The sync clock fixture of the review (checks/sync_clock_fixture.txt) fed to a page's own parser (ingestSync) and health model (buildHealthRows), in several file orders.
-// usage: PLAYWRIGHT_PATH=... node check_sync_clock.mjs <page.html> <fixture.txt> [--expect-regression]
+// usage: PLAYWRIGHT_PATH=... node check_sync_clock.mjs <page.html> <fixture.txt> [--expect-regression] [--switch-off] [--legacy]
+//   --switch-off  the automatic-roster switch is OFF: the corrected sync-health reading must be unchanged (it is not part of that switch)
+//   --legacy      the separate legacy sync reading (v161-f) is chosen in the Files tab: use it with --expect-regression, it must reproduce the earlier page
 import { readFileSync } from 'fs';
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
 const [pagePath, fixturePath] = process.argv.slice(2); const expectRegression = process.argv.includes('--expect-regression');
@@ -10,8 +12,9 @@ const later = {   // a later dated success for just Terminal_2: as its own repor
 };
 const shuffle = (a, seed) => { const r = [...a]; let s = seed; for (let i = r.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) & 0x7fffffff; const j = s % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const orders = [['normal', blocks], ['reversed', [...blocks].reverse()], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ['shuffle' + n, shuffle(blocks, n * 7919)])];
-const switchOff = process.argv.includes('--switch-off');
+const switchOff = process.argv.includes('--switch-off'), legacy = process.argv.includes('--legacy');
 const browser = await chromium.launch(); const ctx0 = await browser.newContext(); if (switchOff) await ctx0.addInitScript(() => { try { localStorage.setItem('mt4dash-autoroster', 'off'); } catch (e) { /* none */ } });
+if (legacy) await ctx0.addInitScript(() => { try { localStorage.setItem('mt4dash-synchealth', 'legacy'); } catch (e) { /* none */ } });
 const page = await ctx0.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto('file://' + pagePath); await page.waitForFunction(() => typeof ingestSync === 'function' && typeof buildHealthRows === 'function');
 const run = (list) => page.evaluate((list) => {

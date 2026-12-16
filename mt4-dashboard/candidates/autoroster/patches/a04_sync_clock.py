@@ -3,7 +3,7 @@
 Regression found in v161-f: buildHealthRows compared the newest "Run" of one PC with another PC's (HOME 09:27:36 against VPS 08:47:14 = "40 minutes") although both are LOCAL clocks with no UTC offset,
 and then hid the failures of the PC it called behind (VPS Terminal_2 and Terminal_9 showed as Inactive, only HOME's two failures were counted). Also, upsertSync let the last report ingested overwrite the run time and
 could not clear a failure once a later success arrived, so the result depended on the order of the files.
-Everything here runs only while the automatic-roster switch is on (AUTOROSTER_ON): with the switch off the v161-f functions run unchanged, so one switch restores the exact v161-f behaviour."""
+The corrections do NOT depend on the automatic-roster switch: they run unless the separate legacy reading (SYNC_FIX = false, Files tab) is chosen, which runs the v161-f functions unchanged. Turning the roster off therefore keeps the corrected sync health."""
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from pe import Patch
@@ -33,7 +33,7 @@ const SYNC_TIE = 5 * 60000;
 const SYNC_CLOCK_SPAN = 28 * 3600000;
 const syncUtcMs = (s) => { const m = /^(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d)(?:\\.\\d+)?Z$/.exec(String(s || '').trim()); return m ? Date.parse(m[1] + 'Z') : NaN; };
 function upsertSync(term, info) {
-  if (!AUTOROSTER_ON) return upsertSyncV161(term, info);   // switch off: exactly v161-f
+  if (!SYNC_FIX) return upsertSyncV161(term, info);   // legacy sync reading: exactly v161-f
   const u = syncUtcMs(info.runUtc), l = parseMT(info.run), status = info.status || 'OK';
   const prev = DB.sync.terminals.get(term);
   if (!prev) { DB.sync.terminals.set(term, { terminal: term, account: info.account || '', status, detail: info.detail || '', profile: info.profile || '', run: info.run || '', runUtc: info.runUtc || '', u, l, reports: 1, older: 0 }); return; }
@@ -58,7 +58,7 @@ function upsertSync(term, info) {
 P.rep("""      if (/^UNMAPPED$/i.test(m[1])) { if (!DB.sync.unmapped.some((u) => u.account === m[2])) DB.sync.unmapped.push({ account: m[2], profile }); }
       else DB.sync.identity.set(m[1], m[2]);""",
 """      if (/^UNMAPPED$/i.test(m[1])) {
-        if (!AUTOROSTER_ON) { if (!DB.sync.unmapped.some((u) => u.account === m[2])) DB.sync.unmapped.push({ account: m[2], profile }); }
+        if (!SYNC_FIX) { if (!DB.sync.unmapped.some((u) => u.account === m[2])) DB.sync.unmapped.push({ account: m[2], profile }); }
         else {
           const o = DB.sync.unmapped.find((u) => u.account === m[2]);
           if (!o) { DB.sync.unmapped.push({ account: m[2], profile }); DB.sync.unmapped.sort((a, b) => (a.account < b.account ? -1 : a.account > b.account ? 1 : 0)); }
@@ -67,7 +67,7 @@ P.rep("""      if (/^UNMAPPED$/i.test(m[1])) { if (!DB.sync.unmapped.some((u) =>
       }
       else DB.sync.identity.set(m[1], m[2]);""", name='unmapped accounts: order independent')
 P.rep("""    upsertSync(logical, { account: field(/^Expected account:\\s*(\\d+)/i) || field(/^Account:\\s*(\\d+)/i), status: field(/^STATUS:\\s*(.+)$/i) || 'OK', detail: field(/^Hint:\\s*(.+)$/i), run: field(/^Run started:\\s*(.+)$/i) });""",
-"""    upsertSync(logical, { account: field(/^Expected account:\\s*(\\d+)/i) || field(/^Account:\\s*(\\d+)/i), status: field(/^STATUS:\\s*(.+)$/i) || 'OK', detail: field(/^Hint:\\s*(.+)$/i), run: field(/^Run started:\\s*(.+)$/i), runUtc: field(/^Run started UTC:\\s*(.+)$/i), profile: AUTOROSTER_ON ? field(/^Sync profile:\\s*(.+)$/i) : '' });""", name='terminal report: UTC stamp and profile')
+"""    upsertSync(logical, { account: field(/^Expected account:\\s*(\\d+)/i) || field(/^Account:\\s*(\\d+)/i), status: field(/^STATUS:\\s*(.+)$/i) || 'OK', detail: field(/^Hint:\\s*(.+)$/i), run: field(/^Run started:\\s*(.+)$/i), runUtc: field(/^Run started UTC:\\s*(.+)$/i), profile: SYNC_FIX ? field(/^Sync profile:\\s*(.+)$/i) : '' });""", name='terminal report: UTC stamp and profile')
 P.rep("""  const profile = field(/^Sync profile:\\s*(.+)$/i), run = field(/^Run:\\s*(.+)$/i);""",
       """  const profile = field(/^Sync profile:\\s*(.+)$/i), run = field(/^Run:\\s*(.+)$/i), runUtc = field(/^Run UTC:\\s*(.+)$/i);""", name='summary: UTC stamp')
 P.rep("""    upsertSync(m[1], { account: m[2], status, profile, run });""", """    upsertSync(m[1], { account: m[2], status, profile, run, runUtc });""", name='summary: pass the UTC stamp')
@@ -78,7 +78,7 @@ P.rep("""  const runOf = (r) => { const sy = DB.sync.terminals.get(r.terminal); 
   const profRun = new Map(); let newestRun = -Infinity;
   for (const r of rows) { const run = runOf(r); if (!Number.isFinite(run)) continue; const k = profOf(r) || r.terminal; if (!(run <= profRun.get(k))) profRun.set(k, run); if (run > newestRun) newestRun = run; }
   for (const r of rows) { const run = profRun.get(profOf(r) || r.terminal); r.syncOld = Number.isFinite(run) && Number.isFinite(newestRun) && newestRun - run > 25 * 60000; r.syncBad = SYNC_BAD(r.sync) && !r.syncOld; }
-""", """  if (!AUTOROSTER_ON) {   // switch off: exactly v161-f
+""", """  if (!SYNC_FIX) {   // legacy sync reading: exactly v161-f
   const runOf = (r) => { const sy = DB.sync.terminals.get(r.terminal); return sy ? parseMT(sy.run) : NaN; };
   const profOf = (r) => { const sy = DB.sync.terminals.get(r.terminal); return sy && sy.profile ? sy.profile : ''; };
   const profRun = new Map(); let newestRun = -Infinity;
@@ -111,7 +111,7 @@ P.rep("""  const runOf = (r) => { const sy = DB.sync.terminals.get(r.terminal); 
 P.rep("""    { key: 'sync', label: 'Sync', render: (td, v, r) => { td.textContent = v || '–'; if (r.syncDetail) td.title = r.syncDetail; } },
     { key: 'todo', label: 'What to do' },""",
 """    { key: 'sync', label: 'Sync', render: (td, v, r) => { td.textContent = v || '–'; if (r.syncDetail) td.title = r.syncDetail; } },
-    ...(AUTOROSTER_ON ? [{ key: 'syncRunText', label: 'Last sync report', render: (td, v, r) => { td.textContent = v || '–'; if (r.syncAge) td.title = r.syncAge; } }] : []),
+    ...(SYNC_FIX ? [{ key: 'syncRunText', label: 'Last sync report', render: (td, v, r) => { td.textContent = v || '–'; if (r.syncAge) td.title = r.syncAge; } }] : []),
     { key: 'todo', label: 'What to do' },""", name='health table: last sync report column')
 P.rep("""  if (r.syncBad) return 'Sync problem: ' + r.sync + '. Run AutoSync again on ' + (r.machine || 'its PC') + '.';""",
       """  if (r.syncBad) return 'Sync problem: ' + r.sync + '. Run AutoSync again on ' + (r.machine || 'its PC') + '.' + (r.syncOld ? ' Its PC has not reported recently.' : '');""", name='advice')
@@ -122,7 +122,7 @@ P.rep("""row('NOT_SYNCING', r.account, '', '', '', '', '', r.terminal + ': ' + r
 # 5. a failure on a terminal that has also been silent for over a day is a stopped or re-logged terminal, not a fresh outage: said in the advice, never used to hide the failure
 P.rep("""    r.idle = !r.syncBad && (r.syncOld || ((Number.isFinite(newestSnap) || Number.isFinite(newestLog)) && quietSnap && quietLog));""",
       """    r.idle = !r.syncBad && (r.syncOld || ((Number.isFinite(newestSnap) || Number.isFinite(newestLog)) && quietSnap && quietLog));
-    r.syncQuiet = AUTOROSTER_ON && r.syncBad && quietSnap && quietLog;""", name='failing and silent')
+    r.syncQuiet = SYNC_FIX && r.syncBad && quietSnap && quietLog;""", name='failing and silent')
 P.rep("""otherwise attach HistoryExporter_AUTOID_v2 to one chart once.';""",
       """otherwise attach HistoryExporter_AUTOID_v2 to one chart once.' + (r.syncQuiet ? ' No snapshot or log for over a day: the terminal has probably stopped or now runs another login, and the AutoSync map still lists this account.' : '');""", name='advice for a silent terminal')
 P.save()

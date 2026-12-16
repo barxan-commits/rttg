@@ -1,0 +1,55 @@
+#FILE: _sync_status.txt
+Sync profile: VPS
+Run: 2026-08-26 23:17:14
+Terminal_2 account=48733632 copied=32 mismatches=0
+Terminal_9 account=48740502 copied=27 mismatches=0
+
+#FILE: _sync_status_HOME.txt
+Sync profile: HOME
+Run: 2026-12-16 09:27:36
+Terminal_8 account=48745453 SOURCE_NOT_DISCOVERED
+Terminal_18 account=48750176 SOURCE_NOT_DISCOVERED
+
+#FILE: _terminal_identity_map_HOME.txt
+MT4_Terminals AUTO-ID map (HOME profile only)
+Updated=2026-12-16 09:27:36
+UNMAPPED | account=48745285
+UNMAPPED | account=48764299
+UNMAPPED | account=48764300
+
+#FILE: _sync_status_VPS.txt
+Sync profile: VPS
+Run: 2026-12-16 08:47:14
+Terminal_2 account=48733632 SOURCE_NOT_DISCOVERED
+Terminal_9 account=48740502 SOURCE_NOT_DISCOVERED
+
+#FILE: _terminal_identity_map_VPS.txt
+MT4_Terminals AUTO-ID map (VPS profile only)
+Updated=2026-12-16 08:47:14
+UNMAPPED | account=48755851
+UNMAPPED | account=48762327
+UNMAPPED | account=48765742
+
+#FILE: Terminal_8/_sync_status.txt
+Logical terminal: Terminal_8
+Expected account: 48745453
+Run started: 2026-12-16 09:27:01
+STATUS: SOURCE NOT DISCOVERED
+
+#FILE: Terminal_18/_sync_status.txt
+Logical terminal: Terminal_18
+Expected account: 48750176
+Run started: 2026-12-16 09:27:01
+STATUS: SOURCE NOT DISCOVERED
+
+#FILE: Terminal_2/_sync_status.txt
+Logical terminal: Terminal_2
+Expected account: 48733632
+Run started: 2026-12-16 08:47:02
+STATUS: SOURCE NOT DISCOVERED
+
+#FILE: Terminal_9/_sync_status.txt
+Logical terminal: Terminal_9
+Expected account: 48740502
+Run started: 2026-12-16 08:47:02
+STATUS: SOURCE NOT DISCOVERED

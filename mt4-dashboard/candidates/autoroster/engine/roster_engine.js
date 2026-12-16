@@ -121,6 +121,8 @@ const RosterEngine = (() => {
   const materialVisible = (r, binary) => keys([r.expert, r.host_symbol, String(r.host_minutes), r.role, r.magic, r.source_server, r.source_account, [...new Set(r.source_magics)].sort(), settingsHash(visibleSettings(r.settings)), binary === undefined ? (r.binary_sha256 || '') : binary]);
   const identityFacts = (r) => keys([r.expert, r.host_symbol, String(r.host_minutes), r.role, r.magic, r.source_server, r.source_account, [...new Set(r.source_magics)].sort()]);
   const msOf = (t) => Date.parse(t.slice(0, 23) + 'Z');
+  // a dated partial observation may be completed in place only when every value it DID record is unchanged: a recorded value that differs is a real settings change
+  const recordedKept = (a, b) => { const sa = visibleSettings(a.settings); return Object.keys(sa).every((k) => b.settings[k] === sa[k]); };
 
   /* ---------------- merge ----------------
      input: snapshots (verified here unless opts.verified); expectedStreams: enrolled stream keys; opts:
@@ -195,8 +197,9 @@ const RosterEngine = (() => {
           if (old && !current.has(key)) {
             const sameEpoch = old.key_id === s.key_id, exNew = r.settings.extra_revision || '', hadBin = !!old.row.binary_sha256, first = !old.key_id && !old.extra;   // first: the earlier observation came from the dated backlog (no opaque revision, no key)
             const changed = materialVisible(old.row, hadBin ? undefined : '') !== materialVisible(r, hadBin ? undefined : '') || (sameEpoch && old.extra !== exNew);
-            if (changed && old.partial && !partialSnap && identityFacts(old.row) === identityFacts(r)) {   // the first complete observation after a dated partial one: the saved values are now recorded in full (the earlier list was a subset), which is not a settings change
+            if (changed && old.partial && !partialSnap && identityFacts(old.row) === identityFacts(r) && recordedKept(old.row, r)) {   // the first complete observation after a dated partial one: the saved values are now recorded in full (the earlier list was a subset), which is not a settings change
               old.rebaselines.push({ at: time, why: 'first complete observation after a dated partial one: the saved values were recorded in full (the earlier list was a subset), not a settings change' });
+              old.rowPartial = old.row; old.completeFrom = time;   // what the dated partial observation recorded stays what it recorded: savedAt() returns it for the instants before this complete one
               old.row = r; old.extra = exNew; old.key_id = s.key_id; old.partial = false; old.uncertainNow = null; old.lastSeen = time; current.set(key, old); continue;
             }
             if (!changed) {
@@ -214,19 +217,26 @@ const RosterEngine = (() => {
           if (!everFirst.has(key)) everFirst.set(key, item.firstSeen);
           versions.push(item); current.set(key, item);
         }
-        const blind = s.rows.some((r) => r.flags.includes('chart_unparsed') || r.flags.includes('partial_evidence'));   // a chart could not be read, or only some strategies are listed: this snapshot proves no absence
+        // only a COMPLETE, fully readable scan can prove an absence: a chart the exporter could not read, or a dated partial list, proves none
+        const unparsedSnap = s.rows.some((r) => r.flags.includes('chart_unparsed')), proves = !unparsedSnap && !partialSnap;
+        const seenKeys = new Set(current.keys()); for (const x of flagged) if (x.key) seenKeys.add(x.key);   // an identity seen in ANY form (saved, or flagged for review) is not absent
         for (const [key, v] of previous) {
           if (current.get(key) === v) continue;
-          if (blind) {
-            if (s.rows.some((r) => r.flags.includes('partial_evidence'))) { current.set(key, v); continue; }   // lists only some strategies: the others keep the state of their own last observation, neither ended nor re-confirmed
+          if (current.has(key)) { v.superseded_at = time; v.reason = 'settings changed'; continue; }   // a valid change is recorded even when another chart of the scan was unreadable: exactly one version stays open
+          if (!proves) {
+            if (partialSnap) { current.set(key, v); continue; }   // lists only some strategies: the others keep the state of their own last observation, neither ended nor re-confirmed
             const why = ['chart_unparsed']; current.set(key, v); (v.uncertain = v.uncertain || []).push({ at: time, reasons: why }); v.uncertainNow = { at: time, reasons: why }; continue;
           }
-          v.superseded_at = time;
-          if (current.has(key)) v.reason = 'settings changed';
-          else { v.reason = 'absent in later saved profile'; v.absence = { at: time, confirmed: false, via: '' }; pendingAbsent.push(v); }
+          v.superseded_at = time; v.reason = 'absent in later saved profile';
+          v.absence = { at: time, confirmed: false, via: '', inventory: s.inventory_hash, semantic: s.semantic_hash || '', cancelled: null }; pendingAbsent.push(v);
         }
-        // an absence still true in a LATER snapshot has been seen by two scans
-        for (let j = pendingAbsent.length - 1; j >= 0; j--) { const v = pendingAbsent[j]; if (v.absence.at !== time && !current.has(v.key)) { v.absence.confirmed = true; v.absence.via = 'a later snapshot'; pendingAbsent.splice(j, 1); } else if (current.has(v.key)) pendingAbsent.splice(j, 1); }
+        // an absence still true in a LATER complete scan has been seen by two independent scans; a return cancels it; an identity found but flagged for review neither confirms nor cancels it
+        for (let j = pendingAbsent.length - 1; j >= 0; j--) {
+          const v = pendingAbsent[j];
+          if (current.has(v.key)) { v.absence.cancelled = { at: time }; pendingAbsent.splice(j, 1); }
+          else if (seenKeys.has(v.key)) { /* found, flagged: stays pending */ }
+          else if (proves && v.absence.at !== time) { v.absence.confirmed = true; v.absence.via = 'a later snapshot'; pendingAbsent.splice(j, 1); }
+        }
         previous = current; lastFlagged = flagged;
       }
       const last = times.get(use[use.length - 1]);
@@ -246,14 +256,21 @@ const RosterEngine = (() => {
     const nowMs = nowUtc ? Date.parse(nowUtc) : NaN;
     for (const [stream, st] of history.streams) {
       const rc = (receipts && receipts.get(stream)) || null;
-      st.lastScan = st.last || ''; st.lastScanStatus = ''; st.lastScanReason = ''; st.confirmedAt = ''; st.failedAfter = '';
+      st.lastScan = st.last || ''; st.lastScanStatus = ''; st.lastScanReason = ''; st.confirmedAt = ''; st.failedAfter = ''; st.receiptNote = '';
       if (rc && utcRE.test(rc.scan_utc || '')) {
-        st.lastScanStatus = rc.status || ''; st.lastScanReason = rc.reason || '';
-        // the age of the evidence is the newest SUCCESSFUL observation: a failed or pending scan is shown, dated, but never refreshes it
-        if ((rc.status === 'unchanged' || rc.status === 'changed') && rc.scan_utc > st.lastScan) st.lastScan = rc.scan_utc;
+        // a receipt is evidence only for the installation it names (the map key), for the inventory it describes, in time order and inside the generation cutoff
+        const future = Number.isFinite(nowMs) && parseUtc(rc.scan_utc) > nowMs + SKEW_MS, older = !!st.last && rc.scan_utc < st.last;
         const same = st.lastSemantic && rc.semantic_hash ? rc.semantic_hash === st.lastSemantic : !!st.lastInventory && rc.inventory_hash === st.lastInventory;
-        if (same && (rc.status === 'unchanged' || rc.status === 'changed') && parseUtc(rc.scan_utc) - parseUtc(st.last) >= CONFIRM_GAP_MS) st.confirmedAt = rc.scan_utc;
-        if ((rc.status === 'failed' || rc.status === 'pending') && (!st.last || rc.scan_utc > st.last)) st.failedAfter = rc.scan_utc;
+        const ok = rc.status === 'unchanged' || rc.status === 'changed';
+        if (future) st.receiptNote = 'a scan receipt is dated after the generation clock: ignored';
+        else if (older) st.receiptNote = 'a scan receipt older than the newest snapshot: ignored';
+        else {
+          st.lastScanStatus = rc.status || ''; st.lastScanReason = rc.reason || '';
+          // the age of the evidence is the newest SUCCESSFUL scan of the inventory the roster shows: a failed or pending scan is shown, dated, but never refreshes it, and neither does a scan of another inventory
+          if (ok && same) { if (rc.scan_utc > st.lastScan) st.lastScan = rc.scan_utc; if (parseUtc(rc.scan_utc) - parseUtc(st.last) >= CONFIRM_GAP_MS) st.confirmedAt = rc.scan_utc; }
+          else if (ok) st.receiptNote = 'a successful scan receipt describes another inventory than the newest snapshot: it neither refreshes nor confirms it';
+          if ((rc.status === 'failed' || rc.status === 'pending') && (!st.last || rc.scan_utc > st.last)) st.failedAfter = rc.scan_utc;
+        }
       }
       st.ageMinutes = Number.isFinite(nowMs) && st.lastScan ? Math.max(0, (nowMs - parseUtc(st.lastScan)) / 60000) : NaN;
     }
@@ -261,7 +278,9 @@ const RosterEngine = (() => {
       const st = history.streams.get(v.stream);
       if (v.superseded_at === null) { v.presence = v.uncertainNow ? 'uncertain' : 'present'; v.confirmedVia = ''; }
       else if (v.reason === 'absent in later saved profile') {
-        const byScan = !v.absence.confirmed && st.confirmedAt && st.confirmedAt > v.absence.at;
+        // a later successful scan confirms an absence only if the snapshot that SHOWED the absence is still the newest state of the stream and the scan describes that very inventory
+        const showing = (v.absence.semantic && st.lastSemantic) ? v.absence.semantic === st.lastSemantic : !!v.absence.inventory && v.absence.inventory === st.lastInventory;
+        const byScan = !v.absence.confirmed && showing && st.confirmedAt && st.confirmedAt > v.absence.at;
         v.confirmedVia = v.absence.confirmed ? v.absence.via : byScan ? 'a later successful scan' : '';
         v.presence = v.absence.confirmed || byScan ? 'detached' : 'detach_pending';
       } else { v.presence = 'superseded'; v.confirmedVia = ''; }
@@ -272,7 +291,8 @@ const RosterEngine = (() => {
   /* ---------------- a saved version in force at a UTC instant: evidence of the last observation only ---------------- */
   function savedAt(history, key, utc) {
     valid(utcRE.test(utc) && Number.isFinite(parseUtc(utc)), 'utc', 'need UTC with seven fractional digits');
-    return history.versions.find((v) => v.key === key && utc >= v.observed_from && (!v.superseded_at || utc < v.superseded_at)) || null;
+    const v = history.versions.find((x) => x.key === key && utc >= x.observed_from && (!x.superseded_at || utc < x.superseded_at)) || null;
+    return v && v.rowPartial && v.completeFrom && utc < v.completeFrom ? Object.assign({}, v, { row: v.rowPartial }) : v;   // before its first complete observation a version shows only what the dated partial observation recorded
   }
 
   /* ---------------- the roster of one generation ----------------
@@ -310,26 +330,30 @@ const RosterEngine = (() => {
           }
           try { s = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); verifySnapshot(s); }
           catch (e) { if (!meta || !meta.machine_id) valid(false, 'payload', 'unreadable roster payload: ' + e.message); markMissing(meta, e.code || 'invalid', 'listed snapshot is not valid: ' + e.message); continue; }
-          if (meta && meta.machine_id && (streamOf(s) !== keys([meta.machine_id, meta.terminal, meta.server, meta.account]) || (meta.observed_utc && meta.observed_utc !== s.observed_utc))) { markMissing(meta, 'index_mismatch', 'file content does not match its index entry'); continue; }
           cache.set(sha, s);
         }
+        if (meta && meta.machine_id && (streamOf(s) !== keys([meta.machine_id, meta.terminal, meta.server, meta.account]) || (meta.observed_utc && meta.observed_utc !== s.observed_utc))) { markMissing(meta, 'index_mismatch', 'file content does not match its index entry'); continue; }
         snapshots.push(s);
       }
       // append-only: a file the previous state used must still be listed, or its stream is held at that point
+      const lostFiles = [], lostMeta = new Map();
       if (previous && Array.isArray(previous.files)) for (const sha of previous.files) {
         if (seen.has(sha)) continue;
         const meta = previous.fileMeta && previous.fileMeta.get(sha);
         valid(meta && meta.stream, 'history', 'lost roster history');   // a file that cannot be tied to a stream cannot be held per stream: the previous roster stays
         held.push({ stream: meta.stream, time: meta.time, code: 'history', text: 'a roster file used before is no longer listed' });
         if (!missing.has(meta.stream) || meta.time < missing.get(meta.stream)) missing.set(meta.stream, meta.time);
+        lostFiles.push(sha); lostMeta.set(sha, meta);   // carried into the next generation: a lost file is lost until it is listed again
       }
       const history = mergeHistory(snapshots, expected, { readUtc, verified: true, missing });
       for (const p of history.held) held.push(p);
       const receipts = new Map(), rwarn = [];
-      for (const r of (roster.receipts || [])) { try { verifyReceipt(r); receipts.set(keys([r.machine_id, r.terminal, r.server, r.account]), r); } catch (e) { rwarn.push({ stream: '', time: '', code: 'receipt', text: e.message }); } }
+      for (const r of (roster.receipts || [])) { try { verifyReceipt(r); const k = keys([r.machine_id, r.terminal, r.server, r.account]), o = receipts.get(k); if (!o || r.scan_utc >= o.scan_utc) receipts.set(k, r); } catch (e) { rwarn.push({ stream: '', time: '', code: 'receipt', text: e.message }); } }
       for (const p of rwarn) held.push(p);
       presence(history, receipts, readUtc);
-      const state = { files: [...seen], fileMeta, history, receipts, readUtc, held, enrolled: expected, indexTime: roster.generatedUtc || '' };
+      for (const [stream, st] of history.streams) if (st.receiptNote) held.push({ stream, time: st.last || '', code: 'receipt', text: (st.terminal || stream) + ': ' + st.receiptNote });
+      for (const [sha, m] of lostMeta) fileMeta.set(sha, m);
+      const state = { files: [...seen, ...lostFiles], fileMeta, lost: lostFiles, history, receipts, readUtc, held, enrolled: expected, indexTime: roster.generatedUtc || '' };
       return { accepted: true, state, warnings: held.map((h) => h.text), held };
     } catch (e) {
       return { accepted: false, state: previous, warnings: ['Roster update held. ' + e.message], held: [{ stream: '', time: '', code: e.code || 'error', text: e.message }] };
