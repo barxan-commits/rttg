@@ -1,0 +1,12 @@
+# ROSTER_CONTROLLER_MAPS.proposed.txt - PROPOSED, NOT REVIEWED, NOT APPLIED.
+# Candidate method lists from the review package (Controller_candidates.csv, status "candidate mapping only, confirm from build and tickets").
+# A line takes effect only when the exporter finds ROSTER_CONTROLLER_MAPS.txt (this file renamed, with the leading "# " removed from the lines you approve) next to Export-SavedRoster.ps1,
+# AND the account, the expert name and the SHA-256 of the compiled .ex4 on that terminal all match. A different build is never expanded with an old map.
+# Format:  <account> | <expert name> | <sha256 of the .ex4> | <magic>,<magic>,...  [| note]
+# The on-disk hash does not prove which binary is loaded: confirm the build, its inputs and the tickets before you approve a line.
+
+# 48761286 | Matrix_Protected_T30_P333_DEMO | 5083cf1c29d4aaf640f1937fc236806c3661ac285d239702be5a6abc0e878c35 | 261122101,261122102,261122103,261122104,261122105,261122107,261122161,261122162,261122163,261122164,261122165,261122166,261122167,261122168,261122169,261122170,261122171,261122172,261122173 | candidate only (terminal T30)
+# 48765667 | P410_T44_Matrix_Master_DEMO | c7ec555ebb5fdd07ea816687260a050eb46e2c2e0b1a40398848c864d3d2d98e | 261122101,261122102,261122103,261122104,261122105,261122107,261122161,261122162,261122163,261122164,261122165,261122166,261122167,261122168,261122169,261122170,261122171,261122172,261122173 | candidate only (terminal T44)
+# 48763186 | Matrix_MX307B_v2_101_P401_DEMO | d0d00f4244f67ec5cbe2fe88eb59736501c64899205da75dd8a2e4ef46f4e012 | 261122301,261122302,261122304,261122305,261122307,261122361,261122362,261122363,261122364,261122365,261122366,261122367,261122368,261122369,261122370,261122371,261122372,261122373 | candidate only (terminal T34)
+# 48765147 | Matrix_Gold_D_P400_DEMO | 03a955ee417b475d45bade97dc73ab2bb62deef5dea8819e842d74e43f646f0b | 261208920 | candidate only (terminal T40)
+# 48766388 | P417_T45_MatrixF_Master_DEMO | 2c8e96f908f752838669567e83dfa0eceb973a45da02bc11fe5f70bbef7ac2ce | 261213601,261213602,261213603,261213604,261213605,261213606,261213607,261213608,261213609,261213610,261213611,261213612,261213613 | candidate only (terminal T45)

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Adds the roster sidecar step to the staged builder (d7e33ec0...). Additive only: three insertions, nothing removed or changed.
-Usage: make_builder.py <Build-DashboardData.staged.ps1> <output>"""
+Usage: make_builder.py <Build-DashboardData.staged.ps1> <output> [--any-base]
+--any-base (tests only) skips the hash check so that the SAME additive lines can be applied to the deployed builder, which runs end to end on Linux with the synthetic tree."""
 import sys, hashlib
 src, out = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 BASE = 'd7e33ec0498149e18b325e03447d4e163ff3bb03e6966c5d60648151805a2afb'
-assert hashlib.sha256(raw).hexdigest() == BASE, 'unexpected base builder: ' + hashlib.sha256(raw).hexdigest()
+assert '--any-base' in sys.argv or hashlib.sha256(raw).hexdigest() == BASE, 'unexpected base builder: ' + hashlib.sha256(raw).hexdigest()
 nl = '\r\n' if b'\r\n' in raw else '\n'
 bom = raw.startswith(b'\xef\xbb\xbf')
 text = (raw[3:] if bom else raw).decode('utf-8')

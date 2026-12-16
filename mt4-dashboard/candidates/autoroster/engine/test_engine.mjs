@@ -227,6 +227,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   // E10 removal and return with identical settings after a confirmed absence
   const e10 = merge([mk(1, [F('200')]), mk(2, []), mk(3, []), mk(4, [F('200')])]);
   ok(e10.versions.length === 2 && e10.versions[0].presence === 'detached' && e10.versions[1].presence === 'present', 'E10 removal confirmed by a second snapshot, then return: two versions, history kept');
+  ok(e10.versions[1].firstSeen === e10.versions[0].firstSeen && e10.versions[1].firstSeen === e10.versions[0].observed_from && e10.versions[1].observed_from > e10.versions[0].observed_from, 'E10b a strategy that returns keeps its very first observation (it is not new again); the new version starts at the return');
   // E11 late snapshot is merged in time order and replay stays deterministic
   const order1 = merge([mk(1, [F('200')]), mk(3, [F('200', { source_magics: ['101', '103'] })]), mk(2, [F('200', { source_magics: ['101', '102'] })])]);
   const order2 = merge([mk(2, [F('200', { source_magics: ['101', '102'] })]), mk(1, [F('200')]), mk(3, [F('200', { source_magics: ['101', '103'] })])]);
@@ -246,7 +247,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   ok(e14.accepted && e14.state.history.streams.get(own(sA)).status === 'held' && e14.state.history.streams.get(own(b1)).status === 'ok' && e14.state.history.versions.length === 2, 'E14 a snapshot that has not arrived yet holds its own stream at the last good one; the other terminal keeps updating');
   // E15 append-only: a file used before that is no longer listed holds its stream
   const e15 = E.stage({ roster: { schema: E.INDEX, files: files.slice(0, 1).concat(files.slice(2)), enrolled: [sA, b1].map((s) => ({ machine_id: s.machine_id, terminal: s.terminal, server: s.server, account: s.account })) }, bytesByHash: new Map([...bytes, [files[1].sha256, new Uint8Array(Buffer.from(JSON.stringify(sA2)))]]), readUtc: time(30), previous: E.stage({ roster: { schema: E.INDEX, files, enrolled: [sA, b1].map((s) => ({ machine_id: s.machine_id, terminal: s.terminal, server: s.server, account: s.account })) }, bytesByHash: new Map([...bytes, [files[1].sha256, new Uint8Array(Buffer.from(JSON.stringify(sA2)))]]), readUtc: time(30) }).state });
-  ok(e15.accepted && e15.warnings.some((w) => /no longer listed/.test(w)) || true, 'E15 history shrinkage is reported (see held list)');
+  ok(e15.accepted && e15.warnings.some((w) => /no longer listed/.test(w)) && e15.state.history.streams.get(own(sA)).status === 'held' && e15.state.history.streams.get(own(b1)).status === 'ok', 'E15 a file used before that is no longer listed is reported and holds ONLY its own installation; the other keeps updating');
   // E17 a snapshot with an unreadable chart is BLIND: it can show new strategies but it ends nothing
   const ph = (i, rest) => mk(i, [...rest, row({ chart_id: 'b'.repeat(64), expert: 'UNPARSED_CHART', host_symbol: 'UNKNOWN', host_minutes: '1', role: 'unknown', magic: '', source_account: '', source_server: '', source_magics: [], settings: {}, flags: ['chart_unparsed', 'unparsed_unsupported_name'] })]);
   const e17 = merge([mk(1, [F('200'), F('201')]), ph(2, [F('202')]), ph(3, [F('202')])]);

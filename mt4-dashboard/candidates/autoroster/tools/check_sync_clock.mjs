@@ -10,7 +10,9 @@ const later = {   // a later dated success for just Terminal_2: as its own repor
 };
 const shuffle = (a, seed) => { const r = [...a]; let s = seed; for (let i = r.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) & 0x7fffffff; const j = s % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const orders = [['normal', blocks], ['reversed', [...blocks].reverse()], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ['shuffle' + n, shuffle(blocks, n * 7919)])];
-const browser = await chromium.launch(); const page = await (await browser.newContext()).newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+const switchOff = process.argv.includes('--switch-off');
+const browser = await chromium.launch(); const ctx0 = await browser.newContext(); if (switchOff) await ctx0.addInitScript(() => { try { localStorage.setItem('mt4dash-autoroster', 'off'); } catch (e) { /* none */ } });
+const page = await ctx0.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto('file://' + pagePath); await page.waitForFunction(() => typeof ingestSync === 'function' && typeof buildHealthRows === 'function');
 const run = (list) => page.evaluate((list) => {
   Object.assign(DB, { trades: [], snaps: new Map(), open: [], openMeta: new Map(), status: new Map(), accounts: new Map(), files: [], health: [], sync: { terminals: new Map(), identity: new Map(), unmapped: [] } });

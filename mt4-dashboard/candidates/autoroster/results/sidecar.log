@@ -1,0 +1,13 @@
+PASS S0 two snapshots were published by the hook from a changing synthetic profile
+   block: {"schema":"mt4.roster.manifest.v1","index":"mt4dash_roster_index.json","indexSha256":"5ee282c2c0451bf25402eec862b502530db1a857f8bc55d4b0d9eb0d34461eee","files":2,"streams":2,"observedStreams":1,"newestObservedUtc":"2026-12-16T18:22:03.1200437Z","newestScanUtc":"2026-12-16T18:22:03.1402234Z","rejected":0,"unenrolled":0,"generatedUtc":"2026-12-16T18:22:03Z"}
+   index: files=2 enrolled=2 receipts=1 rejected=0 []
+PASS S1 the index lists both snapshots, both enrolled installations and the one receipt
+PASS S2 every payload is the published snapshot byte for byte and is named by its own SHA-256
+PASS S3 the manifest block pins the index by SHA-256 and counts files, enrolled and observed streams
+PASS S4 a second build with the same inputs rewrites nothing (identical index bytes, no file touched)
+PASS S5 tampered, extra-field, incomplete, future, truncated, bad-time and BOM files are refused with their code; the two good files stay
+PASS S6 valid files from an installation nobody enrolled are counted and ignored, never promoted into the generation
+PASS S7 a receipt with an unknown status is refused
+PASS S8 without an enrolment file nothing is written and the block says why
+PASS S9 an immutable payload is not rewritten
+PASS S10 a snapshot whose rows carry no settings (unreadable chart, partial observation) is accepted

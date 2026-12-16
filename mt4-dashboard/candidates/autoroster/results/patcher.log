@@ -1,0 +1,3 @@
+PASS HOME: the patched copy is byte-identical to the generated copy (84f968b80f1e2c96)
+PASS VPS: the patched copy is byte-identical to the generated copy (29b4bdecb347a2b0)
+patcher OK

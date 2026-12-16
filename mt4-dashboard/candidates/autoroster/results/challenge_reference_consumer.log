@@ -1,0 +1,18 @@
+REPRODUCED      C1 expert name with parentheses (allowed by exporter) rejects the whole generation 
+                  mergeHistory threw: invalid chart
+REPRODUCED      C2 one invalid/missing stream freezes every other stream 
+                  mergeHistory threw for ALL streams: invalid IDs or flags
+REPRODUCED      C2b one enrolled stream without a snapshot yet freezes all 
+                  threw: missing stream
+REPRODUCED      C3 snapshot 90 s ahead of the builder clock holds the WHOLE roster 
+                  Roster update held. observation ahead of staging read
+REPRODUCED      C4 collector label switch (HOME to pc) for the same installation is a hard conflict 
+                  threw: multiple installations for one account
+REPRODUCED      C5 lost HMAC key makes every chart look like changed settings (no rebaseline label) 
+                  versions=4 superseded as "settings changed"=2; no field distinguishes a key rotation
+REPRODUCED      C6 a single scan without the chart ends the version immediately (no second-scan confirmation) 
+                  superseded_at=2026-12-16T10:02:00.0000000Z reason=absent or ambiguous in later saved profile
+REPRODUCED      C7 a transient duplicate magic ends the saved version as "absent or ambiguous" 
+                  versions for magic 200: 2; first ended as "absent or ambiguous in later saved profile" at 2026-12-16T10:02:00.0000000Z; second starts 2026-12-16T10:03:00.0000000Z
+REPRODUCED      C8 the review list repeats the same exception once per stored snapshot 
+                  magic 400 appears 4 times for 4 snapshots (changes none)

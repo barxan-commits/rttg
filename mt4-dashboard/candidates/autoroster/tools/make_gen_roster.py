@@ -1,7 +1,8 @@
 """Derive a replay generation R from a real frozen generation: the same trade files (symlinks), plus the roster sidecar files the builder wrote, plus a new manifest that carries the
 "roster" block. Nothing of the source generation is modified. Replay only: the roster files are added to the listing under synthetic Drive ids.
-usage: python3 -I make_gen_roster.py <src_gen_dir> <dst_gen_dir> <sidecar_dir> <roster_block.json> <manifest_modifiedTime> [--no-block]
---no-block writes the roster files into the listing but leaves the manifest without a roster block (what an old builder next to new files looks like)."""
+usage: python3 -I make_gen_roster.py <src_gen_dir> <dst_gen_dir> <sidecar_dir> <roster_block.json> <manifest_modifiedTime> [--no-block] [--generated <utc>]
+--no-block writes the roster files into the listing but leaves the manifest without a roster block (what an old builder next to new files looks like).
+--generated <utc> gives the manifest a new generatedUtc / generatedAt (a real build stamps every run, also a run that found no new trades)."""
 import hashlib, json, os, shutil, sys
 src, dst, side, blockf, mtime = sys.argv[1:6]
 noblock = '--no-block' in sys.argv
@@ -11,6 +12,10 @@ man_rec = next(r for r in L['records'] if r['title'] == 'mt4dash_manifest.json')
 man = json.loads(open(src + '/files/mt4dash_manifest.json', encoding='utf-8-sig').read())
 block = json.load(open(blockf, encoding='utf-8-sig'))
 if not noblock: man['roster'] = block
+if '--generated' in sys.argv:
+    from datetime import datetime, timedelta
+    g = sys.argv[sys.argv.index('--generated') + 1]
+    man['generatedUtc'] = g; man['generatedAt'] = (datetime.strptime(g, '%Y-%m-%dT%H:%M:%SZ') + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')
 body = json.dumps(man, indent=4).encode('utf-8')
 open(dst + '/files/mt4dash_manifest.json', 'wb').write(body)
 for r in L['records']:

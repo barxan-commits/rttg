@@ -14,6 +14,10 @@ run exporter "$PWSH" -NoProfile -File "$HERE/producer/Test-SavedRoster.ps1"
 run sync_hook "$PWSH" -NoProfile -File "$HERE/sync/Test-SyncHook.ps1"
 run sidecar "$PWSH" -NoProfile -File "$HERE/builder/Test-RosterSidecar.ps1" -KeepOutput "$TMP/dash"
 run pipeline node "$HERE/engine/test_pipeline.mjs" "$TMP/dash" "$PWSH" "$HERE/builder/Roster-Sidecar.ps1" "$TMP"
+run patcher bash "$HERE/sync/test_patcher.sh" "$PWSH" "$HERE" "$HERE/../../tools"
+mkdir -p "$TMP/beq/base" "$TMP/beq/roster" && cp "$HERE/../../Build-DashboardData.ps1" "$TMP/beq/base/" && python3 -I "$HERE/builder/make_builder.py" "$TMP/beq/base/Build-DashboardData.ps1" "$TMP/beq/roster/Build-DashboardData.ps1" --any-base > /dev/null && cp "$HERE/builder/Roster-Sidecar.ps1" "$TMP/beq/roster/" && run builder_equiv bash "$HERE/builder/test_builder_equiv.sh" "$PWSH" "$TMP/beq/base/Build-DashboardData.ps1" "$TMP/beq/roster/Build-DashboardData.ps1" "$HERE/../../Compare-DashboardOutputs.ps1" "$HERE/../../tools/make_sample_data.py" "$TMP/beq_work"
+run page_build bash "$HERE/patches/build_autoroster.sh" "$HERE/../reliability/index.html" "$TMP/index.html"
+run page_syntax node "$HERE/page/syntax_check.mjs" "$HERE/page/autoroster_page.js" "$HERE/engine/roster_engine.js"
 if [ -n "${ZIP_DIR:-}" ]; then run challenge_reference_consumer node "$HERE/challenge/challenge_codex.mjs" "$ZIP_DIR"; fi
 rm -rf "$TMP"
 exit $status

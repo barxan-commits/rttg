@@ -9,7 +9,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[1-9][0-9]{0,11}$')][string]$Account,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_. -]{0,79}$')][string]$Server,
     [switch]$PrivateDemoStaging,
-    [switch]$FullCheck
+    [switch]$FullCheck,
+    [string]$ControllerMapFile = ''     # reviewed controller maps (owner-approved); default: ROSTER_CONTROLLER_MAPS.txt next to this script, absent = no map
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -17,7 +18,7 @@ if (!$PrivateDemoStaging) { throw 'Only authorized private demo fixtures or demo
 $utf = New-Object System.Text.UTF8Encoding($false)
 $lf = [char]10
 $schema = 'mt4.roster.snapshot.v1'
-$exporterVersion = '1.2'
+$exporterVersion = '1.3'
 
 function Get-HashText([string]$Text) {
     $hash = [Security.Cryptography.SHA256]::Create()
@@ -263,6 +264,70 @@ function Write-Receipt([string]$Status,[string]$Reason,[string]$InvHash,[string]
     Write-NewJson $receiptFile $r $true
 }
 
+# A controller whose method magic numbers are NOT in its saved inputs cannot be expanded from the profile. The owner can approve a map after review; it is bound to the account, the expert name AND the
+# SHA-256 of the compiled .ex4 on disk, so a replaced binary is never expanded with an old map (the rows stay held and say so). One line per controller, '#' starts a comment:
+#     <account> | <expert name> | <sha256 of the .ex4> | <magic>,<magic>,...  [| free note]
+# A line with any unreadable field is ignored as a whole. A map never creates a trade, a route or a result: it only names the strategies the saved profile is attached to.
+function Get-SettingNames($Settings) {
+    # rows read back from the local cache carry their settings as an object, fresh rows as an ordered dictionary; an empty one has no member to enumerate under strict mode
+    if ($Settings -is [Collections.IDictionary]) { return @($Settings.Keys | ForEach-Object { [string]$_ }) }
+    return @($Settings.PSObject.Properties | ForEach-Object { $_.Name })
+}
+function Get-SettingValue($Settings,[string]$Name) {
+    if ($Settings -is [Collections.IDictionary]) { return [string]$Settings[$Name] }
+    return [string]$Settings.PSObject.Properties[$Name].Value
+}
+function Get-SettingsHash($Settings) {
+    [string[]]$ks=@(Get-SettingNames $Settings)
+    [Array]::Sort($ks,[StringComparer]::Ordinal)
+    return Get-HashText (@(foreach ($field in $ks) { "$field=$(Get-SettingValue $Settings $field)" }) -join $lf)
+}
+function Read-ControllerMaps {
+    $out=@()
+    $file=$ControllerMapFile
+    if (!$file) { $file=Join-Path $PSScriptRoot 'ROSTER_CONTROLLER_MAPS.txt' }
+    if (!([IO.File]::Exists($file))) { return $out }
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        $t=$line.Trim()
+        if (!$t -or $t.StartsWith('#')) { continue }
+        $p=@($t -split '\s*\|\s*')
+        if ($p.Count -lt 4 -or $p[0] -notmatch '^[1-9][0-9]{0,11}$' -or $p[1] -notmatch '^[A-Za-z0-9_][A-Za-z0-9_. ()-]{0,119}$' -or $p[2] -notmatch '^[0-9a-f]{64}$') { continue }
+        $parts=@($p[3] -split '\s*,\s*')
+        $good=@($parts | Where-Object { $_ -match '^[1-9][0-9]{0,9}$' -and [long]$_ -le 2147483647 })
+        if (!$good.Count -or $good.Count -ne $parts.Count) { continue }
+        $m=@($good | Sort-Object { [long]$_ } -Unique)
+        $out += [pscustomobject]@{ Account=$p[0]; Expert=$p[1]; Sha=$p[2]; Magics=$m; Id=(Get-HashText "$($p[0])|$($p[1])|$($p[2])|$($m -join ',')").Substring(0,12) }
+    }
+    return $out
+}
+function Expand-ControllerMaps([array]$Rows) {
+    $maps=@(Read-ControllerMaps)
+    if (!$maps.Count) { return $Rows }
+    return @(foreach ($r in $Rows) {
+        if ($r.role -eq 'master' -and !$r.magic -and (@($r.flags) -contains 'magic_unknown')) {
+            $named=@($maps | Where-Object { $_.Account -ceq $Account -and $_.Expert -ceq $r.expert })
+            $bound=@($named | Where-Object { $r.binary_sha256 -and $_.Sha -ceq $r.binary_sha256 })
+            if ($bound.Count -eq 1) {
+                foreach ($m in $bound[0].Magics) {
+                    $c=$r.PSObject.Copy()
+                    $c.magic=[string]$m
+                    $c.flags=@($r.flags | Where-Object { $_ -cne 'magic_unknown' })
+                    $st=[ordered]@{}
+                    foreach ($k in (Get-SettingNames $r.settings)) { $st[$k]=Get-SettingValue $r.settings $k }
+                    $st['controller_map']=$bound[0].Id
+                    $c.settings=$st
+                    $c.settings_hash=Get-SettingsHash $st
+                    $c
+                }
+            } else {
+                if ($bound.Count -gt 1) { $r.flags=@(@($r.flags)+@('controller_map_conflict') | Sort-Object -Unique) }
+                elseif ($named.Count) { $r.flags=@(@($r.flags)+@('controller_map_stale') | Sort-Object -Unique) }
+                $r
+            }
+        } else { $r }
+    })
+}
+
 $root=Get-SafeDirectory $DataDirectory
 $dest=Get-SafeDirectory $StageDirectory
 $sep=[string][IO.Path]::DirectorySeparatorChar
@@ -346,6 +411,7 @@ try {
         }
         Add-Member -InputObject $r -NotePropertyName binary_sha256 -NotePropertyValue $bh -Force
     }
+    $rows=@(Expand-ControllerMaps $rows)
     $counts=@{}
     foreach ($r in $rows) { if ($r.magic) { $counts[$r.magic] = [int]$counts[$r.magic]+1 } }
     foreach ($r in $rows) { if ($r.magic -and $counts[$r.magic] -gt 1) { $r.flags=@($r.flags)+@('duplicate_magic') } }

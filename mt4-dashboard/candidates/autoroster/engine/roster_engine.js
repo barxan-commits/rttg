@@ -175,7 +175,7 @@ const RosterEngine = (() => {
       if (stop) { st.status = 'held'; st.heldAt = stop; }
       if (!use.length) continue;
       let previous = new Map(), lastFlagged = [];
-      const pendingAbsent = [];
+      const pendingAbsent = [], everFirst = new Map();   // everFirst: identity -> its very first saved observation, kept across an absence (a strategy that returns is not new)
       for (let i = 0; i < use.length; i++) {
         const time = use[i], s = times.get(time), current = new Map(), counts = new Map(), flagged = [];
         for (const r of s.rows) if (r.magic) counts.set(r.magic, 1 + (counts.get(r.magic) || 0));
@@ -210,7 +210,8 @@ const RosterEngine = (() => {
           if (current.has(key)) continue;   // the same identity twice in one snapshot is flagged above; never reached for a saved row
           const item = { key, stream, role: r.role, magic: r.magic, server: s.server, account: s.account, terminal: s.terminal, machine_id: s.machine_id, observed_from: time, superseded_at: null, reason: null, state: 'saved only',
             row: r, extra: r.settings.extra_revision || '', key_id: s.key_id, partial: partialSnap, lastSeen: time, rebaselines: [], uncertain: null, uncertainNow: null, absence: null,
-            declared_sources: r.source_magics.map((m) => keys([r.source_server, r.source_account, m])), firstSeen: old ? old.firstSeen : time, previous: old ? old.observed_from : null };
+            declared_sources: r.source_magics.map((m) => keys([r.source_server, r.source_account, m])), firstSeen: old ? old.firstSeen : (everFirst.get(key) || time), previous: old ? old.observed_from : null };
+          if (!everFirst.has(key)) everFirst.set(key, item.firstSeen);
           versions.push(item); current.set(key, item);
         }
         const blind = s.rows.some((r) => r.flags.includes('chart_unparsed') || r.flags.includes('partial_evidence'));   // a chart could not be read, or only some strategies are listed: this snapshot proves no absence

@@ -94,7 +94,8 @@ export async function openStaged({ page: pagePath, gen, out, pageCap = 20, maxHe
       },
     };
   });
-  if (initScript) await ctx.addInitScript({ content: initScript });   // runs before the page's own scripts on every load of this context (load benchmarks: phase timers, long-task and heap sampling)
+  const initEff = initScript || (process.env.STAGE_INIT_SCRIPT ? readFileSync(process.env.STAGE_INIT_SCRIPT, 'utf8') : null);   // STAGE_INIT_SCRIPT: a file whose text runs before the page's own scripts (e.g. the automatic-roster switch set to off)
+  if (initEff) await ctx.addInitScript({ content: initEff });   // runs before the page's own scripts on every load of this context (load benchmarks: phase timers, long-task and heap sampling)
   const t0 = Date.now();
   await page.goto('file://' + pagePath);
   if (noWait) return { browser, ctx, page, calls, errs, saved, serve, getPlan: () => ({ plan, byId }), switchGen, close: () => browser.close() };   // the caller drives and times the loads itself

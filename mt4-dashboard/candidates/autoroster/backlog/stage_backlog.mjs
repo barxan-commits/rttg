@@ -71,7 +71,7 @@ for (const d of delta) {
   const f = filterInputs(inputOf.get(key));
   const r = rowOf(d.terminal + '|' + d.chart, d.expert, d.host_symbol, d.host_minutes, d.profile_role, d.magic, src, [], f.settings);
   if (!layer1.has(d.account)) layer1.set(d.account, []); layer1.get(d.account).push(r);
-  (d.action === 'review_version' ? expected.changes : expected.adds).push({ account: d.account, magic: d.magic, role: d.profile_role, action: d.action, labelDiff: d.expert_label_diff === '1', sourceDiff: d.source_set_diff === '1', prior: d.prior_expert });
+  (d.action === 'review_version' ? expected.changes : expected.adds).push({ account: d.account, magic: d.magic, role: d.profile_role, action: d.action, labelDiff: d.expert_label_diff === '1', sourceDiff: d.source_set_diff === '1', prior: d.prior_expert, expert: d.expert, src: src ? src.magics : [], srcAccount: src ? src.account : '' });
 }
 const layer2 = new Map();                                   // account -> flagged rows of the dry run
 for (const q of queue) {

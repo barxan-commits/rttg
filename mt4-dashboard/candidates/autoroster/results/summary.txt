@@ -1,0 +1,21 @@
+== engine
+TOTAL 85 passed
+== exporter
+PASS M6 two different reviewed lines for one build are a conflict: nothing is expanded
+== sync_hook
+PASS H19 a published file is never overwritten, not even by a different local copy of the same name
+== sidecar
+PASS S10 a snapshot whose rows carry no settings (unreadable chart, partial observation) is accepted
+== pipeline
+TOTAL 6 passed
+== patcher
+patcher OK
+== builder_equiv
+BUILDER EQUIVALENCE PASSED
+== page_build
+candidate: 9ca077879aae14fa447a548935843646df4b454efd060c30af6e072b31afefbb  2365314 bytes
+== page_syntax
+syntax ok 78144 chars
+== challenge_reference_consumer
+                  magic 400 appears 4 times for 4 snapshots (changes none)
+RUN_ALL DONE rc=0

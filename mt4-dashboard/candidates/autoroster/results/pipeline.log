@@ -1,0 +1,7 @@
+PASS P1 the page engine accepts the index and every file the PowerShell pipeline produced, with nothing held
+PASS P2 the changed saved profile became two dated versions of the same fader
+PASS P3 an expert name with brackets travelled exporter -> hook -> sidecar -> engine
+PASS P4 one stream has a snapshot and a receipt, the enrolled VPS stream is "awaiting"
+PASS P5 the PowerShell validator of the build and the page engine accept and refuse the same 32 files
+PASS P6 the files that must pass do pass in both (unchanged real file, brackets in a name, no optional fields)
+TOTAL 6 passed

@@ -157,6 +157,43 @@ try {
     $s=& $export @params
     $ph=@((Get-Latest).rows | Where-Object { $_.flags -contains 'unparsed_unfinished_chart' })
     Assert-Roster ($s.changed -and $ph.Count -eq 1 -and @((Get-Latest).rows | Where-Object { $_.magic -eq '200' }).Count -eq 1) 'truncated chart is a flagged placeholder; the other charts are still reported (the consumer treats such a snapshot as blind for absences)'
+    # an edited .set file on disk has no effect until MT4 applies it: only the saved profile is read
+    $presets=Join-Path $root 'MQL4\Presets'; [void][IO.Directory]::CreateDirectory($presets)
+    [IO.File]::WriteAllLines((Join-Path $presets 'Example_Fader.set'),@('InpMagicNumber=999','InpLotMultiplier=9.0'))
+    $snapsBefore=@(Get-Snapshots).Count
+    $s=& $export @params
+    Assert-Roster (!$s.changed -and @(Get-Snapshots).Count -eq $snapsBefore -and !([IO.File]::ReadAllText(@(Get-Snapshots)[-1].FullName).Contains('999'))) 'X1 an edited .set file on disk is not read: only the saved profile counts'
+    # reviewed controller maps: a controller whose method magics are not in its saved inputs is expanded only with an owner-approved map bound to the account, the expert name AND the compiled build
+    $mapFile=Join-Path $base 'controller_maps.txt'; $mp=@{}; foreach ($k in $params.Keys) { $mp[$k]=$params[$k] }; $mp['ControllerMapFile']=$mapFile
+    $sha=[Security.Cryptography.SHA256]::Create()
+    function Get-Sha([byte[]]$b) { [BitConverter]::ToString($sha.ComputeHash($b)).Replace('-','').ToLowerInvariant() }
+    New-ExampleChart 'chart20' 'Example_Matrix_Controller' @('InpNote=no magic number here')
+    $ex4=Join-Path $experts 'Example_Matrix_Controller.ex4'; [IO.File]::WriteAllBytes($ex4,[byte[]](1..60)); $build1=Get-Sha ([byte[]](1..60))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($ctl.Count -eq 1 -and $ctl[0].magic -eq '' -and $ctl[0].flags -contains 'magic_unknown' -and $ctl[0].binary_sha256 -eq $build1) 'M1 a controller without a reviewed map stays one held row (magic unknown)'
+    [IO.File]::WriteAllLines($mapFile,@('# reviewed 2026-12-16',"100001 | Example_Matrix_Controller | $build1 | 703,701,702 | test map"))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($s.changed -and $ctl.Count -eq 3 -and (($ctl | ForEach-Object { $_.magic } | Sort-Object) -join ',') -eq '701,702,703' -and @($ctl | Where-Object { @($_.flags).Count -ne 0 }).Count -eq 0 -and $ctl[0].settings.controller_map -match '^[0-9a-f]{12}$') 'M2 a reviewed map bound to the account, name and build expands the controller into its method magics (no flag, map id recorded)'
+    [IO.File]::WriteAllBytes($ex4,[byte[]](61..130))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($s.changed -and $ctl.Count -eq 1 -and $ctl[0].flags -contains 'controller_map_stale' -and $ctl[0].flags -contains 'magic_unknown') 'M3 a replaced binary is never expanded with the old map: held again and labelled stale'
+    [IO.File]::WriteAllBytes($ex4,[byte[]](1..60))
+    [IO.File]::WriteAllLines($mapFile,@("100002 | Example_Matrix_Controller | $build1 | 701,702,703"))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($ctl.Count -eq 1 -and $ctl[0].flags -contains 'magic_unknown' -and !($ctl[0].flags -contains 'controller_map_stale')) 'M4 a map approved for another account is not applied'
+    [IO.File]::WriteAllLines($mapFile,@("100001 | Example_Matrix_Controller | $build1 | 701,abc,703"))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($ctl.Count -eq 1 -and $ctl[0].flags -contains 'magic_unknown') 'M5 a map line with an unreadable magic is ignored as a whole'
+    [IO.File]::WriteAllLines($mapFile,@("100001 | Example_Matrix_Controller | $build1 | 701,702","100001 | Example_Matrix_Controller | $build1 | 701,702,703"))
+    $s=& $export @mp
+    $ctl=@((Get-Latest).rows | Where-Object { $_.expert -eq 'Example_Matrix_Controller' })
+    Assert-Roster ($ctl.Count -eq 1 -and $ctl[0].flags -contains 'controller_map_conflict') 'M6 two different reviewed lines for one build are a conflict: nothing is expanded'
+    $sha.Dispose()
     if ($WriteExample) {
         [IO.File]::Copy($snapFile,(Join-Path $PSScriptRoot 'Sample.snapshot.json'),$true)
     }

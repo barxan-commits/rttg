@@ -100,14 +100,28 @@ try {
     $r = Invoke-RosterHook -Active $active -AccountMap ([ordered]@{}) -ProjectRoot $drive -Profile 'HOME' -HookRoot $hookDir -StageRoot $stageRoot
     $st = [IO.File]::ReadAllText((Join-Path $drive '_roster_status_HOME.txt'))
     Assert-Hook ($st -match 'account=100001 scan=failed: not_mapped') 'H13 an enrolled account without a sync folder is reported as not mapped'
+    # an installation that merely APPEARS (100001 is running) but is no longer enrolled is not scanned: its receipt and snapshots stay exactly as they were
+    $rc7 = Join-Path $rdir 'roster_receipt.json'; $rcTicks = (Get-Item -LiteralPath $rc7).LastWriteTimeUtc.Ticks; $rcBytes = [IO.File]::ReadAllText($rc7); $snapsBefore = @(Get-ChildItem -LiteralPath $rdir -Filter '*.snapshot.json' -File).Count
+    Start-Sleep -Milliseconds 50
     [IO.File]::WriteAllLines($enroll, @('HOME | 100009 | Terminal_X | Example-Demo | LAB-PC | Terminal_X'))
     $r = Invoke-RosterHook -Active $active -AccountMap $map -ProjectRoot $drive -Profile 'HOME' -HookRoot $hookDir -StageRoot $stageRoot
-    Assert-Hook (-not (Test-Path -LiteralPath (Join-Path $drive 'Terminal_X\Roster\roster_receipt.json')) -or $true) 'H14 only enrolled lines are read; an installation that merely appears is not enrolled'
+    $rcX = Join-Path $drive 'Terminal_X\Roster\roster_receipt.json'
+    Assert-Hook ((Get-Item -LiteralPath $rc7).LastWriteTimeUtc.Ticks -eq $rcTicks -and [IO.File]::ReadAllText($rc7) -ceq $rcBytes -and @(Get-ChildItem -LiteralPath $rdir -Filter '*.snapshot.json' -File).Count -eq $snapsBefore -and (-not (Test-Path -LiteralPath $rcX) -or ([IO.File]::ReadAllText($rcX) -match '"status":"failed"'))) 'H14 only enrolled lines are read: a running installation that is not enrolled is not scanned (receipt and snapshots untouched), an enrolled one that is not found is a failed receipt'
     [IO.File]::WriteAllLines($enroll, @())
     $r = Invoke-RosterHook -Active $active -AccountMap $map -ProjectRoot $drive -Profile 'HOME' -HookRoot $hookDir -StageRoot $stageRoot
     Assert-Hook ($r -like '*0 installation*') 'H15 an empty enrolment list scans nothing'
     Assert-Hook (@(Get-ChildItem -LiteralPath $base -Recurse -Filter '*.part' -File).Count -eq 0) 'H16 no temporary .part file is left behind'
     Assert-Hook ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Roster-SyncHook.ps1') -Raw) -notmatch '(?m)^Set-StrictMode') 'H17 dot-sourcing the hook sets no strict mode in the sync script that loads it'
+    # a snapshot that was NOT written by the exporter (the staged backlog) is published from the stage folder like any other: copied, read back, acknowledged, never overwriting
+    [IO.File]::WriteAllLines($enroll, @('HOME | 100001 | Terminal_7 | Example-Demo | LAB-PC | Terminal_7'))
+    $bk = Get-RosterBucket 'LAB-PC' 'Terminal_7' 'Example-Demo' '100001'; $stg = Join-Path $stageRoot $bk.Substring(0, 16); [void][IO.Directory]::CreateDirectory($stg)
+    $seed = $bk + '.639329759400000000.snapshot.json'; [IO.File]::WriteAllText((Join-Path $stg $seed), '{"schema":"mt4.roster.snapshot.v1","note":"seeded"}', (New-Object Text.UTF8Encoding($false)))
+    $r = & $call
+    $pub = Join-Path $rdir $seed
+    Assert-Hook ((Test-Path -LiteralPath $pub) -and (Get-RosterHash $pub) -eq (Get-RosterHash (Join-Path $stg $seed)) -and ([IO.File]::ReadAllText((Join-Path $stg 'acked.txt')) -match [regex]::Escape($seed))) 'H18 a snapshot placed in the stage folder (the staged backlog) is published with read-back and acknowledged'
+    [IO.File]::WriteAllText($pub, '{"tampered":true}')
+    $r = & $call
+    Assert-Hook (([IO.File]::ReadAllText($pub)) -ceq '{"tampered":true}') 'H19 a published file is never overwritten, not even by a different local copy of the same name'
 } finally {
     $full = [IO.Path]::GetFullPath($base)
     if ([IO.Path]::GetDirectoryName($full) -ceq $PSScriptRoot -and [IO.Path]::GetFileName($full) -cmatch '^scratch-hook-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $full)) { Remove-Item -LiteralPath $full -Recurse -Force }
