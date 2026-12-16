@@ -47,14 +47,31 @@ export function tradeFile(rows) {
   return gzipSync(Buffer.from(lines.join('\n') + '\n', 'utf8'));
 }
 
+/* ---------- open positions: open_now.csv.gz (the snapshot rows the build selected) and the build's own record of what it selected per account ---------- */
+const OHEAD = 'account,ticket,machine_label,terminal_label,campaign,type,lots,symbol,open_time,open_price,last_sl,last_tp,magic,comment,base_comment,mfe_points,mae_points,last_seen,profit,swap,commission';
+export function openFile(rows) {
+  const lines = [OHEAD];
+  for (const t of rows) {
+    const o = { machine: 'LAB', terminal: 'Terminal_7', type: 'BUY', lots: 0.1, symbol: 'XAUUSD', profit: 0, swap: 0, commission: 0, comment: '', ...t };
+    lines.push([o.account, o.ticket, o.machine, o.terminal, 'MT4_TERMINALS', o.type, o.lots, o.symbol, mt(o.openTime), '2000.00', '', '', o.magic, o.comment, o.comment, 0, 0, mt(o.lastSeen), o.profit, o.swap, o.commission].join(','));
+  }
+  return gzipSync(Buffer.from(lines.join('\n') + '\n', 'utf8'));
+}
+// what the staged builder writes into the manifest: one record per account for the snapshot it selected (a flat account has rows: 0)
+export function openBlock(records, over = {}) {
+  return { schema: 'mt4.open.selection.v1', accounts: records.length, flat: records.filter((r) => !r.rows).length, records: records.map((r) => ({ machine: 'LAB', terminal: 'Terminal_7', collector: '2.1', runId: 'run-' + r.account, trailer: true, status: r.rows ? 'positions' : 'flat', ...r })), ...over };
+}
+
 /* ---------- a Drive-like generation folder: connector_listing.json + files/ (what tools/verify/stage_drive.mjs serves) ---------- */
-export function writeGen({ dir, folder = 'SYNTHETIC_FOLDER', generatedUtc, modified, trades, side = null, noRosterBlock = false, extra = {} }) {
+export function writeGen({ dir, folder = 'SYNTHETIC_FOLDER', generatedUtc, modified, trades, side = null, noRosterBlock = false, extra = {}, openRows = null, open = null }) {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(path.join(dir, 'files'), { recursive: true });
   const byAcc = new Map(); for (const t of trades) { const k = t.account; if (!byAcc.has(k)) byAcc.set(k, []); byAcc.get(k).push(t); }
   const names = [], put = (name, bytes) => { writeFileSync(path.join(dir, 'files', name), bytes); };
   for (const [acc, rows] of byAcc) { const n = 'trades_' + acc + '_2026-12.csv.gz'; put(n, tradeFile(rows)); names.push(n); }
+  if (openRows) { put('open_now.csv.gz', openFile(openRows)); names.push('open_now.csv.gz'); }
   const manifest = { generatedAt: generatedUtc.replace('T', ' ').replace('Z', ''), generatedUtc, builder: 'synthetic', machine: 'LAB', projectRoot: 'synthetic', extraFolders: [], trades: trades.length, logDays: 3, sources: {}, files: names.slice(), ...extra };
   if (side && !noRosterBlock) manifest.roster = side.block;
+  if (open) manifest.open = open;
   const mb = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
   const recs = [], order = [], rec = (title, bytes, mime, mtime) => { const id = 'SYN' + sha256(Buffer.from(title)).slice(0, 30); recs.push({ id, title, mimeType: mime, modifiedTime: mtime, fileSize: String(bytes.length), parentId: folder, trashed: false, owner: '(owner)', readOnly: false, capabilities: { canAddChildren: false, canEdit: false, canMoveItemWithinDrive: false, canTrash: false }, resourceUri: 'googledrive://file/' + id, etag: sha256(bytes).slice(0, 16) }); order.push(id); };
   for (const n of names) rec(n, readFileSync(path.join(dir, 'files', n)), 'application/x-gzip', modified);

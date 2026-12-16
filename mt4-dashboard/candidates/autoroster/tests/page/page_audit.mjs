@@ -4,7 +4,7 @@
 // run against the pinned v162-a; the same assertions are ported here against the real page, with the same ids.
 import path from 'path';
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs';
-import { R, ACCOUNT, stamp, master, fade, blind, snap, sidecar, writeGen, pageWithRoster, registry, entryMaster, entryFader, mt } from './lib/world.mjs';
+import { R, ACCOUNT, stamp, master, fade, blind, snap, sidecar, writeGen, pageWithRoster, registry, entryMaster, entryFader, mt, openBlock } from './lib/world.mjs';
 import { openStaged, openFolder, folderRefresh, openManual, chooseFiles, refresh, state, waitIdle, sleep, copyDir, filesOf } from './lib/driver.mjs';
 
 const [pagePath, scratch, outFile = path.join(process.argv[3] || '.', 'page_audit_results.json')] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -25,7 +25,7 @@ const emptyReg = { masters: [], faders: [], copiers: [], history: [], pretty: {}
 // ordinary closed trades: a master trade and the fader copy of it (the ticket is in the comment)
 const plainTrades = (n = 3) => { const rows = []; for (let i = 0; i < n; i++) { const o = T0 + i * 3600000; rows.push({ account: ACCOUNT, ticket: String(2060000000 + i), magic: '101', comment: 'MASTER', openTime: o, closeTime: o + 600000, net: 5 + i }); rows.push({ account: ACCOUNT, ticket: String(2060100000 + i), magic: '200', comment: 'MP T7 #' + (2060000000 + i), openTime: o + 2000, closeTime: o + 601000, net: 2 }); } return rows; };
 let genNo = 0;
-const gen = (name, side, trades = plainTrades(), extra = {}) => writeGen({ dir: path.join(scratch, 'gens', name), generatedUtc: extra.generatedUtc || '2026-12-16T10:00:00Z', modified: extra.modified || '2026-12-16T10:00:05.000Z', trades, side, noRosterBlock: extra.noRosterBlock });
+const gen = (name, side, trades = plainTrades(), extra = {}) => writeGen({ dir: path.join(scratch, 'gens', name), generatedUtc: extra.generatedUtc || '2026-12-16T10:00:00Z', modified: extra.modified || '2026-12-16T10:00:05.000Z', trades, side, noRosterBlock: extra.noRosterBlock, openRows: extra.openRows || null, open: extra.open || null });
 const pageFor = (name, reg) => pageWithRoster(pagePath, path.join(scratch, 'pages', name + '.html'), reg);
 mkdirSync(path.join(scratch, 'pages'), { recursive: true });
 const open = (name, reg, g, opts = {}) => openStaged({ page: pageFor(name, reg), gen: g.dir, out: path.join(scratch, 'out', name), log: () => {}, viewport: { width: 1500, height: 900 }, paging: null, ...opts });
@@ -203,6 +203,45 @@ await scenario('F-labels', async () => {
   check('failed-refresh-pinned-label', [false, true, true], [s.info.some((r) => r.includes('pinned by the manifest')), s.info.some((r) => r.includes('not accepted')), s.info.some((r) => r.includes('not pinned (test files'))], s.err + ' || ' + s.info.join(' || '));
   check('F-labels-stage-not-attached-to-the-new-generation', true, s.forGen !== s.genKey, 'the roster on screen is not the sidecar of the data on screen, and the page says so: ' + s.forGen + ' vs ' + s.genKey);
   check('F-labels-says-so', true, s.info.some((r) => r.includes('NOT the sidecar of the data shown')), s.info.join(' || '));
+  await S.close();
+});
+
+// ======================================================================= Fix 8: open positions - what the build selected per account (flat, missing, stale), closed tickets in the open inventory
+await scenario('F8-open-evidence', async () => {
+  const ACCS = { flat: '300003', ghost: '300004', missing: '300005', stale: '300006', behind: '300007', flatButRows: '300008', rowsButNone: '300009' };
+  const closed = (acc, n = 1) => { const rows = []; for (let i = 0; i < n; i++) rows.push({ account: acc, ticket: acc + '000' + (i + 1), magic: '900', comment: 'MASTER', openTime: T0 + i * 3600000, closeTime: T0 + i * 3600000 + 600000, net: 3 }); return rows; };
+  const trades = [...plainTrades(2), ...Object.values(ACCS).flatMap((acc) => closed(acc, 2))];
+  const NEWEST = Date.parse('2026-12-16T09:55:00Z');
+  const openRow = (acc, ticket, magic, last) => ({ account: acc, ticket, magic, comment: 'live', openTime: last - 3600000, lastSeen: last, profit: 7 });
+  const rows = [openRow(ACCOUNT, '2070000001', '200', NEWEST - 300000), openRow(ACCOUNT, '2070000002', '101', NEWEST - 300000),
+    openRow(ACCS.ghost, ACCS.ghost + '0001', '900', NEWEST), openRow(ACCS.ghost, ACCS.ghost + '0002', '900', NEWEST),
+    openRow(ACCS.stale, '2070000003', '900', Date.parse('2026-12-15T03:00:00Z')), openRow(ACCS.behind, '2070000004', '900', Date.parse('2026-12-16T06:00:00Z')),
+    openRow(ACCS.flatButRows, '2070000005', '900', NEWEST)];
+  const rec = (account, written, nRows, over = {}) => ({ account, file: 'open_' + account + '_QuantOpenSnap_open_now.csv', written: mt(written), rows: nRows, ...over });
+  const records = [rec(ACCOUNT, NEWEST - 300000, 2), rec(ACCS.flat, NEWEST, 0), rec(ACCS.ghost, NEWEST, 2), rec(ACCS.stale, Date.parse('2026-12-15T03:00:00Z'), 1), rec(ACCS.behind, Date.parse('2026-12-16T06:00:00Z'), 1),
+    rec(ACCS.flatButRows, NEWEST, 0), rec(ACCS.rowsButNone, NEWEST, 3)];
+  const withRec = gen('f8_with', null, trades, { openRows: rows, open: openBlock(records) });
+  const without = gen('f8_without', null, trades, { openRows: rows });
+  const probe = (S) => S.page.evaluate(() => { const ev = openEvidence(), by = {}; for (const x of ev.accounts.values()) by[x.account] = { state: x.state, stale: x.stale, behind: x.behind, rows: x.rows, ghost: x.ghost };
+    const csv = exceptionsCsv().split(/\r?\n/).filter(Boolean).slice(1).map((l) => l.split(',')[0]).filter((t) => /^OPEN_/.test(t)); const cnt0 = {}; for (const t of csv) cnt0[t] = (cnt0[t] || 0) + 1; const cnt = Object.fromEntries(Object.entries(cnt0).sort());
+    const snap = (a) => { const r = rosOpenSnap(a); return r.evidence + '/' + r.state; };
+    return { by, present: ev.selection.present, openRows: DB.open.length, ghost: DB.openGhost, ghostTickets: (DB.openGhostRows || []).map((g) => g.account + '|' + g.ticket).sort(), csv: cnt, snaps: { flat: snap('300003'), ghost: snap('300004'), missing: snap('300005'), stale: snap('300006'), behind: snap('300007'), rowsAcc: snap('100001') },
+      audit: (typeof auditFindings === 'function' ? [] : []) , accounts: DB.accounts.size }; });
+  let S = await open('f8_with', emptyReg, withRec);
+  let r = await probe(S);
+  check('F8-records-present', true, r.present);
+  check('F8-states-are-distinct', { '100001': 'rows', '300003': 'flat', '300004': 'ghost', '300005': 'missing', '300006': 'rows', '300007': 'rows', '300008': 'unclear', '300009': 'unclear' },
+    Object.fromEntries(Object.entries(r.by).map(([k, v]) => [k, v.state])), 'positions / explicit zero / every row already closed / no snapshot / stale / behind / record says flat but the file has rows / record says 3 rows but the file has none');
+  check('F8-flat-is-not-missing', ['flat', 'missing'], [r.by['300003'].state, r.by['300005'].state]);
+  check('F8-stale-and-behind-flags', { '300006': [true, false], '300007': [false, true], '100001': [false, false] }, { '300006': [r.by['300006'].stale, r.by['300006'].behind], '300007': [r.by['300007'].stale, r.by['300007'].behind], '100001': [r.by['100001'].stale, r.by['100001'].behind] }, '30 h behind = stale; 3 h 55 min behind = behind; the newest are neither');
+  check('F8-closed-ticket-stays-excluded-and-is-counted', [2, ['300004|3000040001', '300004|3000040002'], 5], [r.ghost, r.ghostTickets, r.openRows], 'the 2 reappearing tickets are excluded from the open inventory (5 = 2 + 1 + 1 + 1 live positions) and listed by ticket');
+  check('F8-exceptions-export', { OPEN_RECORD_MISMATCH: 2, OPEN_ROW_ALREADY_CLOSED: 2, OPEN_SNAPSHOT_MISSING: 1, OPEN_SNAPSHOT_STALE: 1 }, r.csv);
+  check('F8-roster-treats-flat-as-a-known-snapshot', ['flat/current', 'ghost/current', 'missing/unknown', 'rows/stale'].join(), [r.snaps.flat, r.snaps.ghost, r.snaps.missing, r.snaps.stale].join(), 'a flat account has a dated snapshot (zero is a figure); a missing one is unknown, never zero; a stale one keeps its positions out of the figures');
+  await S.close();
+  // an older builder: no records at all -> the page behaves like v161-f (no flat/missing claim, nothing invented)
+  S = await open('f8_without', emptyReg, without); r = await probe(S);
+  check('F8-no-records-no-claims', [false, { '300003': 'unknown', '300005': 'unknown', '300004': 'unknown', '100001': 'rows' }, {}], [r.present, { '300003': r.by['300003'].state, '300005': r.by['300005'].state, '300004': r.by['300004'].state, '100001': r.by['100001'].state }, Object.fromEntries(Object.entries(r.csv).filter(([k]) => k !== 'OPEN_ROW_ALREADY_CLOSED'))], 'without the build record the page cannot tell flat from missing, and says "no evidence"');
+  check('F8-ghost-rows-still-excluded-without-records', [2, 5], [r.ghost, r.openRows]);
   await S.close();
 });
 console.log('done'); writeFileSync(outFile, JSON.stringify({ tests: reports.length, failed: reports.filter((r) => r.verdict === 'FAIL').length, reports }, null, 1));

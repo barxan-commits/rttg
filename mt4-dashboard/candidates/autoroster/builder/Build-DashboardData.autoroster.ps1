@@ -579,6 +579,7 @@ namespace Mt4DashV2 {
     // Keep this reader separate. A valid #END can describe a flat account with no data rows.
     sealed class OpenSnapshot {
       internal string Account, FileName;
+      internal string Run = "", Tag = "", Machine = "", Terminal = "";   // AutoRoster: what the manifest says about the selected snapshot
       internal DateTime At;
       internal bool HasTrailer;
       internal List<string[]> Rows = new List<string[]>();
@@ -590,7 +591,8 @@ namespace Mt4DashV2 {
       string tag = id.Groups[2].Value;
       bool legacy = tag == "" || tag == "2" || tag == "201" || tag == "202" || tag == "203";
       OpenSnapshot snap = new OpenSnapshot();
-      snap.Account = id.Groups[1].Value; snap.FileName = name;
+      snap.Account = id.Groups[1].Value; snap.FileName = name; snap.Tag = tag;
+      { Match nm = Regex.Match(name, @"^([^_]+)_(.+)_" + snap.Account + @"(?:_QuantV[0-9]+)?_open_now\.csv$", RegexOptions.IgnoreCase); if (nm.Success) { snap.Machine = nm.Groups[1].Value; snap.Terminal = nm.Groups[2].Value; } }
       Dictionary<string, int> header = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
       Dictionary<string, bool> tickets = new Dictionary<string, bool>();
       using (StreamReader sr = OpenText(path)) {
@@ -613,7 +615,7 @@ namespace Mt4DashV2 {
                 count != snap.Rows.Count || !Regex.IsMatch(r[4], @"^[0-9]+_" + snap.Account + "$") ||
                 !DateTime.TryParseExact(r[6], "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out snap.At))
               throw new InvalidDataException("invalid #END count, run account or written timestamp");
-            snap.HasTrailer = true;
+            snap.HasTrailer = true; snap.Run = r[4];
             continue;
           }
           if (r.Length < columns.Length || (r.Length > columns.Length && ix[13] < 0))
@@ -634,7 +636,10 @@ namespace Mt4DashV2 {
     }
 
     // Validate before the first output is published. Do not silently fall back to obsolete positions.
+    // AutoRoster: one record per account for the snapshot the build selected (flat accounts included): account, machine, terminal, file, collector tag, run id, written, rows, trailer 1/0
+    public static List<string[]> OpenSelected = new List<string[]>();
     public static List<string[]> SelectOpen(string[] files) {
+      OpenSelected.Clear();
       if (files == null || files.Length == 0) throw new InvalidDataException("no open snapshot files discovered");
       SortedDictionary<string, OpenSnapshot> best = new SortedDictionary<string, OpenSnapshot>(StringComparer.Ordinal);
       Dictionary<string, bool> conflict = new Dictionary<string, bool>();
@@ -667,6 +672,7 @@ namespace Mt4DashV2 {
         Log.Add("open selected account=" + s.Account + " rows=" + s.Rows.Count + (s.HasTrailer ? " written=" : " legacy_last_seen=") +
                 s.At.ToString("yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture) + " file=" + s.FileName);
         all.AddRange(s.Rows);
+        OpenSelected.Add(new string[] { s.Account, s.Machine, s.Terminal, s.FileName, s.Tag, s.Run, s.At.ToString("yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture), s.Rows.Count.ToString(CultureInfo.InvariantCulture), s.HasTrailer ? "1" : "0" });
       }
       return all;
     }
@@ -1155,6 +1161,17 @@ $manifest = [ordered]@{
   files       = @($produced)
 }
 if ($rosterBlock) { $manifest['roster'] = $rosterBlock }
+# AutoRoster (private staging): the open snapshot the build SELECTED for every account, flat accounts included (a valid #END with zero rows is an explicit zero, not a missing file).
+# Only with the roster switch, and only when this builder has the open-snapshot selection (the staged builder); nothing else in the output changes.
+if ($rosterBlock) {
+  try {
+    $selField = [Mt4DashV2.Builder].GetField('OpenSelected')
+    if ($selField) {
+      $selRecs = @($selField.GetValue($null) | ForEach-Object { [ordered]@{ account = $_[0]; machine = $_[1]; terminal = $_[2]; file = $_[3]; collector = $_[4]; runId = $_[5]; written = $_[6]; rows = [int]$_[7]; trailer = ($_[8] -eq '1'); status = $(if ([int]$_[7] -eq 0) { 'flat' } else { 'positions' }) } })
+      if ($selRecs.Count) { $manifest['open'] = [ordered]@{ schema = 'mt4.open.selection.v1'; accounts = $selRecs.Count; flat = @($selRecs | Where-Object { $_.status -eq 'flat' }).Count; records = $selRecs } }
+    }
+  } catch { $manifest['open'] = [ordered]@{ schema = 'mt4.open.selection.v1'; error = 'open selection records failed: ' + $_.Exception.Message } }
+}
 $json = $manifest | ConvertTo-Json -Depth 4
 [void][Mt4DashV2.Builder]::WriteIfChanged((Join-Path $OutDir 'mt4dash_manifest.json'), [System.Text.UTF8Encoding]::new($false).GetBytes($json))
 
