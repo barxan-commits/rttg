@@ -4,7 +4,7 @@
 // run against the pinned v162-a; the same assertions are ported here against the real page, with the same ids.
 import path from 'path';
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs';
-import { R, ACCOUNT, stamp, master, fade, blind, snap, sidecar, writeGen, pageWithRoster, registry, entryMaster, entryFader, mt, openBlock } from './lib/world.mjs';
+import { R, ACCOUNT, stamp, master, fade, blind, snap, sidecar, writeGen, pageWithRoster, registry, entryMaster, entryFader, mt, openBlock, statementFile } from './lib/world.mjs';
 import { openStaged, openFolder, folderRefresh, openManual, chooseFiles, refresh, state, waitIdle, sleep, copyDir, filesOf } from './lib/driver.mjs';
 
 const [pagePath, scratch, outFile = path.join(process.argv[3] || '.', 'page_audit_results.json')] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -281,6 +281,29 @@ await scenario('F7-sync-accounts', async () => {
     finally { DB.sync = keep; SYNC_FIX = fixKeep; } }, { ts: [[guardOwn, 'Terminal_8/_sync_status.txt']] });
   check('F7-label-mismatch-in-the-terminal-report-is-a-failure', ['LABEL MISMATCH - NO FILES COPIED', true], [guard2.sync, guard2.bad]);
   await S.close();
+});
+
+// ======================================================================= recovery rehearsal: the closed trades of an account the sync never mapped come in as a statement file, next to a generation
+await scenario('F9-recovery', async () => {
+  const REC = '48745285', g1 = gen('f9_g1', sidecar([a], { generatedUtc: stamp(100) }), plainTrades(3));
+  const rec = (i, net, magic = '716001') => ({ account: REC, ticket: String(2050245600 + i), magic, comment: 'GH6[sl]', openTime: T0 + i * 3600000, closeTime: T0 + i * 3600000 + 240000, net });
+  const base = [rec(1, 0.5), rec(2, -0.25, '716006'), rec(3, 1.5), rec(4, 0.25, '716006')];
+  const stmt = 'HOME_Terminal_16_' + REC + '_QuantV205_DetailedStatementLive.csv';
+  const M = await openManual({ page: pageFor('f9', emptyReg) });
+  const per = () => M.page.evaluate((acc) => { const by = {}; for (const t of DB.trades) { const o = by[t.account] || (by[t.account] = { n: 0, net: 0 }); o.n++; o.net = Math.round((o.net + t.net) * 100) / 100; } return { by, total: DB.trades.length, conflicts: (typeof CONFLICTS !== 'undefined' ? CONFLICTS.length : -1), term: (DB.accounts.get(acc) || {}).terminal || '', routes: DB.trades.filter((t) => t.account === acc).map((t) => { const s = srcOf(t); return s ? 'assigned' : ''; }).join('') }; }, REC);
+  await chooseFiles(M, g1.dir, filesOf(g1.dir)); const before = await per();
+  writeFileSync(path.join(g1.dir, 'files', stmt), statementFile(base));
+  await chooseFiles(M, g1.dir, [...filesOf(g1.dir).filter((n) => n !== stmt), stmt]); const after = await per();
+  const others = (o) => JSON.stringify(Object.entries(o.by).filter(([k]) => k !== REC));
+  check('F9-recovery-accounts-stay-apart', [before.total + 4, others(before), { n: 4, net: 2 }, 'Terminal_16'], [after.total, others(after), after.by[REC], after.term], 'the four recovered tickets are their own account; every other account has the same trades and the same net as before');
+  check('F9-recovery-assigns-nothing-to-a-master', '', after.routes, 'recovered tickets of unmapped accounts are shown as closed trades only: no master, no route is assigned');
+  writeFileSync(path.join(g1.dir, 'files', stmt), statementFile([...base, rec(3, 7.5)]));    // the same ticket twice with different nets: nothing is averaged or merged
+  await chooseFiles(M, g1.dir, [...filesOf(g1.dir).filter((n) => n !== stmt), stmt]); const dup = await per();
+  check('F9-recovery-conflicting-duplicate-is-one-ticket-and-a-reported-conflict', [4, 1], [dup.by[REC].n, dup.conflicts], JSON.stringify(dup.by[REC]));
+  writeFileSync(path.join(g1.dir, 'files', stmt), statementFile([...base, rec(3, 1.5)]));    // the same ticket twice with the same values: counted once
+  await chooseFiles(M, g1.dir, [...filesOf(g1.dir).filter((n) => n !== stmt), stmt]); const same = await per();
+  check('F9-recovery-identical-duplicate-is-counted-once', [4, 0], [same.by[REC].n, same.conflicts], JSON.stringify(same.by[REC]));
+  await M.close();
 });
 console.log('done'); writeFileSync(outFile, JSON.stringify({ tests: reports.length, failed: reports.filter((r) => r.verdict === 'FAIL').length, reports }, null, 1));
 process.exit(reports.some((r) => r.verdict === 'FAIL') ? 1 : 0);

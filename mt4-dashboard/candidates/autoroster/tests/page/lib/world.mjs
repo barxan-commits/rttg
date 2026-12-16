@@ -57,6 +57,20 @@ export function openFile(rows) {
   }
   return gzipSync(Buffer.from(lines.join('\n') + '\n', 'utf8'));
 }
+// a collector statement (QuantV205 DetailedStatementLive, source LIVE_TRACKER): the file a terminal that the sync never mapped would hand over for a recovery
+const SHEAD = 'source,collector_version,machine_label,terminal_label,campaign,account,account_currency,server,ticket,open_time,close_time,type,lots,symbol,digits,point_size,open_price,close_price,initial_sl,initial_tp,last_seen_sl,last_seen_tp,final_sl,final_tp,initial_sl_points,initial_tp_points,flag_no_initial_tp,flag_wide_initial_sl,magic,comment,base_comment,exit_reason,exit_reason_source,profit,commission,swap,net_profit,duration_seconds,first_seen,first_spread_points,avg_spread_points,max_spread_points,mfe_price_move,mae_price_move,mfe_points,mae_points,seconds_to_mfe,seconds_to_mae,first_seen_balance,first_seen_equity,open_spread_cost_estimate_account_ccy,close_spread_points_observed,close_spread_cost_estimate_account_ccy,basket_id,basket_leg_seq,basket_anchor_close,basket_gap_seconds,recorded_at';
+export function statementFile(rows, { terminal = 'Terminal_16', campaign = 'goldhunter' } = {}) {
+  const lines = [SHEAD];
+  for (const t of rows) {
+    const o = { type: 'SELL', lots: 0.01, symbol: 'XAUUSD', ...t }, f = SHEAD.split(',').map(() => '');
+    const set = (k, v) => { f[SHEAD.split(',').indexOf(k)] = String(v); };
+    set('source', 'LIVE_TRACKER'); set('collector_version', '2.05'); set('machine_label', 'HOME'); set('terminal_label', terminal); set('campaign', campaign); set('account', o.account); set('account_currency', 'USD'); set('server', 'Example-Demo');
+    set('ticket', o.ticket); set('open_time', mt(o.openTime)); set('close_time', mt(o.closeTime)); set('type', o.type); set('lots', o.lots); set('symbol', o.symbol); set('digits', 2); set('point_size', '0.0100000000');
+    set('open_price', '2000.00'); set('close_price', '2001.00'); set('magic', o.magic); set('comment', o.comment || 'GH6[sl]'); set('base_comment', o.comment || 'GH6'); set('exit_reason', 'SL'); set('profit', o.net); set('commission', 0); set('swap', 0); set('net_profit', o.net); set('duration_seconds', Math.round((o.closeTime - o.openTime) / 1000));
+    lines.push(f.join(','));
+  }
+  return Buffer.from(lines.join('\n') + '\n', 'utf8');
+}
 // what the staged builder writes into the manifest: one record per account for the snapshot it selected (a flat account has rows: 0)
 export function openBlock(records, over = {}) {
   return { schema: 'mt4.open.selection.v1', accounts: records.length, flat: records.filter((r) => !r.rows).length, records: records.map((r) => ({ machine: 'LAB', terminal: 'Terminal_7', collector: '2.1', runId: 'run-' + r.account, trailer: true, status: r.rows ? 'positions' : 'flat', ...r })), ...over };
