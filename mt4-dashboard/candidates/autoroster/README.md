@@ -6,10 +6,14 @@ A saved profile is evidence of what was **saved**, never of what ran or copied: 
 
 | Read first | |
 |---|---|
+| `docs/PRODUCTION_READINESS.md` | **the one report for independent verification before any deployment decision**: identification (version, commit, hashes), before / after, evidence on two real generations, remaining exceptions, deployment and rollback, what only the owner can do |
 | `docs/INSTALL.md` | installation for future approval, switches, acceptance checks, rollback |
 | `docs/TESTS.md` | what was run, results, before/after table, performance, what was not run |
-| `docs/EXCEPTIONS.md` | the 55 configuration exceptions, the four source discovery failures, the six unmapped accounts, held IDs with reasons, proposals (not applied) |
-| `docs/CHANGES.md` | what was challenged in the review package and what changed |
+| `docs/CHANGES.md` | what the audit of v162-a found and what changed (Part 1); what the review package changed (Part 2) |
+| `docs/EXCEPTIONS.md` | the four source discovery failures, the six unmapped accounts, the review cases, held IDs, historical references |
+| `docs/ACCOUNT_MAPPING.md` | what the account map label does, why the appended-label proposal was wrong, what is safe, the six accounts |
+| `docs/CLASSIFICATION.md` | the 70 controller IDs and the 56 review cases: resolved, evidence, what only the owner can supply |
+| `docs/RECOVERY.md` | T16 and the closed trades the dashboard does not hold: facts, read-only validator, rehearsal |
 | `docs/HASHES.md` | SHA-256 of every shipped file |
 
 ## Layout
@@ -17,15 +21,17 @@ A saved profile is evidence of what was **saved**, never of what ran or copied: 
 ```
 engine/      roster_engine.js (pure engine, the same text runs in the tests and in the page), test_engine.mjs (85 tests), test_pipeline.mjs
 producer/    Export-SavedRoster.ps1 (1.3), Test-SavedRoster.ps1, the 1.1 prototype for diffing
-sync/        Roster-SyncHook.ps1, Test-SyncHook.ps1, Patch-SyncScript.ps1 (on-site patcher), the generated HOME v3.6 / VPS v3.7 copies, make_sync_copies.py
-builder/     Roster-Sidecar.ps1, Test-RosterSidecar.ps1, test_builder_equiv.sh, Build-DashboardData.autoroster.ps1 (staged builder + 15 additive lines), make_builder.py
+sync/        Roster-SyncHook.ps1, Test-SyncHook.ps1, Test-LabelGuard.ps1, Patch-SyncScript.ps1 (on-site patcher: hash pin, anchor report, label guard), the generated HOME v3.6 / VPS v3.7 copies, make_sync_copies.py
+builder/     Roster-Sidecar.ps1, Test-RosterSidecar.ps1, Test-OpenRecords.ps1, test_builder_equiv.sh, Build-DashboardData.autoroster.ps1 (staged builder + 34 added lines, two lines extended), make_builder.py
 page/        autoroster_page.js (the module inserted by patch a01), syntax_check.mjs
-patches/     a01 module, a02 loaders, a03 screens and exports, a04 sync health, a09 build label; build_autoroster.sh <v161-f index.html> <output>
+patches/     a01 module, a02 loaders, a03 screens and exports, a04 sync health, a05 time-valid attribution, a06 open-snapshot evidence, a07 sync records per (label, account) and the label guard, a09 build label; build_autoroster.sh <v161-f index.html> <output>
 backlog/     stage_backlog.mjs (dated December 15 / 16 evidence -> sanitized snapshots), make_scenarios.mjs, run_sidecar.ps1
 tools/       check_overlay.mjs, scenarios.mjs, check_exports.mjs, check_manual_import.mjs, check_test_files.mjs, check_health.mjs, check_sync_clock.mjs, roster_keys.mjs (machine-readable accepted / changed / held / missing / retired keys), t10_check.py, make_hashes.py, make_gen_roster.py, assemble_gen.py (a newly frozen generation, read-only), overlay_roster_src.py, screenshot scripts
-index.html   the complete private staging candidate (build v162-a), rebuilt byte-for-byte by patches/build_autoroster.sh from the v161-f file
+index.html   the complete private staging candidate (build v162-b), rebuilt byte-for-byte by patches/build_autoroster.sh from the v161-f file
+tests/       audit/ (the auditor's six files, unchanged), page/ (page-level tests on the real page: page_audit.mjs, real_generations.mjs), recovery/, fixtures/, audit_id_map.json
 challenge/   challenge_codex.mjs (9 reproduced defects of the review package's consumer)
 run_all.sh   every test that needs no browser
+run_browser.sh   the browser tests (synthetic world; optionally two real generations)
 ```
 
 ## Build the candidate page

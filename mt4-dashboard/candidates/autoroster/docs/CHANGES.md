@@ -1,4 +1,37 @@
-# What was challenged, what was found, what changed (versus the review package)
+# What changed: v162-a (audited) -> v162-b (this candidate), then what the review package changed (v161-f -> v162-a)
+
+# Part 1 - v162-b: the independent Windows audit of v162-a and everything found next to it
+
+Baseline: v162-a (private staging Version 6, SHA-256 `9ca077879aae14fa447a548935843646df4b454efd060c30af6e072b31afefbb`), the auditor's `regressions.cjs` (27 assertions, 20 failing on v162-a, reproduced here), `cache_cases.ps1`, the sync-health fixture (63 assertions: 2 pass and 61 fail with the roster off on v162-a) and `CLAUDE_FIXES.md`. Every change below has a test that fails on v162-a and passes on v162-b (`TESTS.md`). Production, the sync scripts, the schedules, the terminals and Drive were not modified.
+
+| Audit item | Defect on v162-a | v162-b | Evidence |
+|---|---|---|---|
+| 1 Switch OFF and sync health | the roster switch did not re-apply the research roster after a load with the switch off; the corrected sync health was tied to the roster switch (61 of 63 assertions failed with it off) | OFF is atomic on every path (Drive, folder, hand-picked files, refresh, cached read, failed read); turning ON again re-uses the sidecar in memory when it belongs to the generation on screen; sync health has its own switch (default: corrected reading); the page says when the roster on screen is not the sidecar of the data on screen | page F1-*, F-labels-*, sync clock 63/63 on, 63/63 off |
+| 2 Historical attribution independent of today's configuration | a source list edited later was applied to closed orders of earlier dates | every closed order keeps the source list that applied when it was opened (research list before the first saved observation, then each saved version from the moment it was first observed); an order placed after the edit uses the new list | page F2-*; real data: `check_history_immutable` / `compare_history` ON vs OFF |
+| 3 Settings changes accurate | a changed multiplier / additions / caps / stops / entry windows / sources / compiled build / EA name on the same name + magic was not reflected or not listed; 29 of 35 changed entries kept the older EA metadata | each saved value is compared with the research value and listed with both (declared, saved now, observed, effective, versions); the card shows the saved value; an input outside the saved subset is marked "value unknown", never invented | page F3-*, Changed-sets table |
+| 4 Roster history | blind / partial / flagged observations could confirm an absence; two receipts confirmed a past absence; a lost snapshot released its stream; warm and cold caches disagreed | the state machine of `engine/roster_engine.js`: only complete observations prove an absence, a receipt of another inventory or after the return confirms nothing, a lost snapshot keeps its stream held, one open version per identity | `engine/test_audit.mjs` 37/37 (18 of 37 fail on the audited engine), `engine/test_engine.mjs` 85/85 |
+| 5 Exporter cache and review mappings | a same-length, same-timestamp binary swap kept the old hash even with a full check; the 1.1 parser cache kept an observer classification | parser version stored in the cache (a cache of another parser is not trusted), the compiled program is never read through the stamp shortcut under `-FullCheck` or when a controller map names it, a program that changes during the scan aborts the scan, the cache is written on a full check; reviewed role maps | `producer/Test-SavedRoster.ps1` 60 cases (C1, C2, C4c, C5b fail and C6 errors on the audited exporter); `tests/cache_cases_port.ps1` |
+| 6 Classification | five controllers held, 26 explicit method rows unresolved, no evidence next to the review lines | 26 explicit-method rows resolved; the five reviewed controller maps simulated (19 / 18 / 1 / 19 / 13 identities, 70 IDs, nothing applied); an "observed in closed trades" column shows what the trades say for every review line, labelled as observed | `CLASSIFICATION.md`, `tools/simulate_controller_maps.mjs`, `tools/check_controller_maps.mjs` |
+| 7 Label versus storage location | the proposed labels with the account number appended select **no file** (0 of 6 / 7 / 8) and the sync stays silent; two accounts sharing a label were folded into one health record | the proposal is withdrawn (`ACCOUNT_MAPPING.md`); the patched sync scripts report `LABEL MISMATCH - NO FILES COPIED`; the patcher pins the source hash, writes an anchor report and applies the guard all-or-nothing; the page keeps one health record per (label, account) | `sync/Test-LabelGuard.ps1` 51 cases, page F7-* |
+| 8 Flat evidence | a flat account (valid newest snapshot, zero rows) looked like a missing file; a stale snapshot looked like zero; a closed ticket in the open inventory was only counted | the builder records the snapshot it selected for every account (`open` block); the page shows seven distinct states and an age flag, lists every excluded closed ticket and exports `OPEN_ROW_ALREADY_CLOSED`, `OPEN_SNAPSHOT_MISSING`, `OPEN_RECORD_MISMATCH`, `OPEN_SNAPSHOT_STALE`; snapshot floating P/L is never presented as route drawdown | `builder/Test-OpenRecords.ps1` 9 cases, page F8-* |
+| Windows / sign-off | `Test-SyncHook.ps1` and `Test-RosterSidecar.ps1` failed on Windows PowerShell 5.1 with their default paths; verification scripts had absolute Linux paths, a fixed browser and `file://` + path URLs | defaults resolved in the body, explicit paths accepted; one shared `tools/verify/env.mjs` (Playwright path, browser program, Windows-safe file URLs); `run_browser.sh` | Windows PowerShell 5.1 itself is **not** available here: **[OWNER]** to run |
+| Account mapping, T16 | no recovery path for closed trades the sync never collected | `RECOVERY.md`: facts, a read-only validator and a rehearsal in the page (account kept apart, duplicates counted once, conflicts reported, nothing assigned to a master) | `tests/recovery/test_validate_recovery.mjs` 13 checks, page F9-* |
+
+## Found next to the audit (not in `CLAUDE_FIXES.md`)
+
+* **Hand-picked files could not be re-read** (a defect of v161-f, still in v162-a): the page kept the browser's live file list, which is emptied when the file input is cleared, so Refresh, an archive switch or the roster switch could never re-read hand-picked files. The page now keeps its own copy of the list.
+* The page crashed in a test harness that builds `DB.sync` without the raw records: the page now tolerates it (the audit's own harness shape).
+* An exporter test searched random hex for "999" and failed about one run in three: made deterministic.
+* The statement of the sync patcher `-Check` was silent about the source: it now prints the SHA-256 and whether it is a known baseline.
+* The builder's open-snapshot selection was invisible to the dashboard (it chose the newest valid snapshot but published nothing about it): now recorded per account.
+
+## Deliberate deviation from the auditor's expectation
+
+`blind-changed-versions` expects `['superseded','present']`; three configurations were observed (one seen next to an unreadable chart), so the engine keeps `['superseded','superseded','present']` with exactly one open version (tests A06 and A06b). Nothing else of the 27 assertions deviates (`tests/audit_id_map.json`).
+
+---
+
+# Part 2 - what was challenged in the review package and what changed (v161-f -> v162-a)
 
 Baseline: the review package (producer `Export-SavedRoster.ps1` 1.1, consumer `roster.mjs`, evidence) and the v161-f page (SHA-256 `44073d82...`). Every item has a test; the test that reproduces a defect fails against the package and passes here.
 
