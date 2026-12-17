@@ -1,7 +1,7 @@
 // The "Choose folder" import (no Google Drive connector at all): the folder of a generation WITH the saved-roster files is read by the page's own file loader.
 // The same closed-trade digest and the same roster counts as the Drive path must come out; with the switch off the roster files are ignored and the page is v161-f.
 // usage: PLAYWRIGHT_PATH=... node check_manual_import.mjs <page.html> <gen dir> <reference scenarios.json (S0 step)> <out.json> [--switch-off]
-import { writeFileSync, readFileSync, cpSync, mkdtempSync, readdirSync, lstatSync, rmSync } from 'fs';
+import { writeFileSync, readFileSync, copyFileSync, mkdirSync, realpathSync, mkdtempSync, readdirSync, lstatSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { loadPlaywright, launchOptions, fileUrl } from '../../../tools/verify/env.mjs'; const { chromium } = await loadPlaywright();
@@ -18,7 +18,7 @@ await p.waitForSelector('#dirInput', { state: 'attached', timeout: 60000 });
 const t0 = Date.now();
 // the folder the page is given must hold REAL files: Playwright's directory upload silently skips symbolic links, and a replay generation keeps its unchanged files as links to the frozen generation
 let dir = gen + '/files'; let tmp = null;
-if (readdirSync(dir).some((n) => lstatSync(path.join(dir, n)).isSymbolicLink())) { tmp = mkdtempSync(path.join(tmpdir(), 'manual_import_')); cpSync(dir, tmp + '/files', { recursive: true, dereference: true }); dir = tmp + '/files'; console.log('the generation folder holds symbolic links: using a real-file copy', dir); }
+if (readdirSync(dir).some((n) => lstatSync(path.join(dir, n)).isSymbolicLink())) { tmp = mkdtempSync(path.join(tmpdir(), 'manual_import_')); mkdirSync(tmp + '/files'); let n = 0; for (const name of readdirSync(dir)) { copyFileSync(realpathSync(path.join(dir, name)), tmp + '/files/' + name); n++; } dir = tmp + '/files'; console.log('the generation folder holds symbolic links (a link may point to another link): using a copy of ' + n + ' real files', dir); }
 await p.setInputFiles('#dirInput', dir);
 await p.waitForFunction(() => typeof PERF !== 'undefined' && PERF.runs.length > 0 && !PERF.cur && DB.trades.length > 0, null, { timeout: 600000, polling: 500 });
 await p.waitForTimeout(1500);
@@ -39,4 +39,4 @@ if (OFF) {
 }
 check(errs.length === 0, 'no page error (' + errs.slice(0, 2).join('; ') + ')');
 writeFileSync(outFile, JSON.stringify({ got, errs: errs.slice(0, 5), bad }, null, 1));
-await browser.close(); process.exit(bad ? 1 : 0);
+await browser.close(); if (tmp) { try { rmSync(tmp, { recursive: true, force: true }); } catch (e) {} } process.exit(bad ? 1 : 0);
