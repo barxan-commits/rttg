@@ -6,7 +6,7 @@ A saved profile is evidence of what was **saved**, never of what ran or copied: 
 
 | Read first | |
 |---|---|
-| `docs/PRODUCTION_READINESS.md` | **the one report for independent verification before any deployment decision**: identification (version, commit, hashes), before / after, evidence on two real generations, remaining exceptions, deployment and rollback, what only the owner can do |
+| `docs/PRODUCTION_READINESS.md` | **the one report for independent verification before any deployment decision**: identification (version, commit, hashes), before / after, evidence on three real generations, remaining exceptions, deployment and rollback, what only the owner can do |
 | `docs/INSTALL.md` | installation for future approval, switches, acceptance checks, rollback |
 | `docs/TESTS.md` | what was run, results, before/after table, performance, what was not run |
 | `docs/CHANGES.md` | what the audit of v162-a found and what changed (Part 1); what the review package changed (Part 2) |
@@ -26,12 +26,13 @@ builder/     Roster-Sidecar.ps1, Test-RosterSidecar.ps1, Test-OpenRecords.ps1, t
 page/        autoroster_page.js (the module inserted by patch a01), syntax_check.mjs
 patches/     a01 module, a02 loaders, a03 screens and exports, a04 sync health, a05 time-valid attribution, a06 open-snapshot evidence, a07 sync records per (label, account) and the label guard, a09 build label; build_autoroster.sh <v161-f index.html> <output>
 backlog/     stage_backlog.mjs (dated December 15 / 16 evidence -> sanitized snapshots), make_scenarios.mjs, run_sidecar.ps1
-tools/       check_overlay.mjs, scenarios.mjs, check_exports.mjs, check_manual_import.mjs, check_test_files.mjs, check_health.mjs, check_sync_clock.mjs, roster_keys.mjs (machine-readable accepted / changed / held / missing / retired keys), t10_check.py, make_hashes.py, make_gen_roster.py, assemble_gen.py (a newly frozen generation, read-only), overlay_roster_src.py, screenshot scripts
+tools/       check_overlay.mjs, scenarios.mjs, check_exports.mjs, check_manual_import.mjs, check_test_files.mjs, check_health.mjs, check_sync_clock.mjs, check_history_immutable.mjs + compare_history.mjs (today's configuration cannot rewrite history), tabs_collect.mjs + tabs_check.py (headline numbers, charts and every grouping tab against a ticket ledger), probe_state.mjs (activity, coverage, floating P/L, unresolved, held streams, open evidence), bench_expand.mjs (memory, mass expansion, same-session switch), references_check.py, validate_recovery.mjs, roster_keys.mjs, t10_check.py, make_hashes.py, make_gen_roster.py + check_replay_gen.py + assemble_gen.py (frozen and replay generations, read-only), overlay_roster_src.py, screenshot scripts
 index.html   the complete private staging candidate (build v162-b), rebuilt byte-for-byte by patches/build_autoroster.sh from the v161-f file
 tests/       audit/ (the auditor's six files, unchanged), page/ (page-level tests on the real page: page_audit.mjs, real_generations.mjs), recovery/, fixtures/, audit_id_map.json
 challenge/   challenge_codex.mjs (9 reproduced defects of the review package's consumer)
-run_all.sh   every test that needs no browser
-run_browser.sh   the browser tests (synthetic world; optionally two real generations)
+run_all.sh   every test that needs no browser (Linux, macOS, WSL)
+Run-AllTests.ps1   the PowerShell suites (and the Node ones when Node is installed) with the PowerShell that starts it: Windows PowerShell 5.1 or 7, one table
+run_browser.sh   the browser tests (synthetic world; optionally real generations: successive, interrupted, history, charts and tabs, state probe)
 ```
 
 ## Build the candidate page

@@ -1,7 +1,9 @@
 // The "Choose folder" import (no Google Drive connector at all): the folder of a generation WITH the saved-roster files is read by the page's own file loader.
 // The same closed-trade digest and the same roster counts as the Drive path must come out; with the switch off the roster files are ignored and the page is v161-f.
 // usage: PLAYWRIGHT_PATH=... node check_manual_import.mjs <page.html> <gen dir> <reference scenarios.json (S0 step)> <out.json> [--switch-off]
-import { writeFileSync, readFileSync } from 'fs';
+import { writeFileSync, readFileSync, cpSync, mkdtempSync, readdirSync, lstatSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import path from 'path';
 import { loadPlaywright, launchOptions, fileUrl } from '../../../tools/verify/env.mjs'; const { chromium } = await loadPlaywright();
 const [pagePath, gen, refFile, outFile] = process.argv.slice(2);
 const OFF = process.argv.includes('--switch-off');
@@ -14,7 +16,10 @@ let bad = 0; const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PAS
 await p.goto(fileUrl(pagePath));
 await p.waitForSelector('#dirInput', { state: 'attached', timeout: 60000 });
 const t0 = Date.now();
-await p.setInputFiles('#dirInput', gen + '/files');
+// the folder the page is given must hold REAL files: Playwright's directory upload silently skips symbolic links, and a replay generation keeps its unchanged files as links to the frozen generation
+let dir = gen + '/files'; let tmp = null;
+if (readdirSync(dir).some((n) => lstatSync(path.join(dir, n)).isSymbolicLink())) { tmp = mkdtempSync(path.join(tmpdir(), 'manual_import_')); cpSync(dir, tmp + '/files', { recursive: true, dereference: true }); dir = tmp + '/files'; console.log('the generation folder holds symbolic links: using a real-file copy', dir); }
+await p.setInputFiles('#dirInput', dir);
 await p.waitForFunction(() => typeof PERF !== 'undefined' && PERF.runs.length > 0 && !PERF.cur && DB.trades.length > 0, null, { timeout: 600000, polling: 500 });
 await p.waitForTimeout(1500);
 const got = await p.evaluate(() => ({ on: AUTOROSTER_ON, trades: DB.trades.length, digest: DB.gen.digest, openDigest: DB.gen.openDigest, complete: DB.gen.complete, partial: !!DB.gen.partial, source: SOURCE && SOURCE.kind, run: (({ kind, total, result }) => ({ kind, total, result }))(PERF.runs[PERF.runs.length - 1]),

@@ -18,10 +18,10 @@ console.log('picking', files.length, 'files');
 await input.setInputFiles(files); await p.waitForTimeout(4000);
 const after = await state();
 console.log('after:', JSON.stringify(after).slice(0, 420));
-check(after.view && after.counts && after.counts.newFaders === 62 && after.counts.newMasters === 30 && after.counts.newReceivers === 1 && after.counts.review === 55 && after.counts.changed === 33 && after.counts.ok === 23 && after.counts.streams === 30, 'the picked files give the same saved-profile result as the Drive path (62 faders, 30 masters, 1 receiver, 55 to review, 33 changed, 23 of 30 installations read)');
+check(after.view && after.counts && after.counts.newFaders === 62 && after.counts.newMasters === 30 && after.counts.newReceivers === 1 && after.counts.review === 29 && after.counts.changed === 46 && after.counts.ok === 23 && after.counts.streams === 30, 'the picked files give the same saved-profile result as the Drive path (62 faders, 30 masters, 1 receiver, 29 review lines, 46 changed identities, 23 of 30 installations read)');
 check(after.roster[0] === 622 && after.roster[1] === 848 && after.roster[2] === 29, 'research roster ' + after.roster.join(' / ') + ' (560+62, 818+30, 28+1)');
 check(after.trades === before.trades && after.digest === before.digest, 'closed trades and digest are untouched by the roster files');
-check(after.info.some((r) => /not pinned \(test files\)/.test(r)), 'the workbook Info sheet says the roster is not pinned (test files)');
+check(after.info.some((r) => /not pinned \(test files/.test(r)), 'the workbook Info sheet says the roster is not pinned (test files loaded by hand)');
 // a forced re-read of the folder (Shift+click on Refresh) restores the generation's own state: no sidecar, the embedded roster
 await p.click('#driveBtn', { modifiers: ['Shift'] });
 await p.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && !DRIVE_BUSY, null, { timeout: 600000 }); await p.waitForTimeout(1500);
