@@ -9,6 +9,7 @@ OUT=${2:-$HERE/results}; GENS=("${@:3}")
 mkdir -p "$OUT"; status=0
 run() { local name=$1; shift; echo "== $name"; if "$@" > "$OUT/$name.log" 2>&1; then echo "$(grep -c '^PASS' "$OUT/$name.log") PASS, $(grep -c '^FAIL' "$OUT/$name.log") FAIL"; else echo "FAILED (see $OUT/$name.log)"; tail -n 3 "$OUT/$name.log"; status=1; fi; }
 run page_audit node "$HERE/tests/page/page_audit.mjs" "$PAGE" "$OUT/page_audit_work" "$OUT/page_audit.json"
+run tabs_selftest node "$HERE/tests/page/tabs_selftest.mjs" "$PAGE" "$OUT/tabs_selftest_work"
 run sync_clock node "$HERE/tools/check_sync_clock.mjs" "$PAGE" "$HERE/tests/fixtures/sync_clock_fixture.txt"
 run sync_clock_switch_off node "$HERE/tools/check_sync_clock.mjs" "$PAGE" "$HERE/tests/fixtures/sync_clock_fixture.txt" --switch-off
 if [ ${#GENS[@]} -ge 2 ]; then NEWER=${GENS[${#GENS[@]}-1]}

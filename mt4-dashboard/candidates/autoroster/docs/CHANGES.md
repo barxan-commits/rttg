@@ -29,6 +29,13 @@ Baseline: v162-a (private staging Version 6, SHA-256 `9ca077879aae14fa447a548935
 
 `blind-changed-versions` expects `['superseded','present']`; three configurations were observed (one seen next to an unreadable chart), so the engine keeps `['superseded','superseded','present']` with exactly one open version (tests A06 and A06b). Nothing else of the 27 assertions deviates (`tests/audit_id_map.json`).
 
+## The final verification run (documents, tests and tools only: the page and every shipped script are unchanged since commit `580eece`)
+
+* **Four real generations** (G5 to G8, the newest built 2026-12-17 04:02 UTC) frozen by read-only reads; the four surfaces, the differential against v161-f, the state, the history, a four-generation successive refresh and the exports ran on the newest one; the deepest checks ran on G7 (`TESTS.md` Part A).
+* **New permanent checks**: `tools/tabs_collect.mjs` + `tools/tabs_check.py` (headline numbers, the four charts and every grouping tab under eight filter selections against a ledger built from the raw files) with their own self-test `tests/page/tabs_selftest.mjs` (four seeded defects); `tools/bench_expand.mjs` (memory, mass expansion, same-session switch); `tools/check_replay_gen.py` (a replay generation whose pin, index time or file hashes are inconsistent is refused); `tools/activity_check.py` and `tools/open_age_check.py` (account activity and open-snapshot age from the raw files, independent of the page); `tools/references_check.py` (the 803 historical references); `tools/run_four_surface.sh` + `tools/switch_off.js` (reproducible four-surface runs); `Run-AllTests.ps1` (one command for the PowerShell suites on Windows PowerShell 5.1 or 7).
+* **Rewritten**: `tests/page/real_generations.mjs` (counts the way the page does; every failure injected in a fresh session and followed by a recovery check); `tools/check_manual_import.mjs` (copies real file bytes, removes its copy); the Excel step of `staging_release.mjs` (a fresh page and a garbage collection before every save: the renderer peak fell from 12.3 GB to about 5.7 GB); `tools/check_test_files.mjs` (expectations of v162-b).
+* **Defects of my own verification tooling found and fixed** (none was a page defect): the invalid first set of "automatic roster on" runs (stale roster pin in the replay generations), the same-page Excel memory peak, the real-generation test's expectations and cache, the folder-import check's symbolic links, stale expectations of the previous candidate. Details and the discarded results: `PRODUCTION_READINESS.md` section 4.3.
+
 ---
 
 # Part 2 - what was challenged in the review package and what changed (v161-f -> v162-a)
