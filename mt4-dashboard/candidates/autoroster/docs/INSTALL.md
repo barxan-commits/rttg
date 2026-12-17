@@ -39,6 +39,11 @@ What a page WITHOUT this patch does with the new files: nothing. It filters Driv
    powershell.exe -NoProfile -File builder\Test-RosterSidecar.ps1      # S0..S10
    powershell.exe -NoProfile -File builder\Test-OpenRecords.ps1        # 9 cases: the open-snapshot records of the builder
    ```
+   Or everything at once (also runs the audit's cache cases with their five expected values and, when Node.js is installed, the engine, audit-engine, recovery, pipeline and page-syntax suites; one table, exit code 0 = all passed, logs in `results\windows\`):
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Run-AllTests.ps1
+   ```
+   Send the table and `$PSVersionTable` back: that is the one open Windows PowerShell 5.1 result.
 3. **The exporter's prerequisites on each enrolled terminal**: a collector status file `MQL4\Files\GPT_REPORTS\*collector_status.txt` that names `Terminal:`, `Account:` and `Server:` and was written within the last hours; `profiles\lastprofile.ini`; the saved `.chr` files of that profile. The collector status carries **no live/demo flag**, so the exporter cannot refuse a live account by itself: **the explicit enrolment list is the only guard. Enrol demo installations only.**
 4. **The deployed builder.** The patched builder is the staged builder `d7e33ec0498149e1...` plus the lines described in section 1. Hash the deployed builder: if it is that file, the shipped `Build-DashboardData.autoroster.ps1` (SHA-256 in `HASHES.md`) is the patched copy; if not, generate the copy from the deployed one with `python3 builder/make_builder.py <deployed builder> <output> ` (it stops when its anchors do not match) and compare the two with a diff. Never overwrite the deployed builder.
 5. Back up what you will change with the owner's existing backup scripts (`Backup-ActiveTerminals.ps1`), and copy the deployed sync scripts and the builder to a dated folder.

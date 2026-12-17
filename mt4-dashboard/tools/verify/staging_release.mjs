@@ -10,10 +10,12 @@ const [pagePath, gen, outDir, cutDate, cutTime, fromDate] = process.argv.slice(2
 mkdirSync(outDir, { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outDir });
 const p = S.page;
-if (cutDate || fromDate) {
+const applyFilter = async (p) => {
+  if (!(cutDate || fromDate)) return;
   await p.evaluate(({ f, t, tt }) => { if (f) $('#fFrom').value = f; if (t) $('#fTo').value = t; if (tt && $('#fToTime')) $('#fToTime').value = tt; $('#fFrom').dispatchEvent(new Event('change')); $('#fTo').dispatchEvent(new Event('change')); if ($('#fToTime')) $('#fToTime').dispatchEvent(new Event('change')); }, { f: fromDate || '', t: cutDate || '', tt: cutTime || '' });
   await p.waitForTimeout(800);
-}
+};
+await applyFilter(p);
 const out = { meta: S.meta, state: await p.evaluate(() => ({ from: state.from, to: state.to, toTime: state.toTime || '' })), feed: {}, roster: {}, compare: {}, errors: [], timings: {} };
 const tick = (k, t0) => { out.timings[k] = Date.now() - t0; console.log(k, 'ms', out.timings[k]); };
 
@@ -96,21 +98,35 @@ out.compare = cmp;
 console.log('compare pairs', Object.keys(out.compare).length, 'thrown', Object.values(out.compare).filter((x) => x.error).length); tick('compare', t0);
 
 // ---------------- D. saved Excel: every route, then one workbook per receiver account (the Tickets sheet is only written below 150,000 child orders)
+// The renderer that built 1,151 roster cards, the compare tables and the opened sections is released first and the Excel files are saved from a FRESH page on the same generation (STAGE_ONE_PAGE=1 keeps the
+// old single-page behaviour): on the real generations the first page alone reaches 8-12 GB and the browser was killed for memory between two per-account workbooks. A garbage collection runs before every save.
+const errs1 = S.errs.slice(), cerr1 = S.calls.errors.slice(), calls1 = { search: S.calls.search.length, download: S.calls.download.length };
+let X = S, pX = p;
+if (process.env.STAGE_ONE_PAGE !== '1') {
+  writeFileSync(outDir + '/surfaces.partial.json', JSON.stringify({ ...out, errors: errs1 }));
+  await S.close();
+  X = await openStaged({ page: pagePath, gen, out: outDir }); pX = X.page; await applyFilter(pX);
+  out.freshPageForExcel = true; console.log('fresh page for the Excel files:', X.meta.provenance.generation, X.meta.trades, 'trades');
+}
+const gc = async () => { try { const c = await X.ctx.newCDPSession(pX); await c.send('HeapProfiler.collectGarbage'); await c.detach(); } catch (e) { /* GC is a courtesy */ } };
 t0 = Date.now();
-await p.evaluate(() => { state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = ''; ROS.only = ''; ROS.flt = {}; ROS.limit = 100000; ROS.cmp = []; renderTab(); });
-out.xlsxName = await S.excel(outDir + '/workbook.xlsx');
+await pX.evaluate(() => { state.tab = 'roster'; ROS.mode = 'faders'; ROS.fpm = true; ROS.q = ''; ROS.only = ''; ROS.flt = {}; ROS.limit = 100000; ROS.cmp = []; renderTab(); });
+await gc();
+out.xlsxName = await X.excel(outDir + '/workbook.xlsx');
 console.log('saved', out.xlsxName); tick('xlsx all routes', t0);
 t0 = Date.now();
 const accts = [...new Set(Object.keys(out.roster).map((k) => k.split('|')[0]))].sort();
 out.chunks = {};
 for (const a of accts) {
-  await p.evaluate((a) => { ROS.q = a; ROS.limit = 100000; renderTab(); }, a);
-  const shown = await p.evaluate(() => [...document.querySelectorAll('.ros-card[data-route]')].map((c) => c.getAttribute('data-route')));
+  await pX.evaluate((a) => { ROS.q = a; ROS.limit = 100000; renderTab(); }, a);
+  const shown = await pX.evaluate(() => [...document.querySelectorAll('.ros-card[data-route]')].map((c) => c.getAttribute('data-route')));
   out.chunks[a] = { file: 'workbook_' + a + '.xlsx', routes: shown.length, foreign: shown.filter((k) => k.split('|')[0] !== a).length };
-  await S.excel(outDir + '/workbook_' + a + '.xlsx');
+  await gc();
+  await X.excel(outDir + '/workbook_' + a + '.xlsx');
 }
 tick('xlsx per account (' + accts.length + ')', t0);
-out.errors = S.errs.slice();
+out.errors = errs1.concat(X === S ? [] : X.errs.slice());
+const connErr = cerr1.concat(X === S ? [] : X.calls.errors);
 writeFileSync(outDir + '/surfaces.json', JSON.stringify(out));
-console.log('page errors', S.errs.length, S.errs.slice(0, 3), '| connector errors', JSON.stringify(S.calls.errors.slice(0, 3)));
-await S.close();
+console.log('page errors', out.errors.length, out.errors.slice(0, 3), '| connector errors', JSON.stringify(connErr.slice(0, 3)));
+await X.close();

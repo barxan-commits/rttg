@@ -71,7 +71,7 @@ Each is a **candidate mapping only** from the review package (`Controller_candid
 
 The complete list is `held_ids.csv` (private backlog package). **A mechanism to release them after review exists:** the exporter (v1.3) reads an owner-approved `ROSTER_CONTROLLER_MAPS.txt` next to it. A line is applied only when the account, the expert name **and** the SHA-256 of the compiled `.ex4` all match; a replaced binary is never expanded with an old map (the rows stay held and say `controller_map_stale`). The five reviewed lines are in `ROSTER_CONTROLLER_MAPS.proposed.txt`; **simulated on the real sidecar, nothing applied**: the five controllers expand to exactly 19 / 18 / 1 / 19 / 13 master identities, each shown once in Masters and in the Excel export, with the 33 additions and 37 updates preserved, no duplicate, and the two retired T34 sources not added. See `CLASSIFICATION.md`.
 
-## 5. Historical references (100 absent on G5 and G6, 170 on G4)
+## 5. Historical references (100 absent on G5, G6 and G7, 170 on G4)
 
 Read-only: the question is only whether an (account, ticket) pair of the earlier list of 803 is in the published closed data (current or archive files) or in the open positions. No reference was assigned to a master, no cash was invented, nothing was imported from an example CSV.
 
@@ -81,6 +81,7 @@ Read-only: the question is only whether an (account, ticket) pair of the earlier
 | **G4** (2026-12-15 21:02 UTC) | 633 | 170 | -3,729.12 |
 | **G5** (2026-12-16 15:42 UTC) | **703** (+70) | **100** | -3,557.59 (the 70 new ones: +171.53) |
 | **G6** (2026-12-16 21:42 UTC) | **703** (unchanged) | **100** (the same eight accounts and classes) | unchanged |
+| **G7** (2026-12-17 01:32 UTC, the newest complete generation tested) | **703** (unchanged) | **100** (the same eight accounts and classes; `tools/references_check.py`) | unchanged |
 
 * The 70 newly published references: 35 `EA_AND_JOURNAL`, 30 `JOURNAL_ONLY`, 5 `EA_ONLY`.
 * The 100 still absent: 65 `JOURNAL_ONLY`, 30 `EA_AND_JOURNAL`, 5 `EA_ONLY`, on **eight accounts**: 7011221 (19), 48755314 (18), 48759452 (15), 48753031 (14), 48753218 (12), 48752709 (10), 48758868 (8), 48747502 (4). None of the 100 is cited by a loaded order comment; none is in the open data.
