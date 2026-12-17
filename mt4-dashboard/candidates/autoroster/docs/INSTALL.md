@@ -65,6 +65,7 @@ What a page WITHOUT this patch does with the new files: nothing. It filters Driv
 *Check:* after the next build the page shows 23 of 30 installations read (seven have no evidence yet), 93 new strategies, 46 changed sets (the 33 the dated evidence lists plus 13 resolved by their explicit method), 29 review lines, 70 held IDs listed in `held_ids.csv`. *Undo:* delete those files.
 
 **Step D - the exporter and the hook, one terminal first (HOME) [OWNER].**
+0. *Antivirus first.* On 2026-12-17 Avast (Behavior Shield, `IDP.Generic`) quarantined the live HOME `SyncToDrive.ps1` and blocked its hidden launcher `HOME_SYNC.vbs`. Make sure the live sync runs again (hash against the offline backup, restore, check `_sync_status_HOME.txt`) before anything is added to it, and try the patched copy in a test folder first: a patched script that Avast quarantines must not be put in the live folder.
 1. Copy `Export-SavedRoster.ps1` and `Roster-SyncHook.ps1` into the folder of the HOME sync script (never into a synced folder).
 2. Produce the patched copy `HOME-SyncToDrive_...autoroster.ps1` with the patcher (`-Output`, `-ExpectSha256`, `-ReportPath`), compare it with the original (`fc /b` or a diff: only added lines), keep the original.
 3. Create `ROSTER_ENROLLED.txt` with **one** line, for example `HOME | 48765100 | Terminal_36 | ForexTimeFXTM-ECN-demo | HOME`.
