@@ -13,7 +13,7 @@ mkdirSync(outFile + '.work', { recursive: true });
 const S = await openStaged({ page: pagePath, gen, out: outFile + '.work', paging: { recorded: true }, log: () => {}, viewport: { width: 1800, height: 1000 },
   initScript: OFF ? "try { localStorage.setItem('mt4dash-autoroster', 'off'); } catch (e) {}" : undefined });
 const p = S.page;
-const meta = await p.evaluate(() => {
+const meta = await p.evaluate((LIMIT) => {
   const cap = window.__cap = { charts: {}, tables: [] };
   const scal = (o, skip) => { const r = {}; for (const k of Object.keys(o)) { if (skip && skip.has(k)) continue; const v = o[k]; if (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 300)) r[k] = v; } return r; };
   window.__scal = scal;
@@ -29,7 +29,15 @@ const meta = await p.evaluate(() => {
   const origTable = window.table;
   window.table = function (host, cols, rows, opts) {
     const rec = { tabId: opts && opts.tabId, n: rows.length, cols: cols.map((c) => ({ key: c.key, label: c.label })) };
-    if (!(opts && opts.tabId === 'trades')) { rec.rows = rows.map((r) => scal(r)); if (opts && opts.footer && typeof opts.footer === 'object') rec.footer = scal(opts.footer); }
+    if (!(opts && opts.tabId === 'trades')) {
+      // a table with more than LIMIT rows (the raw-comment view has one row per copy order) keeps its LIMIT largest rows and the sums of ALL rows: the checker then compares every kept row, the row count and the sums
+      if (rows.length > LIMIT) {
+        let sn = 0, sx = 0; for (const r of rows) { if (typeof r.n === 'number') sn += r.n; if (typeof r.net === 'number') sx += r.net; }
+        const top = rows.slice().sort((a, b) => (b.n || 0) - (a.n || 0) || (String(a.label) < String(b.label) ? -1 : 1)).slice(0, LIMIT);
+        rec.rows = top.map((r) => scal(r)); rec.partial = true; rec.fullN = rows.length; rec.sumN = sn; rec.sumNet = sx;
+      } else rec.rows = rows.map((r) => scal(r));
+      if (opts && opts.footer && typeof opts.footer === 'object') rec.footer = scal(opts.footer);
+    }
     cap.tables.push(rec);
     return origTable.apply(this, arguments);
   };
@@ -38,7 +46,7 @@ const meta = await p.evaluate(() => {
   const accSym = cnt((t) => t.symbol, (t) => t.account === acc)[0][0];
   return { build: DASH_BUILD, genManifest: DB.gen && DB.gen.manifest, trades: DB.trades.length, switch: typeof AUTOROSTER_ON !== 'undefined' ? (AUTOROSTER_ON ? 'on' : 'off') : 'n/a',
     picks: { account: acc, symbol: sym, magic: mag, accountSymbol: accSym, maxDay: fmtDate(dataMaxTime()) } };
-});
+}, +process.env.TABS_ROW_LIMIT || 3000);
 const pk = meta.picks;
 const addDays = (ymd, d) => { const t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 const ymd = (s) => s.replace(/\./g, '-');

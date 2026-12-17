@@ -12,6 +12,8 @@ run page_audit node "$HERE/tests/page/page_audit.mjs" "$PAGE" "$OUT/page_audit_w
 run sync_clock node "$HERE/tools/check_sync_clock.mjs" "$PAGE" "$HERE/tests/fixtures/sync_clock_fixture.txt"
 run sync_clock_switch_off node "$HERE/tools/check_sync_clock.mjs" "$PAGE" "$HERE/tests/fixtures/sync_clock_fixture.txt" --switch-off
 if [ ${#GENS[@]} -ge 2 ]; then NEWER=${GENS[${#GENS[@]}-1]}
+  # a replay generation whose manifest pins another index than the one in the folder would make every "switch on" run look like "switch off": refuse it before anything runs
+  for g in "${GENS[@]}"; do python3 -I "$HERE/tools/check_replay_gen.py" "$g" > "$OUT/replay_gen_$(basename "$g").log" 2>&1 || { echo "FAILED: $g is not a consistent generation (see $OUT/replay_gen_$(basename "$g").log)"; status=1; }; done
   run real_generations node "$HERE/tests/page/real_generations.mjs" "$PAGE" "$OUT/real_generations.json" "${GENS[@]}"
   run history_on node "$HERE/tools/check_history_immutable.mjs" "$PAGE" "$NEWER" "$OUT/history_on.json"
   run history_off node "$HERE/tools/check_history_immutable.mjs" "$PAGE" "$NEWER" "$OUT/history_off.json" --switch-off

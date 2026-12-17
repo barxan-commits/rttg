@@ -101,14 +101,25 @@ def close_to(a, b, tol=0.011):
     except (TypeError, ValueError): return False
 
 
-def cmp_groups(name, page_rows, led, keyfn, detail_label):
-    """page_rows: list of dicts with n/net (and a key); led: key -> {n, net}. Rows of one key are added together (a fader split by master has several)."""
+def cmp_groups(name, page_rows, led, keyfn, detail_label, partial=None):
+    """page_rows: list of dicts with n/net (and a key); led: key -> {n, net}. Rows of one key are added together (a fader split by master has several).
+    partial = the table record when the collector kept only the largest rows of a very long table (fullN rows, sumN, sumNet of all rows): every kept row must equal the ledger, the row count and the sums must too."""
     got = defaultdict(lambda: [0, 0.0])
     for r in page_rows:
         if r.get('noTrades'): continue
         k = keyfn(r)
         got[k][0] += r.get('n') or 0; got[k][1] += r.get('net') or 0.0
     bad = []
+    if partial:
+        for k, a in got.items():
+            b = led.get(k)
+            if b is None: bad.append('only on the page: %s n=%s net=%s' % (k, a[0], round(a[1], 2)))
+            elif a[0] != b['n'] or not close_to(a[1], b['net']): bad.append('%s page n=%s net=%.2f ledger n=%d net=%s' % (k, a[0], a[1], b['n'], b['net']))
+        tn = sum(v['n'] for v in led.values()); tx = sum((v['net'] for v in led.values()), D(0))
+        if partial.get('fullN') != len(led): bad.append('row count: page %s ledger %d' % (partial.get('fullN'), len(led)))
+        if partial.get('sumN') != tn or not close_to(partial.get('sumNet'), tx, 0.5): bad.append('sums of all rows: page n=%s net=%s ledger n=%d net=%s' % (partial.get('sumN'), partial.get('sumNet'), tn, tx))
+        say(not bad, '%s: %d rows (the %d largest compared one by one, the count and the sums of all of them compared too) equal the ledger' % (name, len(led), len(page_rows)) if not bad else '%s: %d differences of %d groups' % (name, len(bad), len(led)), bad)
+        return
     for k in set(got) | set(led):
         a = got.get(k); b = led.get(k)
         if a is None: bad.append('only in the ledger: %s n=%d net=%s' % (k, b['n'], b['net']))
@@ -202,10 +213,10 @@ def check(path, feed):
             elif label == 'By account': cmp_groups(L, R, acc, lambda r: r['label'], 'account')
             elif label.startswith('By magic: fleet'): cmp_groups(L, R, mg, lambda r: str(r['magic']), 'magic')
             elif label.startswith('By magic'): cmp_groups(L, R, am, lambda r: r['key'], 'account|magic')
-            elif label == 'By comment: base': cmp_groups(L, R, cb, lambda r: r['label'], 'comment')
-            elif label == 'By comment: raw': cmp_groups(L, R, cr, lambda r: r['label'], 'comment')
-            elif label == 'Magic x comment: account + magic': cmp_groups(L, R, mc, lambda r: r['account'] + '|' + r['magic'] + '\x00' + r['comment'], 'magic+comment')
-            elif label == 'Magic x comment: fleet aggregate': cmp_groups(L, R, mca, lambda r: r['magic'] + '\x00' + r['comment'], 'magic+comment')
+            elif label == 'By comment: base': cmp_groups(L, R, cb, lambda r: r['label'], 'comment', tb if tb.get('partial') else None)
+            elif label == 'By comment: raw': cmp_groups(L, R, cr, lambda r: r['label'], 'comment', tb if tb.get('partial') else None)
+            elif label == 'Magic x comment: account + magic': cmp_groups(L, R, mc, lambda r: r['account'] + '|' + r['magic'] + '\x00' + r['comment'], 'magic+comment', tb if tb.get('partial') else None)
+            elif label == 'Magic x comment: fleet aggregate': cmp_groups(L, R, mca, lambda r: r['magic'] + '\x00' + r['comment'], 'magic+comment', tb if tb.get('partial') else None)
             elif label.startswith('Exit reasons'): cmp_groups(L, R, ex, lambda r: r['label'], 'exit')
             elif label.startswith('Hour'):
                 H = [x for x in tabs if x['tabId'] == 'hours']; W = [x for x in tabs if x['tabId'] == 'weekday']
