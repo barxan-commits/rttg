@@ -49,9 +49,17 @@ for rid, r in sorted(chg.items(), key=lambda kv: kv[1]['title']):
 left = [p for p, s in blobs if p not in used]
 if left: print('note: %d downloaded blob(s) belong to no changed record (ignored): %s' % (len(left), left[:3]))
 # every changed record must exist in the base listing (a NEW file would need its own id and a new page position)
-new = [r['title'] for rid, r in chg.items() if rid not in byid]
-if new: sys.exit('records that are not in the base listing (new files): %s' % new)
+new = [r for rid, r in chg.items() if rid not in byid]   # files the builder created since the base generation (a new part file, a new archive copy): appended to the listing and to its last page
 
+def harness_record(r):
+    return {'id': r['id'], 'title': r['title'], 'mimeType': r['mimeType'], 'modifiedTime': r['modifiedTime'], 'fileSize': str(r['fileSize']), 'parentId': r['parentId'], 'trashed': False, 'owner': '(owner)', 'readOnly': False,
+            'capabilities': {'canAddChildren': False, 'canEdit': False, 'canMoveItemWithinDrive': False, 'canTrash': False}, 'resourceUri': 'googledrive://file/' + r['id'], 'etag': r.get('etag', '')}
+L = dict(L); L['records'] = list(L['records']) + [harness_record(r) for r in new]
+L['order'] = list(L['order']) + [r['id'] for r in new]
+L['pages'] = [list(p) for p in L['pages']]
+if new: L['pages'][-1] = L['pages'][-1] + [r['id'] for r in new]
+byid = {r['id']: r for r in L['records']}
+print('new files appended to the listing:', [r['title'] for r in new])
 os.makedirs(out + '/files', exist_ok=True)
 for r in L['records']:
     t = r['title']; dst = out + '/files/' + t
@@ -68,7 +76,7 @@ for r in L['records']:
         r = dict(r, modifiedTime=n['modifiedTime'], fileSize=n['fileSize'], etag=n.get('etag', r.get('etag')), sha256_local='')
         r.pop('sha256_local', None)
     recs.append(r)
-json.dump({'folder': L['folder'], 'records': recs, 'order': L['order'], 'pages': L['pages'], 'note': 'frozen generation: %s + %d changed files read from Drive (read-only); pages and order are those of the base listing (the same files, the same ids)' % (os.path.basename(base.rstrip('/')), len(chg))}, open(out + '/connector_listing.json', 'w'), indent=1)
+json.dump({'folder': L['folder'], 'records': recs, 'order': L['order'], 'pages': L['pages'], 'note': 'frozen generation: %s + %d changed files read from Drive (read-only), %d of them new; pages and order are those of the base listing, new files appended to its last page' % (os.path.basename(base.rstrip('/')), len(chg), len(new))}, open(out + '/connector_listing.json', 'w'), indent=1)
 # checks
 man = json.loads(open(out + '/files/mt4dash_manifest.json', encoding='utf-8-sig').read())
 titles = {r['title'] for r in recs}
