@@ -1,0 +1,26 @@
+== engine
+TOTAL 85 passed
+== engine_audit
+ALL 37 / 37 passed
+== recovery_validator
+All 13 checks passed. Synthetic data only.
+== exporter
+PASS R7c "none" is only valid for an observer: a master line without magics is ignored as a whole
+== sync_hook
+PASS H19 a published file is never overwritten, not even by a different local copy of the same name
+== sidecar
+PASS S10 a snapshot whose rows carry no settings (unreadable chart, partial observation) is accepted
+== pipeline
+TOTAL 6 passed
+== patcher
+patcher OK
+== label_guard
+All cases passed. PowerShell 7.4.6. Nothing outside the scratch folder was touched.
+== open_records
+PASS 9 checks. PowerShell 7.4.6. No production I/O.
+== builder_equiv
+BUILDER EQUIVALENCE PASSED
+== page_build
+candidate: f8970d9ed5696adf7fd422067240f8ef35d5f876cc81a219aab6e1f5c2cf6a3b  2402070 bytes
+== page_syntax
+syntax ok 104863 chars

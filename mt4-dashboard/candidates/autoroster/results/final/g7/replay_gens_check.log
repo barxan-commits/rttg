@@ -1,0 +1,9 @@
+PASS G5r: manifest pin 79a82d4732b7... equals the index file 79a82d4732b7...
+PASS G5r: generatedUtc of the manifest 2026-12-16T15:42:04Z, of the roster block 2026-12-16T15:42:04Z and of the index 2026-12-16T15:42:04Z are the same
+PASS G5r: 31 roster files listed by the index exist and carry their own SHA-256
+PASS G6r: manifest pin 901d79671127... equals the index file 901d79671127...
+PASS G6r: generatedUtc of the manifest 2026-12-16T21:42:03Z, of the roster block 2026-12-16T21:42:03Z and of the index 2026-12-16T21:42:03Z are the same
+PASS G6r: 31 roster files listed by the index exist and carry their own SHA-256
+PASS G7r: manifest pin d86a67c156e7... equals the index file d86a67c156e7...
+PASS G7r: generatedUtc of the manifest 2026-12-17T01:32:02Z, of the roster block 2026-12-17T01:32:02Z and of the index 2026-12-17T01:32:02Z are the same
+PASS G7r: 31 roster files listed by the index exist and carry their own SHA-256

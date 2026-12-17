@@ -18,7 +18,7 @@ import csv, glob, json, os, re, sys, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from read_xlsx import read
 
-out_dir = sys.argv[1]; args = sys.argv[2:]
+out_dir = sys.argv[1]; args = sys.argv[2:]; SP_SEEN = [0]; SP_ON = False
 ledger_p = args[args.index('--ledger') + 1] if '--ledger' in args else None
 fix_dir = args[args.index('--fixtures') + 1] if '--fixtures' in args else None
 D = json.load(open(out_dir + '/surfaces.json'))
@@ -58,6 +58,7 @@ for mode in ('grouped', 'split'):
         if key in xl: chk('S2 ' + mode + ' workbook route listed twice', False, key)
         xl[key] = {h: (row[i] if i < len(row) else None) for h, i in hi.items()}
     W[mode] = {'feed': feed, 'cards': cards, 'xl': xl, 'info': dict((r[0], r[1]) for r in wb['Info'][1:] if len(r) >= 2)}
+    SP_ON = str(W[mode]['info'].get('Automatic roster', '')).startswith('on') and 'no sidecar' not in str(W[mode]['info'].get('Automatic roster', ''))
     fN = {k for k, r in feed.items() if r['n'] > 0}; cN = {k for k, c in cards.items() if c['tiles'].get('Net · all orders') is not None}; xN = {k for k, r in xl.items() if (r.get('Orders') or 0) > 0}
     for nm, a, b in (('Feed vs Roster', fN, cN), ('Feed vs workbook', fN, xN)):
         chk('S2 ' + mode + ' keys with orders: ' + nm, a == b, 'only first: %s | only second: %s' % (sorted(a - b)[:6], sorted(b - a)[:6]))
@@ -101,7 +102,10 @@ for mode in ('grouped', 'split'):
         both('floating P/L', f['copnl'], money(flv) if flv not in (None, '–', 'stale', 'unknown') else None, x.get('Floating P/L attributed'))
         both('open positions', f['copen'], 'skip', x.get('Open positions attributed'))
         both('masters', f['cmasn'], 'skip', x.get('Masters of this fader'), True)
-        both('roster entry', 'observed (not in the roster; settings unknown)' if f['pop'] == 'observed' else 'configured', 'skip', x.get('Roster entry'), False)
+        # with the automatic roster on and a sidecar in the generation the workbook names the origin of a configured entry ('configured · saved profile'); the Feed says 'configured'. The qualifier is accepted ONLY then and ONLY on a configured entry:
+        xre = x.get('Roster entry')
+        if isinstance(xre, str) and f['pop'] != 'observed' and SP_ON and re.fullmatch(r'configured \u00b7 saved profile( \(added by the automatic roster\))?', xre): xre = 'configured'; SP_SEEN[0] += 1
+        both('roster entry', 'observed (not in the roster; settings unknown)' if f['pop'] == 'observed' else 'configured', 'skip', xre, False)
         # pending references: a number where the counts can be used on this generation, 'not checked' (never 0) where not; the same on the Feed and in the workbook
         xp = x.get('Pending historical references (fader)')
         chk('S3 ' + mode + ' pending references: not checked is never zero (Feed = workbook)', (f.get('cpend') is None and xp == 'not checked') or (f.get('cpend') is not None and isinstance(xp, (int, float)) and abs(xp - f['cpend']) < 1e-9), '%s feed %r workbook %r' % (k, f.get('cpend'), xp))
@@ -201,5 +205,6 @@ for n in sorted(names):
 for n, l in FAILS.items():
     print('  --', n)
     for d in l[:5]: print('       ', d)
+print('  saved-profile qualifier on the workbook "Roster entry" (switch on, sidecar present, configured entries only: "configured · saved profile", or "... (added by the automatic roster)" for an entry the sidecar adds): %d comparisons accepted as equal to the Feed\'s "configured"' % SP_SEEN[0])
 print('RESULT:', 'FAIL (%d failing comparisons in %d checks)' % (bad, len(FAILS)) if bad else 'PASS (%d checks, %d comparisons)' % (len(names), sum(PASSES.values())))
 sys.exit(1 if bad else 0)

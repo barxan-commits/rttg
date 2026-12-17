@@ -1,0 +1,48 @@
+compared: Feed 1050 rows, Roster 1151 cards, Compare 538 pairs, workbook + 58 per-account workbooks
+differences: 2575 in 46 columns / labels
+    438  workbook Roster faders | Roster entry                                                           e.g. 48735541|77899|48735541|1781072 'configured' -> 'configured · saved profile'
+     90  feed | Result not verified because                                                              e.g. 48765100|4103944|48765100|3103944 'no roster entry (settings unknown)' -> ''
+     90  feed | Roster entry                                                                             e.g. 48765100|4103944|48765100|3103944 'observed' -> 'configured'
+     59  compare | EA version                                                                            e.g. 48765100|4103945|48765100|3103945~487651 "['not established', 'not established']" -> "['LosingTrader_Mirror_v3_71a_P394_DEMO',"
+     59  workbook Info | Dashboard build                                                                 e.g.  "['Dashboard build', 'v161-f (2026-12-15)" -> "['Dashboard build', 'v162-b (2026-12-16)"
+     59  workbook Info | Dashboard file fingerprint                                                      e.g.  "['Dashboard file fingerprint', 'main scr" -> "['Dashboard file fingerprint', 'main scr"
+     59  workbook Info | Drive listing                                                                   e.g.  "['Drive listing', '271 records in 3 page" -> "['Drive listing', '303 records in 3 page"
+     59  workbook Info | Fader population (this selection)                                               e.g.  "['Fader population (this selection)', '5" -> "['Fader population (this selection)', '5"
+     59  workbook Info | only in build 2: Automatic roster                                               e.g.  '' -> "['Automatic roster', 'on · 23 of 30 inst"
+     59  workbook Info | only in build 2: Automatic roster generation                                    e.g.  '' -> "['Automatic roster generation', 'index b"
+     55  workbook Roster faders | Label                                                                  e.g. 48741426|261213061|48741426|3101061 'Observed copy' -> 'P411 T1 Protected DEMO'
+     55  workbook Roster faders | Master relationship flags                                              e.g. 48741426|261213061|48741426|3101061 'no roster entry: declared masters unknow' -> 'None'
+     55  workbook Roster faders | Name                                                                   e.g. 48741426|261213061|48741426|3101061 'Observed copy (not in the roster) ← mast' -> 'EURUSD M5 · no money cap ← master 310106'
+     55  workbook Roster faders | Result not verified because                                            e.g. 48741426|261213061|48741426|3101061 'no roster entry (settings unknown)' -> 'None'
+     55  workbook Roster faders | Source masters (roster)                                                e.g. 48741426|261213061|48741426|3101061 'None' -> '3101061'
+     55  workbook Roster faders | Status                                                                 e.g. 48741426|261213061|48741426|3101061 'Observed from trades' -> 'Saved profile (auto)'
+     55  workbook Roster faders | Terminal                                                               e.g. 48741426|261213061|48741426|3101061 'Terminal_1' -> 'Terminal 1'
+     55  workbook Roster faders | What it does                                                           e.g. 48741426|261213061|48741426|3101061 'Copy evidence from the feed. Settings an' -> 'Saved profile, automatic. Follows source'
+     55  workbook Roster faders | column only in build 2: Saved profile review reasons                   e.g.  '' -> ''
+     55  workbook Roster faders | column only in build 2: Saved profile state                            e.g.  '' -> ''
+     55  workbook Roster faders | column only in build 2: Saved profile version since (UTC)              e.g.  '' -> ''
+     52  compare | Fader's independent guards                                                            e.g. 48765100|4103945|48765100|3103945~487651 "['not stated in the roster', 'not stated" -> "['daily loss guard off · own group loss "
+     52  compare | Source protection                                                                     e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['May copy missing TP using fallback', '"
+     50  compare | Account                                                                               e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['48765100', '48765100']"
+     50  compare | Close handling                                                                        e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Follow source close', 'Follow source c"
+     50  compare | Configuration                                                                         e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Saved profile, observed 2026-12-15 23:"
+     50  compare | Copy scope                                                                            e.g. 48765100|4103945|48765100|3103945~487651 "['not stated · extras not stated', 'not " -> "['UNKNOWN · extras OFF · pre-window repe"
+     50  compare | Daily guard                                                                           e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Off', 'Off']"
+     50  compare | Deployment check                                                                      e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Saved settings; runtime not inferred',"
+     50  compare | Entry age                                                                             e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['0–300 seconds', '0–300 seconds']"
+     50  compare | Extra copies                                                                          e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Off', 'Off']"
+     50  compare | Key settings                                                                          e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['Size: 1× source · Symbols: EURUSD', 'S"
+     50  compare | Master profit cap (source master)                                                     e.g. 48765100|4103945|48765100|3103945~487651 "['not stated in the roster', 'not stated" -> "['unknown', 'unknown']"
+     50  compare | Rollover                                                                              e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['22:30–01:05 broker time', '22:30–01:05"
+     50  compare | Status                                                                                e.g. 48765100|4103945|48765100|3103945~487651 "['Observed from trades', 'Observed from " -> "['Saved profile (auto)', 'Saved profile "
+     50  compare | Terminal · account · master magic                                                     e.g. 48765100|4103945|48765100|3103945~487651 "['Terminal_36 · 48765100 · master 310394" -> "['Terminal 36 · 48765100 · master 310394"
+     50  compare | Trade selection                                                                       e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['not in the saved subset', 'not in the "
+     50  compare | Wait on close                                                                         e.g. 48765100|4103945|48765100|3103945~487651 'None' -> "['900 seconds maximum', '900 seconds max"
+     50  compare | What it does                                                                          e.g. 48765100|4103945|48765100|3103945~487651 "['Copy evidence from the feed. Settings " -> "['Saved profile, automatic. Follows sour"
+     19  compare | Comparison type                                                                       e.g. 48766429|261214604|48766429|261214601~48 "['Policy comparison', 'no setting differ" -> "['Policy comparison', 'differs in: EA ve"
+      4  workbook Info | Routes in the Roster sheet                                                      e.g.  "['Routes in the Roster sheet', 1151.0]" -> "['Routes in the Roster sheet', 1222.0]"
+      4  workbook Roster faders | row count                                                              e.g.  '1152' -> '1223'
+      3  compare | Extra (+#) orders (orders · profit)                                                   e.g. 48765147|261208913|48765147|261208902~48 "['0 · 0.00', '123 · −279.45 (not in the " -> "['0 · 0.00', '123 · −279.45']"
+      2  roster row | Extra (+#) orders · configured extras (roster says                                 e.g. 48754085|261203783|48754085|26041762 "['0', '–', '0.00', '–', '0.00', '', '']" -> "['7', '–', '131.73', '–', '0.48', '', ''"
+      2  roster row | Extra (+#) orders · other repeated copies                                          e.g. 48754085|261203783|48754085|26041762 "['7', '–', '131.73', '–', '0.48', '', ''" -> "['0', '–', '0.00', '–', '0.00', '', '']"
+      1  roster card set                                                                                 e.g.  '0' -> '71'

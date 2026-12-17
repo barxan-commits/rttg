@@ -1,0 +1,11 @@
+build v162-b (2026-12-16) | switch off | trades 745185 | ready after 23 s
+renderer 1398 MB     heap 952/1011 MB       dom 59333    after the load (garbage collected)
+renderer 1642 MB     heap 1079/1174 MB      dom 256623   Roster drawn: 1151 cards, all closed
+renderer 7862 MB     heap 1261/1389 MB      dom 2441130  details of 900 cards open
+renderer 1577 MB     heap 1108/1164 MB      dom 51331    closed, Faders tab, garbage collected
+renderer 1698 MB     heap 1040/1104 MB      dom 153147   after the two switches, garbage collected
+   8315 ms  Roster, one card per route: render
+   4601 ms  close all details, open the Faders tab
+   9230 ms  switch the automatic roster on (Roster open): synchronous work
+   9623 ms  switch it back off
+cards opened 900 of 1151 in 5350 ms · stopped by the guard at 7318 MB (limit 7000 MB) after 900 of 1151 cards | page errors 0

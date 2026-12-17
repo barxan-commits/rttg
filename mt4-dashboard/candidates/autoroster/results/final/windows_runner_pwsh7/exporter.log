@@ -1,0 +1,60 @@
+PASS attach and enabled method IDs
+PASS list precedence and disabled cap
+PASS receiver source and unresolved remote
+PASS absent inputs omitted and observation switch retained
+PASS sensitive fields and paths excluded
+PASS cache avoids unchanged chart reads
+PASS layout-only changes ignored
+PASS version changed with preserved history
+PASS forced full scan same fingerprint
+PASS excluded secret ignored
+PASS unlisted setting detected, omitted from snapshot
+PASS conflicts flagged
+PASS detachment and duplicate warning cleared
+PASS empty MT4 placeholder chart ignored
+PASS receipt proves an unchanged scan without a new snapshot
+PASS snapshot and receipt carry the same semantic hash and key id
+PASS renumbered chart file writes no new snapshot
+PASS profile switch with identical charts writes no new snapshot
+PASS compiled expert fingerprint appears as a version change
+PASS unchanged binary writes nothing
+PASS replaced binary under an unchanged name is detected
+PASS unreadable chart becomes a flagged placeholder; a new strategy beside it is still exported (brackets in a name included)
+PASS repeated input line is a flagged placeholder, not an aborted scan
+PASS damaged cache starts a new key epoch and a full scan
+PASS stale collector is refused and leaves a failed receipt
+PASS a live context is refused
+PASS the next good scan clears the failure
+PASS identity mismatch
+PASS identity mismatch leaves a failed receipt with its reason
+PASS terminal output path blocked
+PASS unsafe profile selection
+PASS truncated chart is a flagged placeholder; the other charts are still reported (the consumer treats such a snapshot as blind for absences)
+PASS X1 an edited .set file on disk is not read: only the saved profile counts
+PASS M1 a controller without a reviewed map stays one held row (magic unknown)
+PASS M2 a reviewed map bound to the account, name and build expands the controller into its method magics (no flag, map id recorded)
+PASS M3 a replaced binary is never expanded with the old map: held again and labelled stale
+PASS M4 a map approved for another account is not applied
+PASS M5 a map line with an unreadable magic is ignored as a whole
+PASS M6 two different reviewed lines for one build are a conflict: nothing is expanded
+PASS C1 a cache written by the 1.1 parser is not trusted for its rows: the chart is read again and classified by the current parser
+PASS C2 the local revision key survives the parser upgrade (change detection does not restart) and the cache now names its parser
+PASS C3 after the upgrade the cache works again: nothing is read twice
+PASS C4a first scan fingerprints the controller
+PASS C4b a warm scan of an expert that no map names keeps the stamp shortcut (same length and time: not looked at again)
+PASS C4c a forced check fingerprints every binary again: the same-length replacement is found
+PASS C5a the reviewed map expands the controller it names
+PASS C5b a mapped controller replaced by a build of the same length and time is found on a warm scan and held (map stale), never expanded with the old hash
+PASS C6a an unchanged file is fingerprinted
+PASS C6b a file that changes during EVERY read has no fingerprint (unstable)
+PASS C6c a change during the first read is retried: the fingerprint is that of the final, stable file
+PASS R0 without a reviewed role map a strict true mirror stays held (role conflict, role unknown)
+PASS R1 a reviewed role map bound to account, expert, build, symbol, period and magic gives the chart its role (map id recorded, flags cleared)
+PASS R2 another chart symbol is not covered by the map: held and labelled stale
+PASS R3 a map approved for another account is not applied (and says nothing)
+PASS R4 a magic that the map does not list is not covered
+PASS R5 two lines for one chart are a conflict: nothing is applied
+PASS R6 a rebuilt program is never given the role of the build that was reviewed
+PASS R7a an unknown chart without a magic is held
+PASS R7b a reviewed observer map names read-only infrastructure (no magic, no trades)
+PASS R7c "none" is only valid for an observer: a master line without magics is ignored as a whole

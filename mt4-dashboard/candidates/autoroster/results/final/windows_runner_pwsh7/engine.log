@@ -1,0 +1,86 @@
+PASS A1 SHA-256 equals the platform implementation (13 sizes around the block boundaries, 200 unicode strings)
+PASS A2 the snapshot written by the PowerShell exporter verifies (settings hash, inventory hash, field rules)
+PASS B1 actual PowerShell fixture digest accepted: the two controller methods with explicit enabled magics are read from the saved inputs (audit of v162-a, class Phase4/T7); the remote fader stays held
+PASS B2 the remote row stays visible for review; the method rows are saved versions that keep the flag as their provenance
+PASS B3 attachment before any ticket plus two sources
+PASS B4 direct receiver kept separate
+PASS B5 reload and reordering do not multiply versions
+PASS B6 no backdating
+PASS B7 changed settings under same magic keep prior version
+PASS B8 source change is effective only from the new observation
+PASS B9 absent in complete snapshot and reattached
+PASS B10 opaque revision captures input outside visible subset
+PASS B11 out of order and duplicate delivery replay deterministically
+PASS B12 duplicate magic quarantined (the earlier version stays open and UNCERTAIN instead of ending)
+PASS B13 identical magic across accounts
+PASS B14 changed settings with old hash rejected
+PASS B15 changed source with old hash rejected
+PASS B16 partial snapshot rejected
+PASS B17 same time conflicting payload rejected
+PASS B18 unmapped origin rejected
+PASS B19 missing expected origin rejected
+PASS B20 duplicate installation for the same account rejected
+PASS B21 wall-clock trade time cannot masquerade as UTC
+PASS B22 pinned index accepted
+PASS B23 later settings applied once
+PASS B24 partial transfer (no stream named by the index) keeps the prior roster with a warning
+PASS B25 changed bytes (no stream named by the index) keeps the prior roster with a warning
+PASS B26 missing history (no stream named by the index) keeps the prior roster with a warning
+PASS B27 unknown index keeps the prior roster
+PASS B28 a bad generation clock is refused
+PASS B29 no snapshot yet: accepted as "awaiting first scan", nothing invented
+PASS B30 no enrolled streams is refused
+PASS C1 an expert name with brackets, which the exporter accepts, is accepted
+PASS C2 a bad snapshot in one stream is reported; the other stream still updates
+PASS C2b an enrolled stream with no snapshot yet is "awaiting", not a failure of the fleet
+PASS C2c an invalid snapshot is dropped and later valid snapshots of the stream still apply
+PASS C2d an unavailable snapshot holds its stream at the last good one (a later snapshot is not used across the gap)
+PASS C3 a producer clock 90 s ahead is accepted and noted
+PASS C3b 80 minutes ahead holds only that stream
+PASS C4 two installations reporting one account are both held; other streams are not affected
+PASS C5 a changed exporter key is a labelled rebaseline; the same key with a new revision is a real change
+PASS C6 one scan without the chart is "detachment pending", not a detachment
+PASS C7 a transient duplicate leaves the version open (uncertain for one snapshot) and no spurious new version appears
+PASS C8 the review list holds the newest saved state once, not once per stored snapshot
+PASS D1 absent in the newest snapshot and no later scan: pending
+PASS D2 a scan at the same instant is not a second scan
+PASS D3 a later successful scan of the same inventory confirms the detachment
+PASS D4 a later scan that saw a DIFFERENT inventory does not confirm it
+PASS D5 a failed scan confirms nothing and the failure is dated
+PASS D6 the age of the evidence is the newest successful scan (30 min), not the age of the settings version (40 min)
+PASS D6b a failed scan never refreshes the evidence age (40 min since the newest successful observation)
+PASS D7 an absence seen in a second snapshot is confirmed without a receipt
+PASS D8 removal and return: an unconfirmed absence stays a gap in the history, the return is a new version, earlier versions are kept
+PASS D9 an invalid receipt is reported, not trusted
+PASS E1 a newly attached fader appears from its first saved observation, with no trade needed
+PASS E2 same magic, changed source list: two dated versions, the earlier one is kept
+PASS E3 identical restarts and repeated snapshots never create a version
+PASS E4 renumbered or reordered charts do not create versions
+PASS E5 a login switch keeps the earlier account separate (never inferred from an old folder)
+PASS E6 a profile switch with identical charts is not a settings change
+PASS E7 a replaced binary under an unchanged name is a new version
+PASS E8 an unresolved remote fader is a review item, never a route
+PASS E9 duplicate magic is held for review, nothing is picked
+PASS E10 removal confirmed by a second snapshot, then return: two versions, history kept
+PASS E10b a strategy that returns keeps its very first observation (it is not new again); the new version starts at the return
+PASS E11 a late snapshot is merged in time order; any delivery order gives the same history
+PASS E12 a snapshot with an unparsed setting leaves the version open and uncertain
+PASS E13 a fader that lists its own magic is held; a direct receiver with a declared source is kept as a separate role
+PASS E14 a snapshot that has not arrived yet holds its own stream at the last good one; the other terminal keeps updating
+PASS E15 a file used before that is no longer listed is reported and holds ONLY its own installation; the other keeps updating
+PASS E17 a snapshot with an unreadable chart shows the new strategy but ends no earlier one (no false detachment)
+PASS E17b when the chart becomes readable again nothing was lost and no version was added
+PASS E17c an absence is judged only by snapshots that read every chart
+PASS E18 a partial observation adds what it lists, ends nothing and is not a review line
+PASS E18b strategies a partial observation does not list stay present as last observed (not uncertain, not detached)
+PASS E18c the first complete observation after a partial one judges the absence (one scan = pending)
+PASS E19 the first real observation after the dated backlog adds the opaque revision and the program fingerprint to the same version (labelled, not a change)
+PASS E19b a later program replacement is still a new version after the fingerprint was first recorded
+PASS E19c a different EA name after the dated backlog is a new version that keeps the backlog one
+PASS E19d more recorded values after a dated partial observation are completeness: same version, labelled
+PASS E19e a different source list after a dated partial observation is a real change: new version, the dated one kept
+PASS E19f two complete observations that differ in settings are still a settings change (the completeness rule applies to partial observations only)
+PASS E20 an exporter label with markup is refused
+PASS E20b a plain exporter label is accepted
+PASS E16 immutable files are verified once: the second stage needs no bytes
+TOTAL 85 passed

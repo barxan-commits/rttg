@@ -1,0 +1,40 @@
+page switch ON {"newFaders":62,"newMasters":30,"newReceivers":1,"changed":46,"pending":0,"detached":0,"notListed":0,"review":29,"history":0,"streams":30,"ok":23,"held":0,"awaiting":7,"snapshots":31,"versions":152}
+export buttons: 8 ["Save the short list (CSV)","Save all lines (CSV)","Save the list (CSV)","Save the list (CSV)","Save the history (CSV)","Save the list (CSV)","Save the list (CSV)","Save the list (CSV)"]
+PASS every saved-profile button produced one file (8 exports, 8 files)
+PASS roster_review_groups: header has the screen columns + the 6 provenance columns, every row has the same number of cells (15)
+PASS roster_review_groups: 14 data rows = 14 rows on the screen
+PASS roster_review_groups: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_review_list: header has the screen columns + the 6 provenance columns, every row has the same number of cells (14)
+PASS roster_review_list: 29 data rows = 29 rows on the screen
+PASS roster_review_list: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_new_strategies: header has the screen columns + the 6 provenance columns, every row has the same number of cells (16)
+PASS roster_new_strategies: 93 data rows = 93 rows on the screen
+PASS roster_new_strategies: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_changed_sets: header has the screen columns + the 6 provenance columns, every row has the same number of cells (16)
+PASS roster_changed_sets: 68 data rows = 68 rows on the screen
+PASS roster_changed_sets: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_version_history: header has the screen columns + the 6 provenance columns, every row has the same number of cells (17)
+PASS roster_version_history: 0 data rows = 0 rows on the screen
+PASS roster_version_history: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_detachments: header has the screen columns + the 6 provenance columns, every row has the same number of cells (13)
+PASS roster_detachments: 0 data rows = 0 rows on the screen
+PASS roster_detachments: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_not_in_saved_profile: header has the screen columns + the 6 provenance columns, every row has the same number of cells (12)
+PASS roster_not_in_saved_profile: 0 data rows = 0 rows on the screen
+PASS roster_not_in_saved_profile: every row carries the same data-generation / build / source columns (build v162-b)
+PASS roster_installations: header has the screen columns + the 6 provenance columns, every row has the same number of cells (16)
+PASS roster_installations: 30 data rows = 30 rows on the screen
+PASS roster_installations: every row carries the same data-generation / build / source columns (build v162-b)
+PASS export present: roster_review_groups
+PASS export present: roster_review_list
+PASS export present: roster_version_history
+PASS review list CSV = 29 lines = counts.review 29
+PASS review short list CSV has 14 groups for 29 lines
+PASS version history CSV = 0 versions
+PASS roster_new_strategies CSV = 93 entries added
+PASS roster_changed_sets CSV = 68 changed fields
+PASS no saved-profile CSV cell can be read as a spreadsheet formula (0 found)
+PASS spreadsheet-formula guard: formula-looking text gets an apostrophe, plain text and negative numbers are untouched
+PASS workbook: the Roster sheet adds exactly the three saved-profile columns
+PASS workbook: the Info sheet states the automatic-roster state and the generation it came from
+PASS no page error ()

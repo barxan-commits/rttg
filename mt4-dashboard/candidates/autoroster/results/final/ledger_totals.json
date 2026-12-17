@@ -1,0 +1,42 @@
+{
+ "g6": {
+  "unique_trades": 742908,
+  "open_positions": 7603,
+  "archive_only": 14319,
+  "archive_only_net": "-8259.49",
+  "conflicts": 0,
+  "routes_with_orders": 1050,
+  "orders": 408842,
+  "net": "-70389.62000000"
+ },
+ "g7": {
+  "unique_trades": 745185,
+  "open_positions": 7329,
+  "archive_only": 14319,
+  "archive_only_net": "-8259.49",
+  "conflicts": 0,
+  "routes_with_orders": 1050,
+  "orders": 410426,
+  "net": "-92043.20000000"
+ },
+ "g8": {
+  "unique_trades": 746046,
+  "open_positions": 7115,
+  "archive_only": 14319,
+  "archive_only_net": "-8259.49",
+  "conflicts": 0,
+  "routes_with_orders": 1050,
+  "orders": 411048,
+  "net": "-103370.90000000"
+ },
+ "g9": {
+  "unique_trades": 747250,
+  "open_positions": 7239,
+  "archive_only": 14319,
+  "archive_only_net": "-8259.49",
+  "conflicts": 0,
+  "routes_with_orders": 1050,
+  "orders": 411844,
+  "net": "-111896.04000000"
+ }
+}

@@ -1,0 +1,4 @@
+HOME_Terminal_16_48745285_QuantV205_DetailedStatementLive.csv: 0 error(s), 0 warning(s)
+  1332 distinct closed tickets (1332 rows), account 48745285, opened 2026-09-14 13:58:12 .. 2026-10-02 16:15:00, closed 2026-09-14 14:02:28 .. 2026-10-02 16:19:45, net 62.65, 15 magic numbers
+  against the generation (189 trade files, 745185 tickets): 1332 new, 0 identical, 0 conflicting, 0 in another account
+  read-only: nothing was merged, written or sent; a ticket missing from the file is not invented

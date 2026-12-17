@@ -1,0 +1,12 @@
+before: {"on":true,"view":false,"counts":null,"err":"","roster":[560,818,28],"trades":745185,"digest":"5d778f5632e1d61b","info":["Automatic roster: on, no sidecar shown (the build is not writing one)"],"source":"drive"}
+PASS the open generation has no roster sidecar: the embedded research roster (560 faders), nothing added
+PASS the Files tab offers the staged-sidecar loader
+picking 32 files
+after: {"on":true,"view":true,"counts":{"newFaders":62,"newMasters":30,"newReceivers":1,"changed":46,"pending":0,"detached":0,"notListed":0,"review":29,"history":0,"streams":30,"ok":23,"held":0,"awaiting":7,"snapshots":31,"versions":152},"err":"","roster":[622,848,29],"trades":745185,"digest":"5d778f5632e1d61b","info":["Automatic roster: on · 23 of 30 installations read · 93 entries added to the research roster of 2026-12-0
+PASS the picked files give the same saved-profile result as the Drive path (62 faders, 30 masters, 1 receiver, 29 review lines, 46 changed identities, 23 of 30 installations read)
+PASS research roster 622 / 848 / 29 (560+62, 818+30, 28+1)
+PASS closed trades and digest are untouched by the roster files
+PASS the workbook Info sheet says the roster is not pinned (test files loaded by hand)
+re-read: {"on":true,"view":false,"counts":null,"err":"","roster":[560,818,28],"trades":745185,"digest":"5d778f5632e1d61b","info":["Automatic roster: on, no sidecar shown (the build is not writing one)"],"source":"drive"}
+PASS a forced re-read of the folder restores the generation's own roster (none), the closed trades are the same
+PASS no page error ()

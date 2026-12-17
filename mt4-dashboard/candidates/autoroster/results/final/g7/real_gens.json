@@ -1,0 +1,210 @@
+{
+ "generations": [
+  "2026-12-16T15:42:04Z",
+  "2026-12-16T21:42:03Z",
+  "2026-12-17T01:32:02Z"
+ ],
+ "changedFile": "trades_48761277_2026-12.csv.gz",
+ "createdFiles": [
+  "trades_48753031_2026-12_p1.csv.gz",
+  "trades_48753031_2026-12_p2.csv.gz"
+ ],
+ "timings": [
+  {
+   "label": "refresh to generation 2 (2026-12-16T21:42:03Z)",
+   "ms": 19250
+  },
+  {
+   "label": "refresh to generation 3 (2026-12-17T01:32:02Z)",
+   "ms": 17431
+  },
+  {
+   "label": "refresh to the newest generation after download-and-damaged-file (2026-12-17T01:32:02Z)",
+   "ms": 16602
+  },
+  {
+   "label": "refresh to the newest generation after part-file (2026-12-17T01:32:02Z)",
+   "ms": 18134
+  }
+ ],
+ "failed": 0,
+ "reports": [
+  {
+   "id": "R1-first-generation-loaded",
+   "verdict": "PASS",
+   "expect": [
+    "2026-12-16T15:42:04Z",
+    725505,
+    true
+   ],
+   "actual": [
+    "2026-12-16T15:42:04Z",
+    725505,
+    true
+   ],
+   "note": "oldest generation 2026-12-16T15:42:04Z: 739824 closed trades on screen = 725505 current rows + 14319 only in archive files; the manifest says 725505 rows"
+  },
+  {
+   "id": "R2.1-generation-2-replaces-the-previous-one",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    3084,
+    728589,
+    true
+   ],
+   "actual": [
+    true,
+    3084,
+    728589,
+    true
+   ],
+   "note": "2026-12-16T21:42:03Z adds 3084 current rows; the page shows exactly the manifest count (+ 14319 only in archive files); same-session refresh 19250 ms"
+  },
+  {
+   "id": "R2.1-roster-belongs-to-the-data-shown",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    true
+   ],
+   "actual": [
+    true,
+    true
+   ],
+   "note": "saved profile 2|2026-12-16T21:42:03Z / 2|2026-12-16T21:42:03Z; 622 faders, 848 masters, 29 review lines"
+  },
+  {
+   "id": "R2.2-generation-3-replaces-the-previous-one",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    2277,
+    730866,
+    true
+   ],
+   "actual": [
+    true,
+    2277,
+    730866,
+    true
+   ],
+   "note": "2026-12-17T01:32:02Z adds 2277 current rows; the page shows exactly the manifest count (+ 14319 only in archive files); same-session refresh 17431 ms"
+  },
+  {
+   "id": "R2.2-roster-belongs-to-the-data-shown",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    true
+   ],
+   "actual": [
+    true,
+    true
+   ],
+   "note": "saved profile 3|2026-12-17T01:32:02Z / 3|2026-12-17T01:32:02Z; 622 faders, 848 masters, 29 review lines"
+  },
+  {
+   "id": "R3a-a-failed-download-keeps-the-last-complete-generation",
+   "verdict": "PASS",
+   "expect": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "actual": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "note": "trades_48761277_2026-12.csv.gz cannot be downloaded: 1 file(s) could not be downloaded or parsed: trades_48761277_2026-12.csv.gz"
+  },
+  {
+   "id": "R3b-a-damaged-file-is-refused-and-the-last-complete-generation-stays",
+   "verdict": "PASS",
+   "expect": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "actual": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "note": "trades_48761277_2026-12.csv.gz arrives as something that is not a gzip stream: 1 file(s) could not be downloaded or parsed: trades_48761277_2026-12.csv.gz"
+  },
+  {
+   "id": "R4-download-and-damaged-file-recovery-the-newest-generation-is-read-completely",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    730866,
+    2277,
+    true,
+    true
+   ],
+   "actual": [
+    true,
+    730866,
+    2277,
+    true,
+    true
+   ],
+   "note": "2026-12-17T01:32:02Z: all 730866 current rows, 2277 more than the generation before; refresh 16602 ms"
+  },
+  {
+   "id": "R3c-a-new-part-file-that-cannot-be-read-keeps-the-last-complete-generation",
+   "verdict": "PASS",
+   "expect": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "actual": [
+    false,
+    1,
+    742908,
+    true,
+    true
+   ],
+   "note": "trades_48753031_2026-12_p1.csv.gz (a new part file of a split account) cannot be downloaded: 1 file(s) could not be downloaded or parsed: trades_48753031_2026-12_p1.csv.gz"
+  },
+  {
+   "id": "R4-part-file-recovery-the-newest-generation-is-read-completely",
+   "verdict": "PASS",
+   "expect": [
+    true,
+    730866,
+    2277,
+    true,
+    true
+   ],
+   "actual": [
+    true,
+    730866,
+    2277,
+    true,
+    true
+   ],
+   "note": "2026-12-17T01:32:02Z: all 730866 current rows, 2277 more than the generation before; refresh 18134 ms"
+  },
+  {
+   "id": "R5-no-page-errors",
+   "verdict": "PASS",
+   "expect": [],
+   "actual": [],
+   "note": ""
+  }
+ ]
+}

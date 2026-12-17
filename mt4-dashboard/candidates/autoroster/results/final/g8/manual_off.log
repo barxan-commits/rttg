@@ -1,0 +1,7 @@
+the generation folder holds symbolic links (a link may point to another link): using a copy of 303 real files /tmp/manual_import_QrViEd/files
+manual import of the folder took 22 s · {"on":false,"trades":746046,"digest":"56be29856d44d807","openDigest":"e71cd5d610752ffa","complete":true,"partial":false,"source":"manual","run":{"kind":"manual import","total":19718.5,"result":"complete"},"counts":null,"err":"","roster":{"faders":560,"masters":818,"copiers":28},"orphans":0,"problems":0}
+PASS the folder is read by the manual loader (746046 closed trades, complete)
+PASS closed trades (746046), digest and open-position digest are identical with the switch on and off
+PASS switch OFF: the saved-roster files in the folder are not read, no saved-profile state exists
+PASS switch OFF: the research roster is the embedded one (560 faders, 818 masters, 28 receivers)
+PASS no page error ()

@@ -1,0 +1,19 @@
+PASS H1 the kill-switch file turns the hook off and nothing is written
+PASS H2 first run publishes the snapshot and acknowledges it only after the Drive copy reads back identical
+PASS H3 the receipt is published next to the snapshot
+PASS H4 the status file is UTC dated, lists only this PC profile and never lists the VPS line
+PASS H5 an unchanged scan publishes no snapshot but replaces the receipt (proof of freshness)
+PASS H6 a changed saved profile adds a second snapshot; the first is kept
+PASS H7 a Drive outage leaves the snapshot pending and says so
+PASS H8 the pending snapshot is retried and published on the next run
+PASS H9 a differing file already on Drive is reported and never overwritten
+PASS H10 a snapshot removed from Drive is published again (healing)
+PASS H11 a failed scan publishes a dated failed receipt and leaves every snapshot as it was
+PASS H12 an enrolled account that no installation reports is a dated failure, not silence
+PASS H13 an enrolled account without a sync folder is reported as not mapped
+PASS H14 only enrolled lines are read: a running installation that is not enrolled is not scanned (receipt and snapshots untouched), an enrolled one that is not found is a failed receipt
+PASS H15 an empty enrolment list scans nothing
+PASS H16 no temporary .part file is left behind
+PASS H17 dot-sourcing the hook sets no strict mode in the sync script that loads it
+PASS H18 a snapshot placed in the stage folder (the staged backlog) is published with read-back and acknowledged
+PASS H19 a published file is never overwritten, not even by a different local copy of the same name

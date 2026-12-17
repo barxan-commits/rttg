@@ -1,0 +1,98 @@
+{
+ "build": "v162-b (2026-12-16)",
+ "off": false,
+ "median": 6034,
+ "steps": [
+  {
+   "step": "S1_first_full_scan",
+   "ms": 5642,
+   "kind": "refresh",
+   "total": 5260,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 31,
+   "downloads": 3
+  },
+  {
+   "step": "S2_one_scan_missing",
+   "ms": 5588,
+   "kind": "refresh",
+   "total": 5223,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 32,
+   "downloads": 3
+  },
+  {
+   "step": "S3_two_scans_detached",
+   "ms": 6269,
+   "kind": "refresh",
+   "total": 5894,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 33,
+   "downloads": 3
+  },
+  {
+   "step": "S4_return_and_changed_set",
+   "ms": 6186,
+   "kind": "refresh",
+   "total": 5868,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 34,
+   "downloads": 3
+  },
+  {
+   "step": "S5_unreadable_chart_blind",
+   "ms": 5312,
+   "kind": "refresh",
+   "total": 4991,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 35,
+   "downloads": 3
+  },
+  {
+   "step": "S6_lost_key_rebaseline",
+   "ms": 6034,
+   "kind": "refresh",
+   "total": 5710,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 36,
+   "downloads": 3
+  },
+  {
+   "step": "S7_payload_missing",
+   "ms": 6123,
+   "kind": "refresh",
+   "total": 5774,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 37,
+   "downloads": 2
+  },
+  {
+   "step": "S8_late_snapshot",
+   "ms": 6229,
+   "kind": "refresh",
+   "total": 5867,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 37,
+   "downloads": 4
+  },
+  {
+   "step": "S9_server_collision",
+   "ms": 5944,
+   "kind": "refresh",
+   "total": 5582,
+   "result": "complete: only the manifest and the roster changed, the closed trades were not read again",
+   "trades": 727760,
+   "cacheHit": 39,
+   "downloads": 3
+  }
+ ],
+ "errors": []
+}

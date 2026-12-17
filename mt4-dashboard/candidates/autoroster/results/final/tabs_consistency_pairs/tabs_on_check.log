@@ -1,0 +1,307 @@
+collection: /tmp/claude-0/-home-user-rttg/c01b5316-2c46-5ed0-963b-801fe9675b2f/scratchpad/ar_work/reg/fin2/tabs_on.json | build v162-b (2026-12-16) | switch on | trades in the page 745185
+PASS ledger holds the same number of unique closed trades as the page (745185 vs 745185)
+PASS [all trades] trades in view 745185 equal the ledger 745185
+PASS [all trades] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [all trades] closed max drawdown 352666.76 equals the ledger walk in (close time, ticket) order 352666.76
+PASS [all trades] first and last close equal the ledger (2026.08.10 10:30:54 .. 2026.12.17 03:24:21)
+PASS [all trades] tile "Closed trades" shows 745,185
+PASS [all trades] tile "Net profit" shows −294,569.54 (ledger -294569.54000000)
+PASS [all trades] cumulative-net chart: last point -294569.5400000104 = ledger net -294569.54000000, its highest and lowest points equal the ledger path
+PASS [all trades] drawdown chart: deepest point -352666.7600000105 = -ledger max drawdown 352666.76000000
+PASS [all trades] daily-net chart: 94 days, every day's trades and net equal the ledger
+PASS [all trades] strategy bars: 24 drawn of 1396 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [all trades] By magic: one row per account + magic: 1396 groups, every count and net equal to the ledger
+PASS [all trades] By magic: one row per account + magic footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By magic: faders split by master: 1396 groups, every count and net equal to the ledger
+PASS [all trades] By magic: faders split by master footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By magic: fleet aggregate: 1156 groups, every count and net equal to the ledger
+PASS [all trades] By magic: fleet aggregate footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By magic: roster entries without trades: 1396 groups, every count and net equal to the ledger
+PASS [all trades] By magic: roster entries without trades footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By comment: base: 12463 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [all trades] By comment: base footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By comment: raw: 381344 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [all trades] By comment: raw footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] Magic x comment: account + magic: 14269 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [all trades] Magic x comment: fleet aggregate: 13718 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [all trades] By symbol: 14 groups, every count and net equal to the ledger
+PASS [all trades] By symbol footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] By account: 68 groups, every count and net equal to the ledger
+PASS [all trades] By account footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] Added (first trade): account + magic: 1396 groups, every count and net equal to the ledger
+PASS [all trades] Added (first trade): account + magic: first trade, last trade and all-dates count of 1396 strategies equal the ledger
+PASS [all trades] Added (first trade): account + magic footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] Added (first trade): fleet aggregate: 1156 groups, every count and net equal to the ledger
+PASS [all trades] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 1156 strategies equal the ledger
+PASS [all trades] Added (first trade): fleet aggregate footer: 745185 trades, net -294569.5400000104 equal the selection (745185, -294569.54000000)
+PASS [all trades] Exit reasons: 6 groups, every count and net equal to the ledger
+PASS [all trades] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [all trades] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [all trades] Trades: 745185 rows = ledger 745185
+PASS [busiest account] trades in view 65257 equal the ledger 65257
+PASS [busiest account] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [busiest account] closed max drawdown 23636.91 equals the ledger walk in (close time, ticket) order 23636.91
+PASS [busiest account] first and last close equal the ledger (2026.10.05 02:09:58 .. 2026.12.17 02:38:33)
+PASS [busiest account] tile "Closed trades" shows 65,257
+PASS [busiest account] tile "Net profit" shows −19,220.68 (ledger -19220.68)
+PASS [busiest account] cumulative-net chart: last point -19220.67999999992 = ledger net -19220.68, its highest and lowest points equal the ledger path
+PASS [busiest account] drawdown chart: deepest point -23636.909999999934 = -ledger max drawdown 23636.91
+PASS [busiest account] daily-net chart: 54 days, every day's trades and net equal the ledger
+PASS [busiest account] strategy bars: 24 drawn of 35 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [busiest account] By magic: one row per account + magic: 35 groups, every count and net equal to the ledger
+PASS [busiest account] By magic: one row per account + magic footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By magic: faders split by master: 35 groups, every count and net equal to the ledger
+PASS [busiest account] By magic: faders split by master footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By magic: fleet aggregate: 35 groups, every count and net equal to the ledger
+PASS [busiest account] By magic: fleet aggregate footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By magic: roster entries without trades: 35 groups, every count and net equal to the ledger
+PASS [busiest account] By magic: roster entries without trades footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By comment: base: 25 groups, every count and net equal to the ledger
+PASS [busiest account] By comment: base footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By comment: raw: 24923 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest account] By comment: raw footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] Magic x comment: account + magic: 35 groups, every count and net equal to the ledger
+PASS [busiest account] Magic x comment: fleet aggregate: 35 groups, every count and net equal to the ledger
+PASS [busiest account] By symbol: 8 groups, every count and net equal to the ledger
+PASS [busiest account] By symbol footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] By account: 1 groups, every count and net equal to the ledger
+PASS [busiest account] By account footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] Added (first trade): account + magic: 35 groups, every count and net equal to the ledger
+PASS [busiest account] Added (first trade): account + magic: first trade, last trade and all-dates count of 35 strategies equal the ledger
+PASS [busiest account] Added (first trade): account + magic footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] Added (first trade): fleet aggregate: 35 groups, every count and net equal to the ledger
+PASS [busiest account] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 35 strategies equal the ledger
+PASS [busiest account] Added (first trade): fleet aggregate footer: 65257 trades, net -19220.67999999992 equal the selection (65257, -19220.68)
+PASS [busiest account] Exit reasons: 3 groups, every count and net equal to the ledger
+PASS [busiest account] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [busiest account] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [busiest account] Trades: 65257 rows = ledger 65257
+PASS [busiest account + its busiest symbol + from 2026-11-15] trades in view 10253 equal the ledger 10253
+PASS [busiest account + its busiest symbol + from 2026-11-15] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] closed max drawdown 5423.80 equals the ledger walk in (close time, ticket) order 5423.80
+PASS [busiest account + its busiest symbol + from 2026-11-15] first and last close equal the ledger (2026.11.16 01:10:42 .. 2026.12.17 02:38:33)
+PASS [busiest account + its busiest symbol + from 2026-11-15] tile "Closed trades" shows 10,253
+PASS [busiest account + its busiest symbol + from 2026-11-15] tile "Net profit" shows −5,400.89 (ledger -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] cumulative-net chart: last point -5400.889999999984 = ledger net -5400.89, its highest and lowest points equal the ledger path
+PASS [busiest account + its busiest symbol + from 2026-11-15] drawdown chart: deepest point -5423.799999999984 = -ledger max drawdown 5423.80
+PASS [busiest account + its busiest symbol + from 2026-11-15] daily-net chart: 24 days, every day's trades and net equal the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] strategy bars: 23 drawn of 23 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: one row per account + magic: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: one row per account + magic footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: faders split by master: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: faders split by master footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: fleet aggregate: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: fleet aggregate footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: roster entries without trades: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By magic: roster entries without trades footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By comment: base: 14 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By comment: base footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By comment: raw: 3508 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By comment: raw footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] Magic x comment: account + magic: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Magic x comment: fleet aggregate: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By symbol: 1 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By symbol footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] By account: 1 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] By account footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): account + magic: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): account + magic: first trade, last trade and all-dates count of 23 strategies equal the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): account + magic footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): fleet aggregate: 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 23 strategies equal the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Added (first trade): fleet aggregate footer: 10253 trades, net -5400.889999999984 equal the selection (10253, -5400.89)
+PASS [busiest account + its busiest symbol + from 2026-11-15] Exit reasons: 3 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Hour / weekday (open hour): 23 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [busiest account + its busiest symbol + from 2026-11-15] Trades: 10253 rows = ledger 10253
+PASS [last 30 days of the data] trades in view 224923 equal the ledger 224923
+PASS [last 30 days of the data] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [last 30 days of the data] closed max drawdown 165286.19 equals the ledger walk in (close time, ticket) order 165286.19
+PASS [last 30 days of the data] first and last close equal the ledger (2026.11.18 00:15:00 .. 2026.12.17 03:24:21)
+PASS [last 30 days of the data] tile "Closed trades" shows 224,923
+PASS [last 30 days of the data] tile "Net profit" shows −94,995.78 (ledger -94995.78000000)
+PASS [last 30 days of the data] cumulative-net chart: last point -94995.77999999537 = ledger net -94995.78000000, its highest and lowest points equal the ledger path
+PASS [last 30 days of the data] drawdown chart: deepest point -165286.18999999436 = -ledger max drawdown 165286.19000000
+PASS [last 30 days of the data] daily-net chart: 22 days, every day's trades and net equal the ledger
+PASS [last 30 days of the data] strategy bars: 24 drawn of 597 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [last 30 days of the data] By magic: one row per account + magic: 597 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By magic: one row per account + magic footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By magic: faders split by master: 597 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By magic: faders split by master footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By magic: fleet aggregate: 553 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By magic: fleet aggregate footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By magic: roster entries without trades: 597 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By magic: roster entries without trades footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By comment: base: 8890 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [last 30 days of the data] By comment: base footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By comment: raw: 152702 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [last 30 days of the data] By comment: raw footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] Magic x comment: account + magic: 9951 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [last 30 days of the data] Magic x comment: fleet aggregate: 9906 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [last 30 days of the data] By symbol: 13 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By symbol footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] By account: 36 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] By account footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] Added (first trade): account + magic: 597 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] Added (first trade): account + magic: first trade, last trade and all-dates count of 597 strategies equal the ledger
+PASS [last 30 days of the data] Added (first trade): account + magic footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] Added (first trade): fleet aggregate: 553 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 553 strategies equal the ledger
+PASS [last 30 days of the data] Added (first trade): fleet aggregate footer: 224923 trades, net -94995.77999999537 equal the selection (224923, -94995.78000000)
+PASS [last 30 days of the data] Exit reasons: 5 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [last 30 days of the data] Trades: 224923 rows = ledger 224923
+PASS [window 2026-10-01 .. 2026-11-15] trades in view 353868 equal the ledger 353868
+PASS [window 2026-10-01 .. 2026-11-15] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] closed max drawdown 151204.34 equals the ledger walk in (close time, ticket) order 151204.34
+PASS [window 2026-10-01 .. 2026-11-15] first and last close equal the ledger (2026.10.01 00:20:20 .. 2026.11.13 23:39:33)
+PASS [window 2026-10-01 .. 2026-11-15] tile "Closed trades" shows 353,868
+PASS [window 2026-10-01 .. 2026-11-15] tile "Net profit" shows −150,268.82 (ledger -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] cumulative-net chart: last point -150268.81999999756 = ledger net -150268.82, its highest and lowest points equal the ledger path
+PASS [window 2026-10-01 .. 2026-11-15] drawdown chart: deepest point -151204.33999999746 = -ledger max drawdown 151204.34
+PASS [window 2026-10-01 .. 2026-11-15] daily-net chart: 32 days, every day's trades and net equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] strategy bars: 24 drawn of 591 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [window 2026-10-01 .. 2026-11-15] By magic: one row per account + magic: 591 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By magic: one row per account + magic footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By magic: faders split by master: 591 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By magic: faders split by master footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By magic: fleet aggregate: 454 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By magic: fleet aggregate footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By magic: roster entries without trades: 591 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By magic: roster entries without trades footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By comment: base: 3235 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By comment: base footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By comment: raw: 216558 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By comment: raw footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] Magic x comment: account + magic: 3787 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Magic x comment: fleet aggregate: 3373 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By symbol: 13 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By symbol footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] By account: 39 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] By account footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): account + magic: 591 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): account + magic: first trade, last trade and all-dates count of 591 strategies equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): account + magic footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): fleet aggregate: 454 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 454 strategies equal the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Added (first trade): fleet aggregate footer: 353868 trades, net -150268.81999999756 equal the selection (353868, -150268.82)
+PASS [window 2026-10-01 .. 2026-11-15] Exit reasons: 4 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [window 2026-10-01 .. 2026-11-15] Trades: 353868 rows = ledger 353868
+PASS [busiest symbol] trades in view 265499 equal the ledger 265499
+PASS [busiest symbol] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [busiest symbol] closed max drawdown 125225.48 equals the ledger walk in (close time, ticket) order 125225.48
+PASS [busiest symbol] first and last close equal the ledger (2026.08.12 18:04:21 .. 2026.12.17 03:24:21)
+PASS [busiest symbol] tile "Closed trades" shows 265,499
+PASS [busiest symbol] tile "Net profit" shows −90,124.73 (ledger -90124.73000000)
+PASS [busiest symbol] cumulative-net chart: last point -90124.7299999918 = ledger net -90124.73000000, its highest and lowest points equal the ledger path
+PASS [busiest symbol] drawdown chart: deepest point -125225.47999999096 = -ledger max drawdown 125225.48000000
+PASS [busiest symbol] daily-net chart: 92 days, every day's trades and net equal the ledger
+PASS [busiest symbol] strategy bars: 24 drawn of 1005 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [busiest symbol] By magic: one row per account + magic: 1005 groups, every count and net equal to the ledger
+PASS [busiest symbol] By magic: one row per account + magic footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By magic: faders split by master: 1005 groups, every count and net equal to the ledger
+PASS [busiest symbol] By magic: faders split by master footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By magic: fleet aggregate: 842 groups, every count and net equal to the ledger
+PASS [busiest symbol] By magic: fleet aggregate footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By magic: roster entries without trades: 1005 groups, every count and net equal to the ledger
+PASS [busiest symbol] By magic: roster entries without trades footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By comment: base: 4083 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest symbol] By comment: base footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By comment: raw: 183330 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest symbol] By comment: raw footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] Magic x comment: account + magic: 4904 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest symbol] Magic x comment: fleet aggregate: 4675 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [busiest symbol] By symbol: 1 groups, every count and net equal to the ledger
+PASS [busiest symbol] By symbol footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] By account: 61 groups, every count and net equal to the ledger
+PASS [busiest symbol] By account footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] Added (first trade): account + magic: 1005 groups, every count and net equal to the ledger
+PASS [busiest symbol] Added (first trade): account + magic: first trade, last trade and all-dates count of 1005 strategies equal the ledger
+PASS [busiest symbol] Added (first trade): account + magic footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] Added (first trade): fleet aggregate: 842 groups, every count and net equal to the ledger
+PASS [busiest symbol] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 842 strategies equal the ledger
+PASS [busiest symbol] Added (first trade): fleet aggregate footer: 265499 trades, net -90124.7299999918 equal the selection (265499, -90124.73000000)
+PASS [busiest symbol] Exit reasons: 4 groups, every count and net equal to the ledger
+PASS [busiest symbol] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [busiest symbol] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [busiest symbol] Trades: 265499 rows = ledger 265499
+PASS [BUY only] trades in view 352818 equal the ledger 352818
+PASS [BUY only] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [BUY only] closed max drawdown 561976.00 equals the ledger walk in (close time, ticket) order 561976.00
+PASS [BUY only] first and last close equal the ledger (2026.08.10 11:31:58 .. 2026.12.17 03:24:20)
+PASS [BUY only] tile "Closed trades" shows 352,818
+PASS [BUY only] tile "Net profit" shows −557,478.01 (ledger -557478.01000000)
+PASS [BUY only] cumulative-net chart: last point -557478.0100000144 = ledger net -557478.01000000, its highest and lowest points equal the ledger path
+PASS [BUY only] drawdown chart: deepest point -561976.0000000144 = -ledger max drawdown 561976.00000000
+PASS [BUY only] daily-net chart: 94 days, every day's trades and net equal the ledger
+PASS [BUY only] strategy bars: 24 drawn of 1312 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [BUY only] By magic: one row per account + magic: 1312 groups, every count and net equal to the ledger
+PASS [BUY only] By magic: one row per account + magic footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By magic: faders split by master: 1312 groups, every count and net equal to the ledger
+PASS [BUY only] By magic: faders split by master footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By magic: fleet aggregate: 1099 groups, every count and net equal to the ledger
+PASS [BUY only] By magic: fleet aggregate footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By magic: roster entries without trades: 1312 groups, every count and net equal to the ledger
+PASS [BUY only] By magic: roster entries without trades footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By comment: base: 6895 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [BUY only] By comment: base footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By comment: raw: 170841 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [BUY only] By comment: raw footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] Magic x comment: account + magic: 8072 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [BUY only] Magic x comment: fleet aggregate: 7692 rows (the 3000 largest compared one by one, the count and the sums of all of them compared too) equal the ledger
+PASS [BUY only] By symbol: 14 groups, every count and net equal to the ledger
+PASS [BUY only] By symbol footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] By account: 68 groups, every count and net equal to the ledger
+PASS [BUY only] By account footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] Added (first trade): account + magic: 1312 groups, every count and net equal to the ledger
+PASS [BUY only] Added (first trade): account + magic: first trade, last trade and all-dates count of 1312 strategies equal the ledger
+PASS [BUY only] Added (first trade): account + magic footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] Added (first trade): fleet aggregate: 1099 groups, every count and net equal to the ledger
+PASS [BUY only] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 1099 strategies equal the ledger
+PASS [BUY only] Added (first trade): fleet aggregate footer: 352818 trades, net -557478.0100000144 equal the selection (352818, -557478.01000000)
+PASS [BUY only] Exit reasons: 6 groups, every count and net equal to the ledger
+PASS [BUY only] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [BUY only] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [BUY only] Trades: 352818 rows = ledger 352818
+PASS [busiest magic] trades in view 11888 equal the ledger 11888
+PASS [busiest magic] headline numbers (n, net, wins, losses, gross profit, gross loss) equal the ledger
+PASS [busiest magic] closed max drawdown 3886.10 equals the ledger walk in (close time, ticket) order 3886.10
+PASS [busiest magic] first and last close equal the ledger (2026.09.15 04:30:29 .. 2026.12.04 09:13:43)
+PASS [busiest magic] tile "Closed trades" shows 11,888
+PASS [busiest magic] tile "Net profit" shows −2,719.78 (ledger -2719.78)
+PASS [busiest magic] cumulative-net chart: last point -2719.779999999997 = ledger net -2719.78, its highest and lowest points equal the ledger path
+PASS [busiest magic] drawdown chart: deepest point -3886.0999999999985 = -ledger max drawdown 3886.10
+PASS [busiest magic] daily-net chart: 53 days, every day's trades and net equal the ledger
+PASS [busiest magic] strategy bars: 6 drawn of 6 account + magic groups, each bar equals the ledger, the top and bottom ones are the right ones
+PASS [busiest magic] By magic: one row per account + magic: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] By magic: one row per account + magic footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By magic: faders split by master: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] By magic: faders split by master footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By magic: fleet aggregate: 1 groups, every count and net equal to the ledger
+PASS [busiest magic] By magic: fleet aggregate footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By magic: roster entries without trades: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] By magic: roster entries without trades footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By comment: base: 1 groups, every count and net equal to the ledger
+PASS [busiest magic] By comment: base footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By comment: raw: 3 groups, every count and net equal to the ledger
+PASS [busiest magic] By comment: raw footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] Magic x comment: account + magic: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] Magic x comment: fleet aggregate: 1 groups, every count and net equal to the ledger
+PASS [busiest magic] By symbol: 8 groups, every count and net equal to the ledger
+PASS [busiest magic] By symbol footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] By account: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] By account footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] Added (first trade): account + magic: 6 groups, every count and net equal to the ledger
+PASS [busiest magic] Added (first trade): account + magic: first trade, last trade and all-dates count of 6 strategies equal the ledger
+PASS [busiest magic] Added (first trade): account + magic footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] Added (first trade): fleet aggregate: 1 groups, every count and net equal to the ledger
+PASS [busiest magic] Added (first trade): fleet aggregate: first trade, last trade and all-dates count of 1 strategies equal the ledger
+PASS [busiest magic] Added (first trade): fleet aggregate footer: 11888 trades, net -2719.779999999997 equal the selection (11888, -2719.78)
+PASS [busiest magic] Exit reasons: 3 groups, every count and net equal to the ledger
+PASS [busiest magic] Hour / weekday (open hour): 24 groups, every count and net equal to the ledger
+PASS [busiest magic] Hour / weekday (close weekday): 5 groups, every count and net equal to the ledger
+PASS [busiest magic] Trades: 11888 rows = ledger 11888
+SUMMARY pass 305 fail 0

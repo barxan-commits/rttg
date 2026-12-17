@@ -62,7 +62,7 @@ What a page WITHOUT this patch does with the new files: nothing. It filters Driv
 *Undo:* delete `ROSTER_SIDECAR_ON.txt`; the roster files stay in the folder and are ignored.
 
 **Step C - the dated backlog (31 files, private package, optional).** Copy `<terminal>\Roster\*.snapshot.json` from the package into the same relative folders of the Drive project, or place them in the hook's stage folder so that the hook publishes them with read-back verification. They are immutable files; they never overwrite anything.
-*Check:* after the next build the page shows 23 of 30 installations read (seven have no evidence yet), 93 new strategies, 33 changed sets, 29 review lines, 70 held IDs listed in `held_ids.csv`. *Undo:* delete those files.
+*Check:* after the next build the page shows 23 of 30 installations read (seven have no evidence yet), 93 new strategies, 46 changed sets (the 33 the dated evidence lists plus 13 resolved by their explicit method), 29 review lines, 70 held IDs listed in `held_ids.csv`. *Undo:* delete those files.
 
 **Step D - the exporter and the hook, one terminal first (HOME) [OWNER].**
 1. Copy `Export-SavedRoster.ps1` and `Roster-SyncHook.ps1` into the folder of the HOME sync script (never into a synced folder).

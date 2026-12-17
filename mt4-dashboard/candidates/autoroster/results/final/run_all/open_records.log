@@ -1,0 +1,10 @@
+PASS F1 a valid flat snapshot is recorded with account, machine, terminal, file, collector tag, run id, written time, zero rows and its trailer
+PASS F2 a newer valid flat file is selected over 18 older rows: ONE record, zero rows, naming the flat file
+PASS F3 an account with positions is recorded with its row count
+PASS F4 two accounts give two records (flat and with positions), in account order
+PASS F5 a snapshot of an older collector (no #END) is recorded as such: no run id, trailer false, time = newest last_seen
+PASS F6 a rejected snapshot stops the selection and leaves no record behind
+PASS F7 two different newest snapshots with the same written time are a conflict (no record, no publication)
+PASS M1 the switch is off: the manifest is not touched
+PASS M2 the manifest names every selected snapshot with its status (flat / positions), run id and trailer, and counts the flat accounts
+PASS 9 checks. PowerShell 7.4.6. No production I/O.

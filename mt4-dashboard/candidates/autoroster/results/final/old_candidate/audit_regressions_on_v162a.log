@@ -1,0 +1,285 @@
+{
+  "sha": "9ca077879aae14fa447a548935843646df4b454efd060c30af6e072b31afefbb",
+  "node": "v22.23.5",
+  "platform": "linux",
+  "tests": 27,
+  "failed": 20,
+  "reports": [
+    {
+      "id": "control-two-absent",
+      "verdict": "PASS",
+      "expect": [
+        "detached",
+        "present"
+      ],
+      "actual": [
+        "detached",
+        "present"
+      ],
+      "note": ""
+    },
+    {
+      "id": "control-source-change",
+      "verdict": "PASS",
+      "expect": [
+        "superseded",
+        "present"
+      ],
+      "actual": [
+        "superseded",
+        "present"
+      ],
+      "note": ""
+    },
+    {
+      "id": "blind-confirmed-absence",
+      "verdict": "FAIL",
+      "expect": [
+        "detach_pending"
+      ],
+      "actual": [
+        "detached"
+      ],
+      "note": "Last observation cannot prove absence."
+    },
+    {
+      "id": "partial-confirmed-absence",
+      "verdict": "FAIL",
+      "expect": [
+        "detach_pending"
+      ],
+      "actual": [
+        "detached"
+      ],
+      "note": ""
+    },
+    {
+      "id": "flagged-reappearance-confirmed-absence",
+      "verdict": "FAIL",
+      "expect": [
+        "detach_pending"
+      ],
+      "actual": [
+        "detached"
+      ],
+      "note": "Same role and magic found but needs review."
+    },
+    {
+      "id": "blind-changed-versions",
+      "verdict": "FAIL",
+      "expect": [
+        "superseded",
+        "present"
+      ],
+      "actual": [
+        "superseded",
+        "present",
+        "present"
+      ],
+      "note": "A valid change occurred while another chart failed parsing. Duplicate open versions must not remain."
+    },
+    {
+      "id": "blind-savedAt-current",
+      "verdict": "FAIL",
+      "expect": "103",
+      "actual": "102",
+      "note": ""
+    },
+    {
+      "id": "partial-overwrites-past",
+      "verdict": "FAIL",
+      "expect": "1.0",
+      "actual": "2.0",
+      "note": "A known earlier multiplier was different before the complete observation."
+    },
+    {
+      "id": "receipt-returns",
+      "verdict": "FAIL",
+      "expect": [
+        "detach_pending",
+        "present"
+      ],
+      "actual": [
+        "detached",
+        "present"
+      ],
+      "note": "A successful receipt of the profile AFTER the return must not confirm a past one-scan absence. Receipt time must be trusted."
+    },
+    {
+      "id": "receipt-future",
+      "verdict": "FAIL",
+      "expect": [
+        "detach_pending"
+      ],
+      "actual": [
+        "detached"
+      ],
+      "note": "A successful receipt of the profile AFTER the return must not confirm a past one-scan absence. Receipt time must be trusted."
+    },
+    {
+      "id": "receipt-valid",
+      "verdict": "PASS",
+      "expect": [
+        "detached"
+      ],
+      "actual": [
+        "detached"
+      ],
+      "note": "A successful receipt of the profile AFTER the return must not confirm a past one-scan absence. Receipt time must be trusted."
+    },
+    {
+      "id": "receipt-for-another-inventory",
+      "verdict": "FAIL",
+      "expect": "2026-12-16T09:00:00.0000000Z",
+      "actual": "2026-12-16T09:50:00.0000000Z",
+      "note": "Freshness is for the represented profile."
+    },
+    {
+      "id": "lost-snapshot-still-held",
+      "verdict": "FAIL",
+      "expect": [
+        "held",
+        "held"
+      ],
+      "actual": [
+        "held",
+        "ok"
+      ],
+      "note": "An omitted snapshot is still absent on the following generation."
+    },
+    {
+      "id": "warm-cache-metadata-same-as-cold",
+      "verdict": "FAIL",
+      "expect": "held",
+      "actual": "ok",
+      "note": ""
+    },
+    {
+      "id": "control-overlay-drive",
+      "verdict": "PASS",
+      "expect": 1,
+      "actual": 1,
+      "note": ""
+    },
+    {
+      "id": "switch-off-drive",
+      "verdict": "FAIL",
+      "expect": [
+        false,
+        false,
+        0
+      ],
+      "actual": [
+        false,
+        true,
+        1
+      ],
+      "note": "{\"enabled\":false,\"overlay\":true,\"roster\":1,\"driveBusy\":false,\"folderBusy\":false,\"complete\":true,\"files\":1,\"listings\":2}"
+    },
+    {
+      "id": "control-overlay-folder",
+      "verdict": "PASS",
+      "expect": 1,
+      "actual": 1,
+      "note": ""
+    },
+    {
+      "id": "switch-off-folder",
+      "verdict": "FAIL",
+      "expect": [
+        false,
+        false,
+        0
+      ],
+      "actual": [
+        false,
+        true,
+        1
+      ],
+      "note": "{\"enabled\":false,\"overlay\":true,\"roster\":1,\"driveBusy\":false,\"folderBusy\":false,\"complete\":true,\"files\":1,\"listings\":0}"
+    },
+    {
+      "id": "control-overlay-manual",
+      "verdict": "PASS",
+      "expect": 1,
+      "actual": 1,
+      "note": ""
+    },
+    {
+      "id": "switch-off-manual",
+      "verdict": "PASS",
+      "expect": [
+        false,
+        false,
+        0
+      ],
+      "actual": [
+        false,
+        false,
+        0
+      ],
+      "note": "{\"enabled\":false,\"overlay\":false,\"roster\":0,\"driveBusy\":false,\"folderBusy\":false,\"complete\":true,\"listings\":0}"
+    },
+    {
+      "id": "same-closed-trades-after-new-source",
+      "verdict": "FAIL",
+      "expect": [
+        "100001|2052488935|101|-20",
+        "100001|2052888812|101|-20"
+      ],
+      "actual": [
+        "300003|2052488935|102|60",
+        "100001|2052888833|102|60"
+      ],
+      "note": "Synthetic Dec 1 trades frozen. Only the Dec 16 saved source list changed. Data fields are source account | ticket | magic | net."
+    },
+    {
+      "id": "master-followers-consistent",
+      "verdict": "FAIL",
+      "expect": [
+        "",
+        "200"
+      ],
+      "actual": [
+        "200",
+        "200"
+      ],
+      "note": "Source changed from 101 to 102."
+    },
+    {
+      "id": "same-name-multiplier-change-listed",
+      "verdict": "FAIL",
+      "expect": 1,
+      "actual": 0,
+      "note": ""
+    },
+    {
+      "id": "same-name-multiplier-reflected",
+      "verdict": "FAIL",
+      "expect": 2,
+      "actual": 1,
+      "note": ""
+    },
+    {
+      "id": "reused-magic-roles-flagged",
+      "verdict": "FAIL",
+      "expect": true,
+      "actual": false,
+      "note": "Fader 200 was replaced with a master occupying the same account + magic, new to registry."
+    },
+    {
+      "id": "manual-unpinned-sidecar-labelled",
+      "verdict": "FAIL",
+      "expect": false,
+      "actual": true,
+      "note": "A manual test file is labelled with the other manifest’s pin."
+    },
+    {
+      "id": "failed-refresh-pinned-label",
+      "verdict": "FAIL",
+      "expect": false,
+      "actual": true,
+      "note": "roster sidecar not read: the roster index is not the one the manifest pins (a build is still being written): the earlier roster stays (the earlier roster stays)"
+    }
+  ]
+}

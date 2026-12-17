@@ -1,0 +1,4 @@
+page switch OFF {}
+PASS switch OFF: no saved-profile state is built
+PASS switch OFF: the saved-profile sections are not on the Roster screen
+PASS no page error ()

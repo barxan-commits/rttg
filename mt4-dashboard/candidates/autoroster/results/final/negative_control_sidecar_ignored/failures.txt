@@ -1,0 +1,360 @@
+48741426|261213061|48741426|3101061  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 14:17 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 14:17 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3101061'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48753031|261208691|48753031|2604172  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:45 (PC clock) · via order ticket | Last order line: 2026-12-16 23:45 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 2604172'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48754085|261203781|48754085|26041762  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 26041762'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48754085|261203782|48754085|26041762  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 18:30 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 18:30 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 26041762'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48754085|261203783|48754085|26041762  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 18:30 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 18:30 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 26041762'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48754085|261205813|48754085|260419822  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 09:19 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 09:19 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 260419822'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103940|48765100|3103940  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103940'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103941|48765100|3103941  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103941'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103942|48765100|3103942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103943|48765100|3103943  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103943'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103944|48765100|3103944  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-15 20:00 (PC clock) (old) · via order ticket | Last order line: 2026-12-15 20:00 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103944'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103945|48765100|3103945  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103945'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103946|48765100|3103942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103947|48765100|3103945  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103945'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4103948|48765100|3103942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3103942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4104061|48765100|3104061  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3104061'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765100|4104062|48765100|3104061  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3104061'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203940|48765110|3203940  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 20:00 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 20:00 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203940'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203941|48765110|3203941  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203941'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203942|48765110|3203942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203943|48765110|3203943  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203943'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203944|48765110|3203944  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203944'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203945|48765110|3203945  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 20:00 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 20:00 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203945'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203946|48765110|3203942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203947|48765110|3203945  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203945'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765110|4203948|48765110|3203942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 3203942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208911|48765147|261208901  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 10:30 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 10:30 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208901'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208912|48765147|261208901  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208901'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208913|48765147|261208902  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 10:30 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 10:30 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208902'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208921|48765147|261208920  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:30 (PC clock) · via order ticket | Last order line: 2026-12-16 23:30 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208920'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208922|48765147|261208920  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208920'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208923|48765147|261208920  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208920'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765147|261208924|48765147|261208920  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208920'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765294|261208951|48765294|261208941  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208941'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765294|261208952|48765294|261208942  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208942'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765294|261208953|48765294|261208943  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208943'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765294|261208954|48765294|261208944  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261208944'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|261213521|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|261213522|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|261213523|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|261213524|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41401|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41403|48765667|261122102  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122102'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41407|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41409|48765667|261122102  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122102'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41412|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41414|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48765667|41415|48765667|261122101  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-17 02:56 (PC clock) · via order ticket | Last order line: 2026-12-17 02:56 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261122101'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213621|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213621|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213621|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213621|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213621|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213622|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213622|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213622|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213622|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213622|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213623|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213623|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213623|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213623|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213623|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213624|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213624|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213624|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213624|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213624|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213625|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213625|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213625|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213625|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213625|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213626|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213626|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213626|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213626|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213626|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213627|48766388|261213601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213627|48766388|261213602  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213602'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213627|48766388|261213603  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213603'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213627|48766388|261213604  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213604'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766388|261213627|48766388|261213607  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 23:50 (PC clock) · via order ticket | Last order line: 2026-12-16 23:50 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261213607'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766429|261214602|48766429|261214601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 18:55 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 18:55 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261214601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766429|261214603|48766429|261214601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261214601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+48766429|261214604|48766429|261214601  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 18:55 (PC clock) (old) · via order ticket | Last order line: 2026-12-16 18:55 (PC clock) | I'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 261214601'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+7013972|261213511|7013972|260411741  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 260411741'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+7013972|261213512|7013972|260411741  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 260411741'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+7013972|261213513|7013972|260411741  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: none observed in available logs | Init failed: none observed in available logs'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 260411741'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'
+7013972|261213514|7013972|260411741  (feed=PASS roster=FAIL(2) compare=PASS excel=FAIL(1))
+    - [roster] configured card keeps its saved-settings chip: chips 'Settings: unknown (not in the roster) | Initialized: not observed in available logs | Heartbeat: 2026-12-16 22:00 (PC clock) · via order ticket | Last order line: 2026-12-16 22:00 (PC clock) | Init fa'
+    - [roster] configured card is not called observed: card name 'Observed copy (not in the roster) ← master 260411741'
+    - [excel] configured row is not labelled observed: Label 'Observed copy' Status 'Observed from trades'

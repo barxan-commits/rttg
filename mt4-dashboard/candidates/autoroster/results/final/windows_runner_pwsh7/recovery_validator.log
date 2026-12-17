@@ -1,0 +1,14 @@
+PASS V1 a clean file: counts, range, net and magics
+PASS V2a identical repeated rows are one ticket and a warning
+PASS V2b conflicting repeated rows are an error (nothing is merged)
+PASS V3a two accounts in one recovery file are an error
+PASS V3b ... unless the caller says so
+PASS V3c the wrong expected account is an error
+PASS V3d a file named for one account that holds another is an error
+PASS V4a a file without the required columns is an error
+PASS V4b unusable rows are listed, not silently dropped
+PASS V5a identical overlap is counted once and warned; a different net is a conflict; the same ticket under another account is an error
+PASS V5b a file of new tickets is accepted: all new, nothing in conflict
+PASS V6a a .csv.gz file is read
+PASS V6b the validator writes nothing and changes no input (hashes and folder listing identical)
+All 13 checks passed. Synthetic data only.

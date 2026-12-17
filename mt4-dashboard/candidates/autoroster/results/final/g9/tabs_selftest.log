@@ -1,0 +1,7 @@
+PASS the synthetic generation is collected by the page (exit 0)
+PASS the unseeded collection passes every check (115 pass, 0 fail)
+PASS seeded defect "headline net changed by 1.00" is detected (1 failing checks)
+PASS seeded defect "a group figure of By symbol changed by 1.00" is detected (1 failing checks)
+PASS seeded defect "a point of the cumulative-net chart moved" is detected (1 failing checks)
+PASS seeded defect "the Trades table has one row too few" is detected (1 failing checks)
+All checks passed

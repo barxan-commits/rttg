@@ -1,0 +1,156 @@
+{
+ "page": "candidates/reliability/index.html",
+ "build": "v161-f (2026-12-15)",
+ "steps": [
+  {
+   "name": "p1 Faders tab, one row per fader (open tab)",
+   "ms": 3253,
+   "err": ""
+  },
+  {
+   "name": "p1 Faders tab: switch to one row per route",
+   "ms": 2604,
+   "err": ""
+  },
+  {
+   "name": "p1 Faders tab: switch back to one row per fader",
+   "ms": 1528,
+   "err": ""
+  },
+  {
+   "name": "p1 Faders tab: sort by orders",
+   "ms": 105,
+   "err": ""
+  },
+  {
+   "name": "p1 Faders tab: next page",
+   "ms": 86,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster Faders, one card per fader (open)",
+   "ms": 3534,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster: switch to one card per route",
+   "ms": 4967,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster: Show only faders in profit",
+   "ms": 1375,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster: change the sort",
+   "ms": 1195,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster: search one magic",
+   "ms": 81,
+   "err": ""
+  },
+  {
+   "name": "p1 Roster: clear search and Show",
+   "ms": 2838,
+   "err": ""
+  },
+  {
+   "name": "p1 Global filter: one symbol (render, By magic tab)",
+   "ms": 4056,
+   "err": ""
+  },
+  {
+   "name": "p1 Global filter: all symbols again",
+   "ms": 5009,
+   "err": ""
+  },
+  {
+   "name": "p1 Global filter: one account (render, By magic tab)",
+   "ms": 975,
+   "err": ""
+  },
+  {
+   "name": "p1 Global filter: all accounts again",
+   "ms": 4543,
+   "err": ""
+  },
+  {
+   "name": "p2 Faders tab, one row per fader (open tab)",
+   "ms": 2344,
+   "err": ""
+  },
+  {
+   "name": "p2 Faders tab: switch to one row per route",
+   "ms": 2400,
+   "err": ""
+  },
+  {
+   "name": "p2 Faders tab: switch back to one row per fader",
+   "ms": 1455,
+   "err": ""
+  },
+  {
+   "name": "p2 Faders tab: sort by orders",
+   "ms": 113,
+   "err": ""
+  },
+  {
+   "name": "p2 Faders tab: next page",
+   "ms": 79,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster Faders, one card per fader (open)",
+   "ms": 3356,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster: switch to one card per route",
+   "ms": 4961,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster: Show only faders in profit",
+   "ms": 1473,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster: change the sort",
+   "ms": 1465,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster: search one magic",
+   "ms": 98,
+   "err": ""
+  },
+  {
+   "name": "p2 Roster: clear search and Show",
+   "ms": 3448,
+   "err": ""
+  },
+  {
+   "name": "p2 Global filter: one symbol (render, By magic tab)",
+   "ms": 3343,
+   "err": ""
+  },
+  {
+   "name": "p2 Global filter: all symbols again",
+   "ms": 4842,
+   "err": ""
+  },
+  {
+   "name": "p2 Global filter: one account (render, By magic tab)",
+   "ms": 951,
+   "err": ""
+  },
+  {
+   "name": "p2 Global filter: all accounts again",
+   "ms": 4716,
+   "err": ""
+  }
+ ]
+}

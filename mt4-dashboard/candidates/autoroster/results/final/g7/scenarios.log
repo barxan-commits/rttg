@@ -1,0 +1,25 @@
+step S1_first_full_scan refresh ms 5955 ok true
+step S2_one_scan_missing refresh ms 5725 ok true
+step S3_two_scans_detached refresh ms 6903 ok true
+step S4_return_and_changed_set refresh ms 5652 ok true
+step S5_unreadable_chart_blind refresh ms 6228 ok true
+step S6_lost_key_rebaseline refresh ms 6224 ok true
+step S7_payload_missing refresh ms 6586 ok true
+step S8_late_snapshot refresh ms 6359 ok true
+step S9_server_collision refresh ms 6368 ok true
+PASS S0 the dated backlog alone: 23 of 30 installations read, Terminal_36 partial
+PASS S1 the first complete scan records the opaque revision and fingerprint on the SAME versions (no version added, labelled)
+PASS S2 one scan without fader 4103948 = detachment PENDING, nothing ended
+PASS S3 a second scan without it = DETACHED (confirmed by a later snapshot)
+PASS S4 it returns as a new version; its first observation (2026-12-15) is kept
+PASS S4 the changed source list of fader 4103941 is a second version; the earlier one is kept
+PASS S4 the version history lists both versions of each strategy: how the first ended and the one in force (4103941:1/2:replaced by a changed version | 4103941:2/2:in force | 4103948:1/2:absent in a later saved profile (confirmed) | 4103948:2/2:in force)
+PASS S5 an unreadable chart ends nothing: strategies it does not list are UNCERTAIN, the chart is on the review list
+PASS S6 a lost key re-bases the opaque revision: labelled, no version added
+PASS S7 a payload that is not in the folder yet holds ONLY Terminal_40 at its last good snapshot; the rest of the fleet updates
+PASS S8 an old snapshot that arrives late is merged in time order: the final state does not change
+PASS S9 an account number saved on two broker servers is never merged: its entries are on the review list (18 entries before, 0 after)
+PASS every step: closed trades, digest, open digest and the newest data-file time are the same (no double counting; roster refreshes do not touch the age of trades or open positions)
+PASS every roster-only refresh completed
+PASS no page error ()
+refresh ms per step: S0=0 S1=5955 S2=5725 S3=6903 S4=5652 S5=6228 S6=6224 S7=6586 S8=6359 S9=6368

@@ -1,0 +1,8 @@
+the generation folder holds symbolic links (a link may point to another link): using a copy of 303 real files /tmp/manual_import_fFH6JT/files
+manual import of the folder took 21 s · {"on":true,"trades":745185,"digest":"5d778f5632e1d61b","openDigest":"bfb918ca4a6121e4","complete":true,"partial":false,"source":"manual","run":{"kind":"manual import","total":19194.200000001118,"result":"complete"},"counts":{"newFaders":62,"newMasters":30,"newReceivers":1,"changed":46,"pending":0,"detached":0,"notListed":0,"review":29,"history":0,"streams":30,"ok":23,"held":0,"awaiting":7,"snapsho
+PASS the folder is read by the manual loader (745185 closed trades, complete)
+PASS closed trades (745185), digest and open-position digest are identical with the switch on and off
+PASS switch ON: the same saved-profile result as through the Drive path ({"newFaders":62,"newMasters":30,"newReceivers":1,"changed":46,"pending":0,"detached":0,"notListed":0,"review":29,"history":0,"streams":30,"ok":23,"held":0,"awaiting":7,"snapshots":31,"versions":152})
+PASS switch ON: research roster 622 faders / 848 masters / 29 receivers
+PASS no saved-profile error ()
+PASS no page error ()

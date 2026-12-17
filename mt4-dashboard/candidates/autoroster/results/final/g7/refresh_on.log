@@ -1,0 +1,11 @@
+open: {"build":"v162-b (2026-12-16)","trades":727760,"run":18729.299999999814}
+S1_first_full_scan 5642 ms {"kind":"refresh","total":5260,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":31,"downloads":3}
+S2_one_scan_missing 5588 ms {"kind":"refresh","total":5223,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":32,"downloads":3}
+S3_two_scans_detached 6269 ms {"kind":"refresh","total":5894,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":33,"downloads":3}
+S4_return_and_changed_set 6186 ms {"kind":"refresh","total":5868,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":34,"downloads":3}
+S5_unreadable_chart_blind 5312 ms {"kind":"refresh","total":4991,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":35,"downloads":3}
+S6_lost_key_rebaseline 6034 ms {"kind":"refresh","total":5710,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":36,"downloads":3}
+S7_payload_missing 6123 ms {"kind":"refresh","total":5774,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":37,"downloads":2}
+S8_late_snapshot 6229 ms {"kind":"refresh","total":5867,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":37,"downloads":4}
+S9_server_collision 5944 ms {"kind":"refresh","total":5582,"result":"complete: only the manifest and the roster changed, the closed trades were not read again","trades":727760,"cacheHit":39,"downloads":3}
+refresh with only the manifest + roster changed: median 6034 ms, min 5312 max 6269 · page errors 0

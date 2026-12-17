@@ -1,0 +1,17 @@
+== staged builder
+2745 unique closed trades. 22 output files, 22 changed. 3.8s
+== AutoRoster builder, switch off (B1)
+2745 unique closed trades. 22 output files, 22 changed. 3.5s
+  Files: 22 byte-identical, 0 same content with other bytes, 0 with different content, 0 only in A, 0 only in B
+  VERDICT: OK - mode Identical
+  B1 manifest: keys only in the AutoRoster manifest [], lost [], changed (besides build time/machine) []
+== AutoRoster builder, -RosterSidecar, no enrolment file (B2)
+2745 unique closed trades. 22 output files, 22 changed. 3.2s
+  Files: 22 byte-identical, 0 same content with other bytes, 0 with different content, 0 only in A, 0 only in B
+  VERDICT: NOT OK (1 difference(s)) - mode Identical
+  B2 roster block: {"schema": "mt4.roster.manifest.v1", "error": "ROSTER_ENROLLED.txt is missing or lists no installation: no roster sidecar was written", "generatedUtc": "2026-12-17T03:53:32Z"}
+== AutoRoster builder, -RosterSidecar, unreadable enrolment file (B3)
+2745 unique closed trades. 22 output files, 22 changed. 3.3s
+  Files: 22 byte-identical, 0 same content with other bytes, 0 with different content, 0 only in A, 0 only in B
+  VERDICT: NOT OK (1 difference(s)) - mode Identical
+BUILDER EQUIVALENCE PASSED

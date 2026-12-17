@@ -1,0 +1,5 @@
+compared: Feed 1050 rows, Roster 1151 cards, Compare 538 pairs, workbook + 58 per-account workbooks
+differences: 177 in 3 columns / labels
+     59  workbook Info | Dashboard build                                                                 e.g.  "['Dashboard build', 'v161-f (2026-12-15)" -> "['Dashboard build', 'v162-b (2026-12-16)"
+     59  workbook Info | Dashboard file fingerprint                                                      e.g.  "['Dashboard file fingerprint', 'main scr" -> "['Dashboard file fingerprint', 'main scr"
+     59  workbook Info | only in build 2: Automatic roster                                               e.g.  '' -> "['Automatic roster', 'on, no sidecar sho"

@@ -3,7 +3,7 @@
 Everything below is read-only analysis of the owner's frozen generation G4 (2026-12-15 21:02:05 UTC), the review package evidence (December 15 and the December 16 dry run) and the research roster of 2026-12-06.
 Nothing here was applied to a terminal, a sync script, a schedule, Drive or the production page. Proposed lines are **proposals for the owner's decision**.
 
-**Rechecked on four complete real generations, G5 (2026-12-16 15:42:04 UTC build, 739,824 unique closed trades), G6 (21:42:03 UTC, 742,908), G7 (2026-12-17 01:32:02 UTC, 745,185) and G8 (04:02:02 UTC, 746,046 unique closed trades, 731,727 current rows; read-only reads of the Drive folder):** the sync report still names the same four terminals (`SOURCE_NOT_DISCOVERED`) and the same six unmapped accounts (identical with the automatic roster on and off); sections 1 and 2 did not change. The 803 historical references are unchanged on all four generations (section 5). v162-b changes how several of these exceptions are *shown and tested*, not whether the owner has to act: see `CHANGES.md`, `ACCOUNT_MAPPING.md`, `CLASSIFICATION.md` and `RECOVERY.md`.
+**Rechecked on five complete real generations, G5 (2026-12-16 15:42:04 UTC build, 739,824 unique closed trades), G6 (21:42:03 UTC, 742,908), G7 (2026-12-17 01:32:02 UTC, 745,185), G8 (04:02:02 UTC, 746,046) and G9 (08:42:02 UTC, 747,250 unique closed trades, 732,931 current rows; read-only reads of the Drive folder):** the sync report still names the same four terminals (`SOURCE_NOT_DISCOVERED`) and the same six unmapped accounts (identical with the automatic roster on and off); sections 1 and 2 did not change. The 803 historical references are unchanged on all five generations (section 5). v162-b changes how several of these exceptions are *shown and tested*, not whether the owner has to act: see `CHANGES.md`, `ACCOUNT_MAPPING.md`, `CLASSIFICATION.md` and `RECOVERY.md`.
 
 ## 1. The four source discovery failures (SOURCE NOT DISCOVERED)
 
@@ -71,7 +71,7 @@ Each is a **candidate mapping only** from the review package (`Controller_candid
 
 The complete list is `held_ids.csv` (private backlog package). **A mechanism to release them after review exists:** the exporter (v1.3) reads an owner-approved `ROSTER_CONTROLLER_MAPS.txt` next to it. A line is applied only when the account, the expert name **and** the SHA-256 of the compiled `.ex4` all match; a replaced binary is never expanded with an old map (the rows stay held and say `controller_map_stale`). The five reviewed lines are in `ROSTER_CONTROLLER_MAPS.proposed.txt`; **simulated on the real sidecar, nothing applied**: the five controllers expand to exactly 19 / 18 / 1 / 19 / 13 master identities, each shown once in Masters and in the Excel export, with the 33 additions and 37 updates preserved, no duplicate, and the two retired T34 sources not added. See `CLASSIFICATION.md`.
 
-## 5. Historical references (100 absent on G5, G6, G7 and G8, 170 on G4)
+## 5. Historical references (100 absent on G5 to G9, 170 on G4)
 
 Read-only: the question is only whether an (account, ticket) pair of the earlier list of 803 is in the published closed data (current or archive files) or in the open positions. No reference was assigned to a master, no cash was invented, nothing was imported from an example CSV.
 
@@ -82,7 +82,8 @@ Read-only: the question is only whether an (account, ticket) pair of the earlier
 | **G5** (2026-12-16 15:42 UTC) | **703** (+70) | **100** | -3,557.59 (the 70 new ones: +171.53) |
 | **G6** (2026-12-16 21:42 UTC) | **703** (unchanged) | **100** (the same eight accounts and classes) | unchanged |
 | **G7** (2026-12-17 01:32 UTC, the newest complete generation tested) | **703** (unchanged) | **100** (the same eight accounts and classes; `tools/references_check.py`) | unchanged |
-| **G8** (2026-12-17 04:02 UTC, the newest complete generation tested) | **703** (unchanged) | **100** (the same eight accounts and classes; `tools/references_check.py`) | unchanged |
+| **G8** (2026-12-17 04:02 UTC) | **703** (unchanged) | **100** (the same eight accounts and classes; `tools/references_check.py`) | unchanged |
+| **G9** (2026-12-17 08:42 UTC, the newest complete generation tested) | **703** (unchanged) | **100** (the same eight accounts and classes) | unchanged |
 
 * The 70 newly published references: 35 `EA_AND_JOURNAL`, 30 `JOURNAL_ONLY`, 5 `EA_ONLY`.
 * The 100 still absent: 65 `JOURNAL_ONLY`, 30 `EA_AND_JOURNAL`, 5 `EA_ONLY`, on **eight accounts**: 7011221 (19), 48755314 (18), 48759452 (15), 48753031 (14), 48753218 (12), 48752709 (10), 48758868 (8), 48747502 (4). None of the 100 is cited by a loaded order comment; none is in the open data.

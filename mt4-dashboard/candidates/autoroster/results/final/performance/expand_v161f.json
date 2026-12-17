@@ -1,0 +1,158 @@
+{
+ "build": "v161-f (2026-12-15)",
+ "switch": "n/a",
+ "trades": 745185,
+ "loadReadyMs": 22028,
+ "guardMb": 7000,
+ "chunk": 100,
+ "memory": [
+  {
+   "label": "after the load (garbage collected)",
+   "rendererMb": 1408,
+   "allProcessesMb": 2005,
+   "jsHeapUsedMb": 951,
+   "jsHeapTotalMb": 1013,
+   "domElements": 59333
+  },
+  {
+   "label": "Roster drawn: 1151 cards, all closed",
+   "rendererMb": 1644,
+   "allProcessesMb": 2237,
+   "jsHeapUsedMb": 1079,
+   "jsHeapTotalMb": 1176,
+   "domElements": 256623
+  },
+  {
+   "label": "details of 900 cards open",
+   "rendererMb": 8469,
+   "allProcessesMb": 9063,
+   "jsHeapUsedMb": 1253,
+   "jsHeapTotalMb": 1386,
+   "domElements": 2441130
+  },
+  {
+   "label": "closed, Faders tab, garbage collected",
+   "rendererMb": 1600,
+   "allProcessesMb": 2198,
+   "jsHeapUsedMb": 1108,
+   "jsHeapTotalMb": 1167,
+   "domElements": 51331
+  }
+ ],
+ "steps": [
+  {
+   "name": "Roster, one card per route: render",
+   "ms": 7169,
+   "cards": 1151
+  },
+  {
+   "name": "close all details, open the Faders tab",
+   "ms": 4490
+  }
+ ],
+ "expansion": [
+  {
+   "from": 1,
+   "to": 100,
+   "ms": 546,
+   "label": "cards 1..100 opened",
+   "rendererMb": 2383,
+   "allProcessesMb": 2981,
+   "jsHeapUsedMb": 1102,
+   "jsHeapTotalMb": 1206,
+   "domElements": 553072
+  },
+  {
+   "from": 101,
+   "to": 200,
+   "ms": 441,
+   "label": "cards 101..200 opened",
+   "rendererMb": 3607,
+   "allProcessesMb": 4205,
+   "jsHeapUsedMb": 1113,
+   "jsHeapTotalMb": 1225,
+   "domElements": 816203
+  },
+  {
+   "from": 201,
+   "to": 300,
+   "ms": 443,
+   "label": "cards 201..300 opened",
+   "rendererMb": 4662,
+   "allProcessesMb": 5256,
+   "jsHeapUsedMb": 1154,
+   "jsHeapTotalMb": 1255,
+   "domElements": 1138223
+  },
+  {
+   "from": 301,
+   "to": 400,
+   "ms": 423,
+   "label": "cards 301..400 opened",
+   "rendererMb": 4848,
+   "allProcessesMb": 5441,
+   "jsHeapUsedMb": 1158,
+   "jsHeapTotalMb": 1281,
+   "domElements": 1384914
+  },
+  {
+   "from": 401,
+   "to": 500,
+   "ms": 313,
+   "label": "cards 401..500 opened",
+   "rendererMb": 5836,
+   "allProcessesMb": 6429,
+   "jsHeapUsedMb": 1173,
+   "jsHeapTotalMb": 1289,
+   "domElements": 1453917
+  },
+  {
+   "from": 501,
+   "to": 600,
+   "ms": 216,
+   "label": "cards 501..600 opened",
+   "rendererMb": 6142,
+   "allProcessesMb": 6735,
+   "jsHeapUsedMb": 1178,
+   "jsHeapTotalMb": 1296,
+   "domElements": 1544970
+  },
+  {
+   "from": 601,
+   "to": 700,
+   "ms": 335,
+   "label": "cards 601..700 opened",
+   "rendererMb": 6530,
+   "allProcessesMb": 7123,
+   "jsHeapUsedMb": 1206,
+   "jsHeapTotalMb": 1307,
+   "domElements": 1659862
+  },
+  {
+   "from": 701,
+   "to": 800,
+   "ms": 634,
+   "label": "cards 701..800 opened",
+   "rendererMb": 6648,
+   "allProcessesMb": 7241,
+   "jsHeapUsedMb": 1229,
+   "jsHeapTotalMb": 1350,
+   "domElements": 2056798
+  },
+  {
+   "from": 801,
+   "to": 900,
+   "ms": 2044,
+   "label": "cards 801..900 opened",
+   "rendererMb": 7322,
+   "allProcessesMb": 7915,
+   "jsHeapUsedMb": 1253,
+   "jsHeapTotalMb": 1386,
+   "domElements": 2441130
+  }
+ ],
+ "opened": 900,
+ "stopped": "stopped by the guard at 7322 MB (limit 7000 MB) after 900 of 1151 cards",
+ "expansionTotalMs": 5395,
+ "pageErrors": []
+}

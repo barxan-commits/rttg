@@ -1,0 +1,17 @@
+staged page ready in 35.2 s: 2026-12-17T01:32:02Z · 5d778f56 · complete true · 745185 trades · 269 files
+feed rows 1050 of 1050 in 3 pages · duplicate keys 0
+feed ms 26995
+roster cards 1151 unique 1151 duplicates 0
+roster ms 43107
+compare pairs to build 538
+  compare 40 / 538
+  compare 240 / 538
+  compare 440 / 538
+compare pairs 538 thrown 0
+compare ms 75564
+staged page ready in 34.0 s: 2026-12-17T01:32:02Z · 5d778f56 · complete true · 745185 trades · 269 files
+fresh page for the Excel files: 2026-12-17T01:32:02Z · 5d778f56 745185 trades
+saved mt4_roster_faders_2026-12-17.xlsx
+xlsx all routes ms 23726
+xlsx per account (58) ms 179758
+page errors 0 [] | connector errors []

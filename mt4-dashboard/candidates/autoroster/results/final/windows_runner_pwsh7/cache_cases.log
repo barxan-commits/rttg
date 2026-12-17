@@ -1,0 +1,2 @@
+{"ps":"7.4.6","oldRole":"observer","afterUpgrade":"master","afterForcedScan":"master","upgradeRowsParsed":2,"priorRows":3,"postSwapRows":2,"differentBinary":true,"fullScanDetectedChange":true,"fullScanUsesObsoleteHash":false,"coldCacheFlags":["controller_map_stale","magic_unknown"],"coldCacheRows":2}
+cache cases: all five expected values hold (afterUpgrade=master, upgradeRowsParsed=2, fullScanDetectedChange=True, fullScanUsesObsoleteHash=False, postSwapRows=2)

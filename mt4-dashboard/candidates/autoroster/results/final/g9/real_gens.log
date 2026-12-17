@@ -1,0 +1,14 @@
+PASS R1-first-generation-loaded
+PASS R2.1-generation-2-replaces-the-previous-one
+PASS R2.1-roster-belongs-to-the-data-shown
+PASS R2.2-generation-3-replaces-the-previous-one
+PASS R2.2-roster-belongs-to-the-data-shown
+PASS R2.3-generation-4-replaces-the-previous-one
+PASS R2.3-roster-belongs-to-the-data-shown
+PASS R2.4-generation-5-replaces-the-previous-one
+PASS R2.4-roster-belongs-to-the-data-shown
+PASS R3a-a-failed-download-keeps-the-last-complete-generation
+PASS R3b-a-damaged-file-is-refused-and-the-last-complete-generation-stays
+PASS R4-download-and-damaged-file-recovery-the-newest-generation-is-read-completely
+PASS R5-no-page-errors
+All 13 checks passed.

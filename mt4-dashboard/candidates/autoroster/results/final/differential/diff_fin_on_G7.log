@@ -1,0 +1,14 @@
+compared: Feed 1050 rows, Roster 1151 cards, Compare 538 pairs, workbook + 58 per-account workbooks
+NUMBER differences: 59
+    ('workbook Info row count', '', '42', '43')
+    ('workbook_1420790397.xlsx Info row count', '', '42', '43')
+    ('workbook_48735541.xlsx Info row count', '', '42', '43')
+    ('workbook_48737170.xlsx Info row count', '', '42', '43')
+    ('workbook_48737190.xlsx Info row count', '', '42', '43')
+    ('workbook_48738569.xlsx Info row count', '', '42', '43')
+    ('workbook_48738769.xlsx Info row count', '', '42', '43')
+    ('workbook_48738775.xlsx Info row count', '', '42', '43')
+    ('workbook_48738866.xlsx Info row count', '', '42', '43')
+    ('workbook_48740517.xlsx Info row count', '', '42', '43')
+WORDING differences: 0  ()
+wording differences by kind of route: {}

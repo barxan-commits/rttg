@@ -1,0 +1,19 @@
+PowerShell 7.4.6 on Unix 6.18.44.2771 (/tmp/claude-0/-home-user-rttg/c01b5316-2c46-5ed0-963b-801fe9675b2f/scratchpad/pwsh/pwsh)
+Results: /tmp/claude-0/-home-user-rttg/c01b5316-2c46-5ed0-963b-801fe9675b2f/scratchpad/final_results/windows_runner_pwsh7
+
+Suite              Result ExitCode PassLines FailLines Seconds LastLine
+-----              ------ -------- --------- --------- ------- --------
+exporter           PASS          0        60         0    2.30 PASS R7c "none" is only valid for an observer: a master line without magics is ignored as 
+sync_hook          PASS          0        19         0    1.20 PASS H19 a published file is never overwritten, not even by a different local copy of the 
+sidecar            PASS          0        11         0    1.20 PASS S10 a snapshot whose rows carry no settings (unreadable chart, partial observation) i
+label_guard        PASS          0        51         0    4.50 All cases passed. PowerShell 7.4.6. Nothing outside the scratch folder was touched.
+open_records       PASS          0        10         0    1.00 PASS 9 checks. PowerShell 7.4.6. No production I/O.
+cache_cases        PASS          0         0         0    1.00 cache cases: all five expected values hold (afterUpgrade=master, upgradeRowsParsed=2, full
+engine             PASS          0        85         0    0.10 TOTAL 85 passed
+engine_audit       PASS          0        37         0    0.30 ALL 37 / 37 passed
+recovery_validator PASS          0        13         0    0.00 All 13 checks passed. Synthetic data only.
+pipeline           PASS          0         6         0    0.60 TOTAL 6 passed
+page_syntax        PASS          0         0         0    0.00 syntax ok 104863 chars
+
+
+ALL 11 SUITES PASSED

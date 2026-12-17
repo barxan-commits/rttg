@@ -1,0 +1,761 @@
+{
+ "label": "v161f",
+ "reps": 2,
+ "downloadMs": 0,
+ "searchMs": 0,
+ "pageErrors": [],
+ "rows": [
+  {
+   "rep": 1,
+   "build": "v161f",
+   "cold": {
+    "totalMs": 20223,
+    "loadFnMs": 20133,
+    "firstViewMs": 20209,
+    "verifiedViewMs": 20209,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16939,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1423,
+    "ingestMs": 4802,
+    "deriveMs": 2092,
+    "renderMs": 6768,
+    "renderParts": {
+     "filtered": 70,
+     "stats": 447,
+     "renderChips": 0,
+     "renderWarnings": 61,
+     "renderKPIs": 183,
+     "renderCharts": 681,
+     "renderTabsNav": 0,
+     "renderTab": 5616,
+     "linkCaches": 1,
+     "trackHistory": 0
+    },
+    "downloadCalls": 270,
+    "downloadSumMs": 2608,
+    "gunzipMs": 2853,
+    "longestStallMs": 10481,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 1071,
+    "idb": {
+     "hit": 0,
+     "miss": 270
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:35:31 UTC by the PC clock) · feed late: newest data file changed 1h 59m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "nativeCold": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 20132,
+     "ph": {
+      "callOther": 103,
+      "discovery": 9,
+      "listing": 60,
+      "idb": 12117,
+      "downloadSum": 2607,
+      "decode": 3019,
+      "downloadWall": 3068,
+      "stability": 35,
+      "parse": 1424,
+      "ingest": 4809,
+      "sort": 301,
+      "derive": 2092,
+      "check": 1,
+      "render": 6768
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheMiss": 270,
+      "calls_download_file_content": 270,
+      "downloads": 270,
+      "bytes": 43063330,
+      "files": 269
+     },
+     "stall": 10481,
+     "stalls": 27,
+     "heap": 1462
+    }
+   ],
+   "warm": {
+    "totalMs": 17584,
+    "loadFnMs": 17018,
+    "firstViewMs": 17573,
+    "verifiedViewMs": 17573,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16344,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1152,
+    "ingestMs": 4737,
+    "deriveMs": 2352,
+    "renderMs": 6383,
+    "renderParts": {
+     "filtered": 59,
+     "stats": 380,
+     "renderChips": 0,
+     "renderWarnings": 50,
+     "renderKPIs": 145,
+     "renderCharts": 599,
+     "renderTabsNav": 0,
+     "renderTab": 5412,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 10221,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 2382,
+    "idb": {
+     "hit": 270,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:35:50 UTC by the PC clock) · feed late: newest data file changed 1h 59m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "unchanged": {
+    "totalMs": 84,
+    "loadFnMs": 84,
+    "firstViewMs": null,
+    "verifiedViewMs": null,
+    "renders": 0,
+    "loadSourcesRuns": 0,
+    "loadSourcesMs": 0,
+    "parseCsvCalls": 0,
+    "parseCsvMs": 0,
+    "ingestMs": 0,
+    "deriveMs": 0,
+    "renderMs": 0,
+    "renderParts": {
+     "filtered": 0,
+     "stats": 0,
+     "renderChips": 0,
+     "renderWarnings": 0,
+     "renderKPIs": 0,
+     "renderCharts": 0,
+     "renderTabsNav": 0,
+     "renderTab": 0,
+     "linkCaches": 0,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 0,
+    "stallsOver100ms": 0,
+    "heapMaxMB": 1361,
+    "idb": {
+     "hit": 271,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:35:58 UTC by the PC clock) · feed late: newest data file changed 1h 59m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "changed": {
+    "totalMs": 18320,
+    "loadFnMs": 18320,
+    "firstViewMs": 18316,
+    "verifiedViewMs": 18316,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 17464,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1194,
+    "ingestMs": 4498,
+    "deriveMs": 2074,
+    "renderMs": 7875,
+    "renderParts": {
+     "filtered": 64,
+     "stats": 464,
+     "renderChips": 0,
+     "renderWarnings": 48,
+     "renderKPIs": 142,
+     "renderCharts": 554,
+     "renderTabsNav": 0,
+     "renderTab": 6894,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 1,
+    "downloadSumMs": 27,
+    "gunzipMs": 51,
+    "longestStallMs": 11282,
+    "stallsOver100ms": 25,
+    "heapMaxMB": 2298,
+    "idb": {
+     "hit": 541,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:36:08 UTC by the PC clock) · feed late: newest data file changed 1h 59m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "interrupted": {
+    "totalMs": 24459,
+    "loadFnMs": 24459,
+    "firstViewMs": 24455,
+    "verifiedViewMs": 24455,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16714,
+    "parseCsvCalls": 266,
+    "parseCsvMs": 1178,
+    "ingestMs": 4869,
+    "deriveMs": 3570,
+    "renderMs": 5495,
+    "renderParts": {
+     "filtered": 63,
+     "stats": 406,
+     "renderChips": 0,
+     "renderWarnings": 56,
+     "renderKPIs": 140,
+     "renderCharts": 521,
+     "renderTabsNav": 0,
+     "renderTab": 4595,
+     "linkCaches": 1,
+     "trackHistory": 0
+    },
+    "downloadCalls": 3,
+    "downloadSumMs": 23,
+    "gunzipMs": 0,
+    "longestStallMs": 10100,
+    "stallsOver100ms": 25,
+    "heapMaxMB": 2908,
+    "idb": {
+     "hit": 813,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "FAILED 2026-12-17 03:36:36 UTC (PC clock): 1 file(s) could not be downloaded or parsed: trades_48761286_2026-12.csv.gz [attempted build 2026-12-17T01:32:02Z] - showing the last complete generation built 2026-12-17T01:32:02Z with its original source · generation on screen: built 1h 58m ago, newest data file changed 2h 0m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "native": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 17017,
+     "first": 17006,
+     "verified": 17006,
+     "ph": {
+      "callOther": 88,
+      "discovery": 14,
+      "listing": 36,
+      "idb": 3379,
+      "downloadWall": 573,
+      "stability": 38,
+      "parse": 1154,
+      "ingest": 4743,
+      "sort": 276,
+      "derive": 2352,
+      "check": 0,
+      "render": 6383
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 270,
+      "files": 269
+     },
+     "stall": 10221,
+     "stalls": 27,
+     "heap": 1367
+    },
+    {
+     "kind": "refresh",
+     "result": "checked: nothing changed, no rebuild",
+     "total": 83,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 81,
+      "discovery": 34,
+      "listing": 47,
+      "idb": 2
+     },
+     "n": {
+      "calls_search_files": 4,
+      "cacheHit": 1
+     },
+     "stall": 0,
+     "stalls": 0,
+     "heap": 1362
+    },
+    {
+     "kind": "refresh",
+     "result": "complete",
+     "total": 18320,
+     "first": 18316,
+     "verified": 18316,
+     "ph": {
+      "callOther": 84,
+      "discovery": 9,
+      "listing": 33,
+      "idb": 4442,
+      "downloadSum": 27,
+      "decode": 54,
+      "downloadWall": 769,
+      "stability": 42,
+      "parse": 1195,
+      "ingest": 4504,
+      "sort": 210,
+      "derive": 2074,
+      "check": 1,
+      "render": 7875
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 269,
+      "files": 269,
+      "cacheMiss": 1,
+      "calls_download_file_content": 1,
+      "downloads": 1,
+      "bytes": 592725
+     },
+     "stall": 11282,
+     "stalls": 25,
+     "heap": 1985
+    },
+    {
+     "kind": "refresh",
+     "result": "incomplete: the last complete generation is kept",
+     "total": 24459,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 117,
+      "discovery": 35,
+      "listing": 42,
+      "idb": 4587,
+      "downloadSum": 22,
+      "downloadWall": 7625,
+      "stability": 40,
+      "parse": 1179,
+      "ingest": 4875,
+      "sort": 238,
+      "derive": 3569,
+      "check": 1
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 269,
+      "files": 269,
+      "cacheMiss": 3,
+      "calls_download_file_content": 3,
+      "fileRetry": 3
+     },
+     "stall": 10100,
+     "stalls": 25,
+     "heap": 2738
+    }
+   ]
+  },
+  {
+   "rep": 2,
+   "build": "v161f",
+   "cold": {
+    "totalMs": 19603,
+    "loadFnMs": 19515,
+    "firstViewMs": 19589,
+    "verifiedViewMs": 19589,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16312,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1455,
+    "ingestMs": 5106,
+    "deriveMs": 1973,
+    "renderMs": 5963,
+    "renderParts": {
+     "filtered": 57,
+     "stats": 344,
+     "renderChips": 0,
+     "renderWarnings": 48,
+     "renderKPIs": 138,
+     "renderCharts": 594,
+     "renderTabsNav": 0,
+     "renderTab": 5020,
+     "linkCaches": 3,
+     "trackHistory": 0
+    },
+    "downloadCalls": 270,
+    "downloadSumMs": 2669,
+    "gunzipMs": 3170,
+    "longestStallMs": 9508,
+    "stallsOver100ms": 29,
+    "heapMaxMB": 1092,
+    "idb": {
+     "hit": 0,
+     "miss": 270
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:36:55 UTC by the PC clock) · feed late: newest data file changed 2h 0m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "nativeCold": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 19514,
+     "ph": {
+      "callOther": 89,
+      "discovery": 16,
+      "listing": 36,
+      "idb": 11945,
+      "downloadSum": 2668,
+      "decode": 3340,
+      "downloadWall": 3095,
+      "stability": 38,
+      "parse": 1456,
+      "ingest": 5112,
+      "sort": 301,
+      "derive": 1973,
+      "check": 1,
+      "render": 5963
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheMiss": 270,
+      "calls_download_file_content": 270,
+      "downloads": 270,
+      "bytes": 43063330,
+      "files": 269
+     },
+     "stall": 9508,
+     "stalls": 29,
+     "heap": 1519
+    }
+   ],
+   "warm": {
+    "totalMs": 18261,
+    "loadFnMs": 17665,
+    "firstViewMs": 18246,
+    "verifiedViewMs": 18246,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16945,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1189,
+    "ingestMs": 4975,
+    "deriveMs": 2016,
+    "renderMs": 7032,
+    "renderParts": {
+     "filtered": 57,
+     "stats": 460,
+     "renderChips": 0,
+     "renderWarnings": 46,
+     "renderKPIs": 136,
+     "renderCharts": 544,
+     "renderTabsNav": 0,
+     "renderTab": 6111,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 10550,
+    "stallsOver100ms": 29,
+    "heapMaxMB": 2047,
+    "idb": {
+     "hit": 270,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:37:14 UTC by the PC clock) · feed late: newest data file changed 2h 0m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "unchanged": {
+    "totalMs": 94,
+    "loadFnMs": 94,
+    "firstViewMs": null,
+    "verifiedViewMs": null,
+    "renders": 0,
+    "loadSourcesRuns": 0,
+    "loadSourcesMs": 0,
+    "parseCsvCalls": 0,
+    "parseCsvMs": 0,
+    "ingestMs": 0,
+    "deriveMs": 0,
+    "renderMs": 0,
+    "renderParts": {
+     "filtered": 0,
+     "stats": 0,
+     "renderChips": 0,
+     "renderWarnings": 0,
+     "renderKPIs": 0,
+     "renderCharts": 0,
+     "renderTabsNav": 0,
+     "renderTab": 0,
+     "linkCaches": 0,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 0,
+    "stallsOver100ms": 0,
+    "heapMaxMB": null,
+    "idb": {
+     "hit": 271,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:37:23 UTC by the PC clock) · feed late: newest data file changed 2h 0m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "changed": {
+    "totalMs": 18686,
+    "loadFnMs": 18686,
+    "firstViewMs": 18682,
+    "verifiedViewMs": 18682,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16582,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1222,
+    "ingestMs": 4819,
+    "deriveMs": 2142,
+    "renderMs": 6533,
+    "renderParts": {
+     "filtered": 63,
+     "stats": 433,
+     "renderChips": 0,
+     "renderWarnings": 52,
+     "renderKPIs": 139,
+     "renderCharts": 569,
+     "renderTabsNav": 0,
+     "renderTab": 5584,
+     "linkCaches": 3,
+     "trackHistory": 0
+    },
+    "downloadCalls": 1,
+    "downloadSumMs": 37,
+    "gunzipMs": 59,
+    "longestStallMs": 9948,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 2921,
+    "idb": {
+     "hit": 541,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:37:34 UTC by the PC clock) · feed late: newest data file changed 2h 1m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "interrupted": {
+    "totalMs": 23645,
+    "loadFnMs": 23645,
+    "firstViewMs": 23641,
+    "verifiedViewMs": 23641,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 15772,
+    "parseCsvCalls": 266,
+    "parseCsvMs": 1200,
+    "ingestMs": 4912,
+    "deriveMs": 2359,
+    "renderMs": 5474,
+    "renderParts": {
+     "filtered": 65,
+     "stats": 437,
+     "renderChips": 0,
+     "renderWarnings": 51,
+     "renderKPIs": 156,
+     "renderCharts": 583,
+     "renderTabsNav": 0,
+     "renderTab": 4495,
+     "linkCaches": 1,
+     "trackHistory": 0
+    },
+    "downloadCalls": 3,
+    "downloadSumMs": 55,
+    "gunzipMs": 0,
+    "longestStallMs": 9050,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 3642,
+    "idb": {
+     "hit": 813,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "FAILED 2026-12-17 03:38:00 UTC (PC clock): 1 file(s) could not be downloaded or parsed: trades_48761286_2026-12.csv.gz [attempted build 2026-12-17T01:32:02Z] - showing the last complete generation built 2026-12-17T01:32:02Z with its original source · generation on screen: built 1h 59m ago, newest data file changed 2h 1m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "native": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 17665,
+     "first": 17650,
+     "verified": 17650,
+     "ph": {
+      "callOther": 98,
+      "discovery": 15,
+      "listing": 32,
+      "idb": 3565,
+      "downloadWall": 604,
+      "stability": 50,
+      "parse": 1190,
+      "ingest": 4981,
+      "sort": 310,
+      "derive": 2015,
+      "check": 0,
+      "render": 7032
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 270,
+      "files": 269
+     },
+     "stall": 10550,
+     "stalls": 29,
+     "heap": 2451
+    },
+    {
+     "kind": "refresh",
+     "result": "checked: nothing changed, no rebuild",
+     "total": 94,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 91,
+      "discovery": 42,
+      "listing": 49,
+      "idb": 2
+     },
+     "n": {
+      "calls_search_files": 4,
+      "cacheHit": 1
+     },
+     "stall": 0,
+     "stalls": 0,
+     "heap": 2445
+    },
+    {
+     "kind": "refresh",
+     "result": "complete",
+     "total": 18686,
+     "first": 18682,
+     "verified": 18682,
+     "ph": {
+      "callOther": 118,
+      "discovery": 11,
+      "listing": 46,
+      "idb": 11702,
+      "downloadSum": 37,
+      "decode": 63,
+      "downloadWall": 1983,
+      "stability": 61,
+      "parse": 1222,
+      "ingest": 4825,
+      "sort": 227,
+      "derive": 2142,
+      "check": 0,
+      "render": 6533
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 269,
+      "files": 269,
+      "cacheMiss": 1,
+      "calls_download_file_content": 1,
+      "downloads": 1,
+      "bytes": 592725
+     },
+     "stall": 9948,
+     "stalls": 27,
+     "heap": 3251
+    },
+    {
+     "kind": "refresh",
+     "result": "incomplete: the last complete generation is kept",
+     "total": 23645,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 130,
+      "discovery": 34,
+      "listing": 51,
+      "idb": 14042,
+      "downloadSum": 54,
+      "downloadWall": 7739,
+      "stability": 47,
+      "parse": 1201,
+      "ingest": 4918,
+      "sort": 379,
+      "derive": 2358,
+      "check": 1
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 269,
+      "files": 269,
+      "cacheMiss": 3,
+      "calls_download_file_content": 3,
+      "fileRetry": 3
+     },
+     "stall": 9050,
+     "stalls": 27,
+     "heap": 2121
+    }
+   ]
+  }
+ ]
+}

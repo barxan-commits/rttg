@@ -1,0 +1,63 @@
+PASS normal: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS normal: every failure keeps its details and critical level
+PASS normal: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS normal: no PC is called behind on two local clocks with no UTC offset
+PASS normal + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS normal + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS reversed: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS reversed: every failure keeps its details and critical level
+PASS reversed: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS reversed: no PC is called behind on two local clocks with no UTC offset
+PASS reversed + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS reversed + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle1: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle1: every failure keeps its details and critical level
+PASS shuffle1: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle1: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle1 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle1 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle2: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle2: every failure keeps its details and critical level
+PASS shuffle2: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle2: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle2 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle2 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle3: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle3: every failure keeps its details and critical level
+PASS shuffle3: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle3: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle3 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle3 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle4: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle4: every failure keeps its details and critical level
+PASS shuffle4: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle4: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle4 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle4 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle5: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle5: every failure keeps its details and critical level
+PASS shuffle5: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle5: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle5 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle5 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle6: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle6: every failure keeps its details and critical level
+PASS shuffle6: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle6: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle6 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle6 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle7: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle7: every failure keeps its details and critical level
+PASS shuffle7: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle7: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle7 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle7 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle8: four distinct explicit failures (Terminal_2,Terminal_8,Terminal_9,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48755851/VPS 48762327/VPS 48764299/HOME 48764300/HOME 48765742/VPS), notSyncing=4
+PASS shuffle8: every failure keeps its details and critical level
+PASS shuffle8: separate machine age labels (HOME: newest report 2026-12-16 09:27:36 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp) | VPS: newest report 2026-12-16 08:47:14 (PC clock, no UTC offset) · its age against the other PC(s) is unknown (no UTC stamp))
+PASS shuffle8: no PC is called behind on two local clocks with no UTC offset
+PASS shuffle8 + later report for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS shuffle8 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=3)
+PASS with UTC stamps the PC that is 40 minutes behind is labelled behind and its explicit failure is still shown
+PASS a healthy terminal of a PC that is behind (UTC) is still Inactive as before
+PASS no page error ()

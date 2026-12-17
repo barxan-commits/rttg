@@ -1,0 +1,16 @@
+PASS M1 HOME: the collector mask of the script is *_<label>_<account>_Quant* (the test builds its masks from the same text)
+PASS M2 HOME: the trailer check of the destination folder uses the same label mask
+PASS M3 HOME: the statement and trade filters name the account only (no label)
+PASS M1 VPS: the collector mask of the script is *_<label>_<account>_Quant* (the test builds its masks from the same text)
+PASS M2 VPS: the trailer check of the destination folder uses the same label mask
+PASS M3 VPS: the statement and trade filters name the account only (no label)
+PASS A-48764299 the collector label 'Terminal_8' selects 6 files (the label mapped for the account)
+PASS B-48764299 the label 'Terminal_8--48764299' (account appended) selects 0 files
+PASS A-48764300 the collector label 'Terminal_18' selects 7 files (the label mapped for the account)
+PASS B-48764300 the label 'Terminal_18--48764300' (account appended) selects 0 files
+PASS A-48745285 the collector label 'Terminal_16' selects 8 files (the label mapped for the account)
+PASS B-48745285 the label 'Terminal_16--48745285' (account appended) selects 0 files
+PASS A-isolation the mask never selects the old account of the same label, a longer account number or an in-progress .tmp file
+PASS S1 the statement / trade / identity filters select the account files whatever the label (4 of 5 fixture files; the other account is not selected)
+FAIL P1 HOME: the patcher writes the copy (exit 0) :: [31;1mPatch-SyncScript.ps1: [31;1mA parameter cannot be found that matches parameter name 'ReportPath'.[0m
+[31;1mTest-LabelGuard.ps1: [31;1mException calling "ReadAllText" with "1" argument(s): "Could not find file '/home/user/rttg/mt4-dashboard/candidates/autoroster/sync/scratch-guard-d0eb7d01316f428394ef457d2eb70f01/HOME.patched.ps1'."[0m

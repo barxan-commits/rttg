@@ -1,0 +1,20 @@
+compared: Feed 1050 rows, Roster 1151 cards, Compare 538 pairs, workbook + 58 per-account workbooks
+NUMBER differences: 1475
+    ('feed Roster entry', '48766388|261213623|48766388|261213607', 'observed', 'configured')
+    ('feed Result not verified because', '48766388|261213623|48766388|261213607', 'no roster entry (settings unknown)', '')
+    ('feed Roster entry', '48766388|261213621|48766388|261213607', 'observed', 'configured')
+    ('feed Result not verified because', '48766388|261213621|48766388|261213607', 'no roster entry (settings unknown)', '')
+    ('feed Roster entry', '48766388|261213622|48766388|261213602', 'observed', 'configured')
+    ('feed Result not verified because', '48766388|261213622|48766388|261213602', 'no roster entry (settings unknown)', '')
+    ('feed Roster entry', '48765100|4103948|48765100|3103942', 'observed', 'configured')
+    ('feed Result not verified because', '48765100|4103948|48765100|3103942', 'no roster entry (settings unknown)', '')
+    ('feed Roster entry', '48765110|4203945|48765110|3203945', 'observed', 'configured')
+    ('feed Result not verified because', '48765110|4203945|48765110|3203945', 'no roster entry (settings unknown)', '')
+WORDING differences: 793  (roster row label: 180, roster tooltip Extra orders: 90, roster tooltip Lot ratio (extras): 90, roster card name: 90, roster chips: 90, compare row Extra copies: 50, compare row What it does: 50, compare row Fader's independent guards: 50)
+wording differences by kind of route: {'configured route': 793}
+    ('roster tooltip Extra orders', '48766388|261213623|48766388|261213607', 'Orders with "+#ticket" in the comment. Not in the roster: the extras setting is unknown. Of these 0 orders (0.', 'Orders with "+#ticket" in the comment. The roster says extra copies are: Off. Of these 0 orders (0.00): config')
+    ('roster tooltip Lot ratio (extras)', '48766388|261213623|48766388|261213607', 'Not in the roster: the extras setting is unknown. Lots of ALL orders with +# in the comment (configured extras', 'Roster says extra copies: Off. Lots of ALL orders with +# in the comment (configured extras, pre-window and ot')
+    ('roster card name', '48766388|261213623|48766388|261213607', 'Observed copy (not in the roster) ← master 261213607', 'P417 T45 Gold Fader DEMO · XAUUSD M1 · no money cap ← master 261213607')
+    ('roster chips', '48766388|261213623|48766388|261213607', "['Settings: unknown (not in the roster)', 'Initialized: not observed in available logs', 'Heartbeat: 2026-12-1", "['Settings: saved', 'Initialized: not observed in available logs', 'Heartbeat: 2026-12-16 21:05 (PC clock) · v")
+    ('roster row label', '48766388|261213623|48766388|261213607', 'Extra (+#) orders · configured extras (not in the roster: extras setting unknown)', 'Extra (+#) orders · configured extras (roster says extras Off)')
+    ('roster row label', '48766388|261213623|48766388|261213607', 'Extra (+#) orders · other repeated copies (not in the roster: extras setting unknown)', 'Extra (+#) orders · other repeated copies (roster says extras are not ON)')

@@ -1,0 +1,73 @@
+{
+ "build": "v162-b (2026-12-16)",
+ "gen": "2026-12-17T08:42:02Z",
+ "switch": "on",
+ "activity": {
+  "accounts": 70,
+  "closedTrades": 747250,
+  "newestClose": "2026-12-17T10:20:19",
+  "accountsWithTradeLast24h": 31,
+  "accountsWithTradeLast7d": 32,
+  "accountsQuietOver7d": 36
+ },
+ "openEvidence": {
+  "fileReceived": true,
+  "fileRows": 7946,
+  "recordsFromBuild": false,
+  "accountsByState": {
+   "zero": 14,
+   "unclear": 1,
+   "rows": 51,
+   "unknown": 4
+  },
+  "flags": {
+   "behind": 0,
+   "stale": 0
+  }
+ },
+ "currentFloating": {
+  "snapshotStatesOfAccounts": {
+   "current": 29,
+   "behind": 2,
+   "stale": 35,
+   "unknown": 4
+  },
+  "positionsShown": 2325,
+  "floatingPnLOfShown": -8104.94,
+  "positionsInStaleOrUnknownSnapshots": 4914,
+  "note": "snapshot floating P/L only; it is not a route drawdown (no figure is inferred from closed results)"
+ },
+ "closedTicketsInOpenInventory": {
+  "excludedRows": 707,
+  "accounts": 6
+ },
+ "unresolved": {
+  "copyOrdersWithNoMasterTicketInTheData": 274,
+  "copyOrders": 377225,
+  "pendingHistoricalReferences": null,
+  "pendingState": "none"
+ },
+ "heldStreams": {
+  "installations": 30,
+  "read": 23,
+  "held": 0,
+  "waiting": 7,
+  "reviewLines": 29,
+  "newStrategies": 93,
+  "changedSets": 46,
+  "detachments": 0
+ },
+ "exceptionsExport": {
+  "AFFECTED_ROUTE": 24,
+  "AFFECTED_ROUTE_UNASSIGNED": 31,
+  "NOT_SYNCING": 4,
+  "NO_TRADES_LOADED": 2,
+  "OPEN_ROW_ALREADY_CLOSED": 707,
+  "PENDING_NOT_CHECKED": 1,
+  "PROOF_UNAVAILABLE": 1,
+  "STALE_SYNC": 1,
+  "UNASSIGNED_ORDERS": 31,
+  "UNMAPPED_SOURCE": 6
+ }
+}
+page errors: 0 []

@@ -1,0 +1,63 @@
+FAIL normal: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48764299/HOME 48764300/HOME 48755851/VPS 48762327/VPS 48765742/VPS), notSyncing=2
+FAIL normal: every failure keeps its details and critical level
+FAIL normal: separate machine age labels ( | )
+FAIL normal: no PC is called behind on two local clocks with no UTC offset
+FAIL normal + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL normal + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL reversed: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL reversed: every failure keeps its details and critical level
+FAIL reversed: separate machine age labels ( | )
+FAIL reversed: no PC is called behind on two local clocks with no UTC offset
+FAIL reversed + later report for Terminal_2: only Terminal_2 clears (notSyncing=2)
+FAIL reversed + later summary for Terminal_2: only Terminal_2 clears (notSyncing=2)
+FAIL shuffle1: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48764299/HOME 48764300/HOME 48755851/VPS 48762327/VPS 48765742/VPS), notSyncing=2
+FAIL shuffle1: every failure keeps its details and critical level
+FAIL shuffle1: separate machine age labels ( | )
+FAIL shuffle1: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle1 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle1 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle2: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL shuffle2: every failure keeps its details and critical level
+FAIL shuffle2: separate machine age labels ( | )
+FAIL shuffle2: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle2 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle2 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle3: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL shuffle3: every failure keeps its details and critical level
+FAIL shuffle3: separate machine age labels ( | )
+FAIL shuffle3: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle3 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle3 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle4: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48764299/HOME 48764300/HOME 48755851/VPS 48762327/VPS 48765742/VPS), notSyncing=2
+FAIL shuffle4: every failure keeps its details and critical level
+FAIL shuffle4: separate machine age labels ( | )
+FAIL shuffle4: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle4 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle4 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle5: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL shuffle5: every failure keeps its details and critical level
+FAIL shuffle5: separate machine age labels ( | )
+FAIL shuffle5: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle5 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle5 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle6: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL shuffle6: every failure keeps its details and critical level
+FAIL shuffle6: separate machine age labels ( | )
+FAIL shuffle6: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle6 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle6 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle7: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48755851/VPS 48762327/VPS 48765742/VPS 48745285/HOME 48764299/HOME 48764300/HOME), notSyncing=2
+FAIL shuffle7: every failure keeps its details and critical level
+FAIL shuffle7: separate machine age labels ( | )
+FAIL shuffle7: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle7 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle7 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle8: four distinct explicit failures (Terminal_8,Terminal_18), 4 terminals, 6 unmapped (48745285/HOME 48764299/HOME 48764300/HOME 48755851/VPS 48762327/VPS 48765742/VPS), notSyncing=2
+FAIL shuffle8: every failure keeps its details and critical level
+FAIL shuffle8: separate machine age labels ( | )
+FAIL shuffle8: no PC is called behind on two local clocks with no UTC offset
+FAIL shuffle8 + later report for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL shuffle8 + later summary for Terminal_2: only Terminal_2 clears (notSyncing=4)
+FAIL with UTC stamps the PC that is 40 minutes behind is labelled behind and its explicit failure is still shown
+PASS a healthy terminal of a PC that is behind (UTC) is still Inactive as before
+PASS no page error ()

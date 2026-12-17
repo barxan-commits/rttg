@@ -1,0 +1,785 @@
+{
+ "label": "v162b_off",
+ "reps": 2,
+ "downloadMs": 0,
+ "searchMs": 0,
+ "pageErrors": [],
+ "rows": [
+  {
+   "rep": 1,
+   "build": "v162b_off",
+   "cold": {
+    "totalMs": 21125,
+    "loadFnMs": 20992,
+    "firstViewMs": 21111,
+    "verifiedViewMs": 21111,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 17491,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1520,
+    "ingestMs": 5538,
+    "deriveMs": 2016,
+    "renderMs": 6590,
+    "renderParts": {
+     "filtered": 64,
+     "stats": 434,
+     "renderChips": 0,
+     "renderWarnings": 57,
+     "renderKPIs": 155,
+     "renderCharts": 659,
+     "renderTabsNav": 0,
+     "renderTab": 5506,
+     "linkCaches": 1,
+     "trackHistory": 0
+    },
+    "downloadCalls": 302,
+    "downloadSumMs": 2976,
+    "gunzipMs": 3360,
+    "longestStallMs": 10163,
+    "stallsOver100ms": 29,
+    "heapMaxMB": 1050,
+    "idb": {
+     "hit": 0,
+     "miss": 302
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:41:14 UTC by the PC clock) · feed late: newest data file changed 2h 4m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "nativeCold": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 20991,
+     "ph": {
+      "callOther": 122,
+      "discovery": 21,
+      "listing": 59,
+      "idb": 12560,
+      "downloadSum": 2974,
+      "decode": 3548,
+      "downloadWall": 3283,
+      "rosterDownload": 67,
+      "stability": 44,
+      "parse": 1521,
+      "ingest": 5547,
+      "roster": 14,
+      "sort": 282,
+      "derive": 2015,
+      "check": 1,
+      "render": 6590
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheMiss": 302,
+      "calls_download_file_content": 302,
+      "downloads": 302,
+      "bytes": 43260881,
+      "files": 269,
+      "rosterFiles": 31
+     },
+     "stall": 10163,
+     "stalls": 29,
+     "heap": 1494
+    }
+   ],
+   "warm": {
+    "totalMs": 18192,
+    "loadFnMs": 17587,
+    "firstViewMs": 18179,
+    "verifiedViewMs": 18179,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16857,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1150,
+    "ingestMs": 4776,
+    "deriveMs": 2568,
+    "renderMs": 6436,
+    "renderParts": {
+     "filtered": 61,
+     "stats": 372,
+     "renderChips": 0,
+     "renderWarnings": 51,
+     "renderKPIs": 157,
+     "renderCharts": 546,
+     "renderTabsNav": 0,
+     "renderTab": 5497,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 10687,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 2395,
+    "idb": {
+     "hit": 302,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:41:33 UTC by the PC clock) · feed late: newest data file changed 2h 5m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "unchanged": {
+    "totalMs": 77,
+    "loadFnMs": 77,
+    "firstViewMs": null,
+    "verifiedViewMs": null,
+    "renders": 0,
+    "loadSourcesRuns": 0,
+    "loadSourcesMs": 0,
+    "parseCsvCalls": 0,
+    "parseCsvMs": 0,
+    "ingestMs": 0,
+    "deriveMs": 0,
+    "renderMs": 0,
+    "renderParts": {
+     "filtered": 0,
+     "stats": 0,
+     "renderChips": 0,
+     "renderWarnings": 0,
+     "renderKPIs": 0,
+     "renderCharts": 0,
+     "renderTabsNav": 0,
+     "renderTab": 0,
+     "linkCaches": 0,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 0,
+    "stallsOver100ms": 0,
+    "heapMaxMB": null,
+    "idb": {
+     "hit": 303,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:41:41 UTC by the PC clock) · feed late: newest data file changed 2h 5m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "changed": {
+    "totalMs": 18555,
+    "loadFnMs": 18555,
+    "firstViewMs": 18551,
+    "verifiedViewMs": 18551,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 17609,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1228,
+    "ingestMs": 5934,
+    "deriveMs": 2162,
+    "renderMs": 6431,
+    "renderParts": {
+     "filtered": 63,
+     "stats": 471,
+     "renderChips": 0,
+     "renderWarnings": 51,
+     "renderKPIs": 167,
+     "renderCharts": 504,
+     "renderTabsNav": 0,
+     "renderTab": 5502,
+     "linkCaches": 3,
+     "trackHistory": 0
+    },
+    "downloadCalls": 1,
+    "downloadSumMs": 34,
+    "gunzipMs": 59,
+    "longestStallMs": 9859,
+    "stallsOver100ms": 28,
+    "heapMaxMB": 3201,
+    "idb": {
+     "hit": 605,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:41:53 UTC by the PC clock) · feed late: newest data file changed 2h 5m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "interrupted": {
+    "totalMs": 27073,
+    "loadFnMs": 27073,
+    "firstViewMs": 27069,
+    "verifiedViewMs": 27069,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 19314,
+    "parseCsvCalls": 266,
+    "parseCsvMs": 2413,
+    "ingestMs": 5158,
+    "deriveMs": 1814,
+    "renderMs": 6643,
+    "renderParts": {
+     "filtered": 67,
+     "stats": 489,
+     "renderChips": 0,
+     "renderWarnings": 54,
+     "renderKPIs": 149,
+     "renderCharts": 682,
+     "renderTabsNav": 0,
+     "renderTab": 5539,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 3,
+    "downloadSumMs": 23,
+    "gunzipMs": 0,
+    "longestStallMs": 11050,
+    "stallsOver100ms": 27,
+    "heapMaxMB": 3633,
+    "idb": {
+     "hit": 909,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "FAILED 2026-12-17 03:42:19 UTC (PC clock): 1 file(s) could not be downloaded or parsed: trades_48761286_2026-12.csv.gz [attempted build 2026-12-17T01:32:02Z] - showing the last complete generation built 2026-12-17T01:32:02Z with its original source · generation on screen: built 2h 4m ago, newest data file changed 2h 5m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "native": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 17587,
+     "first": 17574,
+     "verified": 17574,
+     "ph": {
+      "callOther": 103,
+      "discovery": 19,
+      "listing": 47,
+      "idb": 3575,
+      "downloadWall": 609,
+      "rosterDownload": 4,
+      "stability": 37,
+      "parse": 1151,
+      "ingest": 4781,
+      "roster": 14,
+      "sort": 402,
+      "derive": 2568,
+      "check": 0,
+      "render": 6436
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 302,
+      "files": 269,
+      "rosterFiles": 31
+     },
+     "stall": 10687,
+     "stalls": 27,
+     "heap": 2288
+    },
+    {
+     "kind": "refresh",
+     "result": "checked: nothing changed, no rebuild",
+     "total": 77,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 73,
+      "discovery": 35,
+      "listing": 39,
+      "idb": 2
+     },
+     "n": {
+      "calls_search_files": 4,
+      "cacheHit": 1
+     },
+     "stall": 0,
+     "stalls": 0,
+     "heap": 2282
+    },
+    {
+     "kind": "refresh",
+     "result": "complete",
+     "total": 18554,
+     "first": 18551,
+     "verified": 18551,
+     "ph": {
+      "callOther": 80,
+      "discovery": 10,
+      "listing": 32,
+      "idb": 4956,
+      "downloadSum": 34,
+      "decode": 63,
+      "downloadWall": 858,
+      "rosterDownload": 5,
+      "stability": 39,
+      "parse": 1229,
+      "ingest": 5940,
+      "roster": 1,
+      "sort": 202,
+      "derive": 2162,
+      "check": 0,
+      "render": 6431
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 301,
+      "files": 269,
+      "cacheMiss": 1,
+      "calls_download_file_content": 1,
+      "downloads": 1,
+      "bytes": 592725,
+      "rosterFiles": 31
+     },
+     "stall": 9859,
+     "stalls": 28,
+     "heap": 3156
+    },
+    {
+     "kind": "refresh",
+     "result": "incomplete: the last complete generation is kept",
+     "total": 27073,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 120,
+      "discovery": 44,
+      "listing": 40,
+      "idb": 4445,
+      "downloadSum": 23,
+      "downloadWall": 7620,
+      "rosterDownload": 14,
+      "stability": 37,
+      "parse": 2413,
+      "ingest": 5164,
+      "roster": 1,
+      "sort": 237,
+      "derive": 1814,
+      "check": 1
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 301,
+      "files": 269,
+      "cacheMiss": 3,
+      "calls_download_file_content": 3,
+      "fileRetry": 3,
+      "rosterFiles": 31
+     },
+     "stall": 11050,
+     "stalls": 27,
+     "heap": 3198
+    }
+   ]
+  },
+  {
+   "rep": 2,
+   "build": "v162b_off",
+   "cold": {
+    "totalMs": 19761,
+    "loadFnMs": 19658,
+    "firstViewMs": 19749,
+    "verifiedViewMs": 19749,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16435,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1277,
+    "ingestMs": 4900,
+    "deriveMs": 2011,
+    "renderMs": 6244,
+    "renderParts": {
+     "filtered": 55,
+     "stats": 321,
+     "renderChips": 0,
+     "renderWarnings": 47,
+     "renderKPIs": 139,
+     "renderCharts": 985,
+     "renderTabsNav": 0,
+     "renderTab": 4912,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 302,
+    "downloadSumMs": 2708,
+    "gunzipMs": 2987,
+    "longestStallMs": 9855,
+    "stallsOver100ms": 29,
+    "heapMaxMB": 1077,
+    "idb": {
+     "hit": 0,
+     "miss": 302
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:42:41 UTC by the PC clock) · feed late: newest data file changed 2h 6m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "nativeCold": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 19657,
+     "ph": {
+      "callOther": 90,
+      "discovery": 15,
+      "listing": 38,
+      "idb": 11853,
+      "downloadSum": 2706,
+      "decode": 3155,
+      "downloadWall": 3050,
+      "rosterDownload": 64,
+      "stability": 38,
+      "parse": 1278,
+      "ingest": 4906,
+      "roster": 18,
+      "sort": 334,
+      "derive": 2010,
+      "check": 1,
+      "render": 6244
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheMiss": 302,
+      "calls_download_file_content": 302,
+      "downloads": 302,
+      "bytes": 43260881,
+      "files": 269,
+      "rosterFiles": 31
+     },
+     "stall": 9855,
+     "stalls": 29,
+     "heap": 1154
+    }
+   ],
+   "warm": {
+    "totalMs": 18455,
+    "loadFnMs": 17889,
+    "firstViewMs": 18442,
+    "verifiedViewMs": 18442,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 17229,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1113,
+    "ingestMs": 4439,
+    "deriveMs": 2189,
+    "renderMs": 6707,
+    "renderParts": {
+     "filtered": 62,
+     "stats": 507,
+     "renderChips": 0,
+     "renderWarnings": 51,
+     "renderKPIs": 145,
+     "renderCharts": 646,
+     "renderTabsNav": 0,
+     "renderTab": 5632,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 11442,
+    "stallsOver100ms": 26,
+    "heapMaxMB": 2099,
+    "idb": {
+     "hit": 302,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:42:59 UTC by the PC clock) · feed late: newest data file changed 2h 6m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "unchanged": {
+    "totalMs": 87,
+    "loadFnMs": 87,
+    "firstViewMs": null,
+    "verifiedViewMs": null,
+    "renders": 0,
+    "loadSourcesRuns": 0,
+    "loadSourcesMs": 0,
+    "parseCsvCalls": 0,
+    "parseCsvMs": 0,
+    "ingestMs": 0,
+    "deriveMs": 0,
+    "renderMs": 0,
+    "renderParts": {
+     "filtered": 0,
+     "stats": 0,
+     "renderChips": 0,
+     "renderWarnings": 0,
+     "renderKPIs": 0,
+     "renderCharts": 0,
+     "renderTabsNav": 0,
+     "renderTab": 0,
+     "linkCaches": 0,
+     "trackHistory": 0
+    },
+    "downloadCalls": 0,
+    "downloadSumMs": 0,
+    "gunzipMs": 0,
+    "longestStallMs": 0,
+    "stallsOver100ms": 0,
+    "heapMaxMB": null,
+    "idb": {
+     "hit": 303,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:43:08 UTC by the PC clock) · feed late: newest data file changed 2h 6m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "changed": {
+    "totalMs": 17591,
+    "loadFnMs": 17591,
+    "firstViewMs": 17588,
+    "verifiedViewMs": 17588,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16591,
+    "parseCsvCalls": 267,
+    "parseCsvMs": 1203,
+    "ingestMs": 4790,
+    "deriveMs": 3099,
+    "renderMs": 5727,
+    "renderParts": {
+     "filtered": 66,
+     "stats": 443,
+     "renderChips": 0,
+     "renderWarnings": 53,
+     "renderKPIs": 161,
+     "renderCharts": 546,
+     "renderTabsNav": 0,
+     "renderTab": 4758,
+     "linkCaches": 2,
+     "trackHistory": 0
+    },
+    "downloadCalls": 1,
+    "downloadSumMs": 36,
+    "gunzipMs": 57,
+    "longestStallMs": 10104,
+    "stallsOver100ms": 26,
+    "heapMaxMB": 3116,
+    "idb": {
+     "hit": 605,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "ok (last read 2026-12-17 03:43:20 UTC by the PC clock) · feed late: newest data file changed 2h 6m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "interrupted": {
+    "totalMs": 23990,
+    "loadFnMs": 23990,
+    "firstViewMs": 23987,
+    "verifiedViewMs": 23987,
+    "renders": 1,
+    "loadSourcesRuns": 1,
+    "loadSourcesMs": 16231,
+    "parseCsvCalls": 266,
+    "parseCsvMs": 1198,
+    "ingestMs": 5411,
+    "deriveMs": 1747,
+    "renderMs": 6194,
+    "renderParts": {
+     "filtered": 64,
+     "stats": 499,
+     "renderChips": 0,
+     "renderWarnings": 51,
+     "renderKPIs": 137,
+     "renderCharts": 549,
+     "renderTabsNav": 0,
+     "renderTab": 5237,
+     "linkCaches": 1,
+     "trackHistory": 0
+    },
+    "downloadCalls": 3,
+    "downloadSumMs": 13,
+    "gunzipMs": 0,
+    "longestStallMs": 9002,
+    "stallsOver100ms": 25,
+    "heapMaxMB": 3001,
+    "idb": {
+     "hit": 909,
+     "miss": 0
+    },
+    "state": {
+     "complete": true,
+     "trades": 745185,
+     "partial": false,
+     "refresh": "FAILED 2026-12-17 03:43:44 UTC (PC clock): 1 file(s) could not be downloaded or parsed: trades_48761286_2026-12.csv.gz [attempted build 2026-12-17T01:32:02Z] - showing the last complete generation built 2026-12-17T01:32:02Z with its original source · generation on screen: built 2h 5m ago, newest data file changed 2h 7m ago",
+     "files": 269,
+     "failed": 0
+    }
+   },
+   "native": [
+    {
+     "kind": "first open",
+     "result": "complete",
+     "total": 17889,
+     "first": 17876,
+     "verified": 17876,
+     "ph": {
+      "callOther": 85,
+      "discovery": 14,
+      "listing": 38,
+      "idb": 3288,
+      "downloadWall": 558,
+      "rosterDownload": 4,
+      "stability": 34,
+      "parse": 1114,
+      "ingest": 4444,
+      "roster": 12,
+      "sort": 250,
+      "derive": 2189,
+      "check": 0,
+      "render": 6707
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 302,
+      "files": 269,
+      "rosterFiles": 31
+     },
+     "stall": 11442,
+     "stalls": 26,
+     "heap": 2149
+    },
+    {
+     "kind": "refresh",
+     "result": "checked: nothing changed, no rebuild",
+     "total": 86,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 83,
+      "discovery": 41,
+      "listing": 42,
+      "idb": 2
+     },
+     "n": {
+      "calls_search_files": 4,
+      "cacheHit": 1
+     },
+     "stall": 0,
+     "stalls": 0,
+     "heap": 2144
+    },
+    {
+     "kind": "refresh",
+     "result": "complete",
+     "total": 17591,
+     "first": 17588,
+     "verified": 17588,
+     "ph": {
+      "callOther": 87,
+      "discovery": 10,
+      "listing": 38,
+      "idb": 5221,
+      "downloadSum": 36,
+      "decode": 61,
+      "downloadWall": 899,
+      "rosterDownload": 11,
+      "stability": 39,
+      "parse": 1204,
+      "ingest": 4795,
+      "roster": 1,
+      "sort": 200,
+      "derive": 3099,
+      "check": 0,
+      "render": 5727
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 301,
+      "files": 269,
+      "cacheMiss": 1,
+      "calls_download_file_content": 1,
+      "downloads": 1,
+      "bytes": 592725,
+      "rosterFiles": 31
+     },
+     "stall": 10104,
+     "stalls": 26,
+     "heap": 2124
+    },
+    {
+     "kind": "refresh",
+     "result": "incomplete: the last complete generation is kept",
+     "total": 23990,
+     "first": null,
+     "verified": null,
+     "ph": {
+      "callOther": 115,
+      "discovery": 37,
+      "listing": 44,
+      "idb": 4431,
+      "downloadSum": 13,
+      "downloadWall": 7619,
+      "rosterDownload": 20,
+      "stability": 35,
+      "parse": 1198,
+      "ingest": 5417,
+      "roster": 1,
+      "sort": 224,
+      "derive": 1747,
+      "check": 1
+     },
+     "n": {
+      "calls_search_files": 7,
+      "cacheHit": 301,
+      "files": 269,
+      "cacheMiss": 3,
+      "calls_download_file_content": 3,
+      "fileRetry": 3,
+      "rosterFiles": 31
+     },
+     "stall": 9002,
+     "stalls": 25,
+     "heap": 2239
+    }
+   ]
+  }
+ ]
+}

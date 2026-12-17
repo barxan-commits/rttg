@@ -1,0 +1,115 @@
+{
+ "loaded": true,
+ "counts": {
+  "newFaders": 62,
+  "newMasters": 30,
+  "newReceivers": 1,
+  "changed": 46,
+  "pending": 0,
+  "detached": 0,
+  "notListed": 0,
+  "review": 29,
+  "history": 0,
+  "streams": 30,
+  "ok": 23,
+  "held": 0,
+  "awaiting": 7,
+  "snapshots": 31,
+  "versions": 152
+ },
+ "err": "",
+ "warn": [],
+ "rosterCounts": {
+  "faders": 622,
+  "masters": 848,
+  "copiers": 29,
+  "base": [
+   560,
+   818,
+   28
+  ]
+ },
+ "adds": {
+  "expected": 93,
+  "got": 93,
+  "missing": [],
+  "extra": []
+ },
+ "changes": {
+  "expectedRows": 33,
+  "gotIdentities": 46,
+  "labelDiffIds": 33,
+  "gotFields": {
+   "EA name": 45,
+   "entry age window": 2,
+   "close handling": 2,
+   "wait on close": 2,
+   "rollover window": 2,
+   "symbols": 2,
+   "floating loss cap (USD)": 1,
+   "daily loss guard": 1,
+   "daily loss limit (USD)": 1,
+   "stop ceiling (pips)": 1,
+   "source protection (TP)": 4,
+   "stop multiplier": 3,
+   "source masters": 2
+  },
+  "notInEvidence": [
+   "48747502|50871",
+   "48747502|5087565",
+   "48747502|50875546",
+   "48747502|5036532",
+   "48747502|5087531",
+   "48747502|50875",
+   "48747502|50873",
+   "48747502|50876",
+   "48747502|50877",
+   "48747502|50878",
+   "48747502|50879",
+   "48747502|508799",
+   "48747502|5087123"
+  ]
+ },
+ "review": {
+  "expected": 55,
+  "got": 29,
+  "missing": [
+   "48747502|50871",
+   "48747502|5087565",
+   "48747502|50875546",
+   "48747502|5036532",
+   "48747502|5087531",
+   "48747502|50875",
+   "48747502|50873",
+   "48747502|50876",
+   "48747502|50877",
+   "48747502|50878",
+   "48747502|50879",
+   "48747502|508799",
+   "48747502|5087123",
+   "48752709|50871",
+   "48752709|5087565",
+   "48752709|50875546",
+   "48752709|5036532",
+   "48752709|5087531",
+   "48752709|50875",
+   "48752709|50873",
+   "48752709|50876",
+   "48752709|50877",
+   "48752709|50878",
+   "48752709|50879",
+   "48752709|508799",
+   "48752709|5087123"
+  ],
+  "extra": []
+ },
+ "absent": {
+  "n": 0,
+  "byState": {}
+ },
+ "streams": {
+  "ok": 23,
+  "awaiting": 7
+ },
+ "errors": []
+}

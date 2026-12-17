@@ -1,0 +1,28 @@
+PASS control-two-absent                          engine:A01=PASS
+PASS control-source-change                       engine:A02=PASS
+PASS blind-confirmed-absence                     engine:A03=PASS
+PASS partial-confirmed-absence                   engine:A04=PASS
+PASS flagged-reappearance-confirmed-absence      engine:A05=PASS
+PASS blind-changed-versions                      engine:A06=PASS engine:A06b=PASS   [documented deviation]
+PASS blind-savedAt-current                       engine:A07=PASS engine:A07b=PASS
+PASS partial-overwrites-past                     engine:A08=PASS engine:A08b=PASS engine:A08c=PASS engine:A08d=PASS engine:A08e=PASS
+PASS receipt-returns                             engine:A09=PASS
+PASS receipt-future                              engine:A10=PASS
+PASS receipt-valid                               engine:A11=PASS engine:A11b=PASS engine:A11c=PASS engine:A11d=PASS
+PASS receipt-for-another-inventory               engine:A12=PASS engine:A12b=PASS engine:A12c=PASS
+PASS lost-snapshot-still-held                    engine:A13=PASS engine:A13b=PASS engine:A13c=PASS
+PASS warm-cache-metadata-same-as-cold            engine:A14=PASS engine:A14b=PASS
+PASS control-overlay-drive                       page:F1-drive-control-overlay=PASS
+PASS switch-off-drive                            page:F1-drive-off-immediate=PASS page:F1-drive-off-load-drops-old-sidecar=PASS page:F1-drive-off-after-failed-refresh=PASS
+PASS control-overlay-folder                      page:F1-folder-control-overlay=PASS
+PASS switch-off-folder                           page:F1-folder-off-immediate=PASS page:F1-folder-refresh-while-off=PASS page:F1-folder-off-after-interrupted=PASS
+PASS control-overlay-manual                      page:F1-manual-overlay-and-label=PASS
+PASS switch-off-manual                           page:F1-manual-off-immediate=PASS page:F1-manual-selection-while-off=PASS
+PASS same-closed-trades-after-new-source         page:same-closed-trades-after-new-source=PASS page:F2-per-route-tickets-fader-and-master-net-unchanged=PASS page:F2-order-placed-after-the-edit-uses-the-new-list=PASS
+PASS master-followers-consistent                 page:master-followers-consistent=PASS page:F2-switch-off-restores-followers=PASS
+PASS same-name-multiplier-change-listed          page:same-name-multiplier-change-listed=PASS page:F3-multiplier-both-values=PASS
+PASS same-name-multiplier-reflected              page:same-name-multiplier-reflected=PASS page:F3-multiplier-size-pill=PASS
+PASS reused-magic-roles-flagged                  page:reused-magic-roles-flagged=PASS
+PASS manual-unpinned-sidecar-labelled            page:manual-unpinned-sidecar-labelled=PASS page:F-labels-manual-import-replaced-the-roster=PASS
+PASS failed-refresh-pinned-label                 page:failed-refresh-pinned-label=PASS page:F-labels-stage-not-attached-to-the-new-generation=PASS page:F-labels-says-so=PASS
+all 27 audit assertions are carried by passing tests

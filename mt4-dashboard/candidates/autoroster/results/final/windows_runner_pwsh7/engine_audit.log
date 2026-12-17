@@ -1,0 +1,38 @@
+PASS A01 control: two complete scans of absence retire a chart
+PASS A02 control: a changed source list is a new version
+PASS A03 an unreadable chart cannot confirm an absence
+PASS A04 a partial observation cannot confirm an absence
+PASS A05 the same identity found but flagged for review is neither absent nor confirmed
+PASS A06 a valid change seen next to an unreadable chart is recorded and exactly one version stays open
+PASS A06b one open version per identity
+PASS A07 savedAt() returns the version in force
+PASS A07b savedAt() inside the unreadable-chart interval returns the 102 version
+PASS A08 a later complete observation does not rewrite what an earlier partial one recorded
+PASS A08b the recorded value that changed is a new version
+PASS A08c a partial observation without recorded values is completed on the same version
+PASS A08d ... but the completed values are not shown for instants before the complete scan
+PASS A08e ... and are shown from the complete scan on
+PASS A09 a receipt of the profile AFTER the return does not confirm a past one-scan absence
+PASS A10 a receipt dated after the generation clock is ignored
+PASS A11 a valid later receipt of the very inventory that showed the absence confirms it
+PASS A11b a receipt of ANOTHER inventory does not confirm it
+PASS A11c a receipt older than the snapshot it would confirm is ignored
+PASS A11d a failed scan confirms nothing
+PASS A12 freshness belongs to the profile the receipt describes
+PASS A12b the newest receipt of a stream wins
+PASS A12c a receipt of another installation is not used for this one
+PASS A13 a snapshot that disappeared keeps ITS stream held on the following generations
+PASS A13b only the affected installation is held, the other keeps updating
+PASS A13c the warning ends when the file is listed again
+PASS A14 a warm cache and a cold start agree about the index metadata
+PASS A14b ... and both hold the stream
+PASS B01 a reappearance cancels the pending absence: it can never be confirmed later
+PASS B01b ... a later absence is judged anew
+PASS B02 an unreadable scan in between does not matter: the next complete scan is the second independent absence
+PASS B03 a flagged sighting in between keeps it pending, the next complete scan retires it
+PASS B04 one installation moving to another account: two streams, identities never merged
+PASS B04b ... the old account keeps its own history (one absence, pending), the new one has its own
+PASS B05 a new stream entering an existing generation leaves every earlier version untouched
+PASS B05b ... and the new stream is read
+PASS C01 invariants over 400 random histories (one open version, no overlap, retired only after two complete scans, delivery order irrelevant); 111 retirements checked
+ALL 37 / 37 passed

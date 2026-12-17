@@ -1,0 +1,69 @@
+PASS F1-drive-control-overlay
+FAIL F1-drive-off-immediate  expected [false,false,0,0] got [false,true,1,0]  (overlay gone at once, no reload needed)
+FAIL F1-drive-off-no-sidecar-label  expected ["off: the research roster of 2026-12-06: synthetic is shown unchanged"] got []
+PASS F1-drive-on-again-from-memory
+PASS F1-drive-g1-source-101
+FAIL F1-drive-refresh-while-off  expected [false,false,0,2,"generation 2"] got [false,true,1,2,"generation 2"]  (the read with the switch off carries no roster)
+FAIL F1-drive-off-load-drops-old-sidecar  expected [null,""] got [null,null]  (nothing of generation 1 stays attached to generation 2)
+FAIL F1-drive-on-reads-new-generation  expected [true,true,"100001|200|102|1",2] got [true,true,"100001|200|102|1",null]  (source 102 = the newest sidecar, stamped with this generation)
+PASS F1-drive-label-pinned
+PASS F1-drive-failed-refresh-keeps-overlay-and-says-so
+PASS F1-drive-off-after-failed-refresh
+PASS F1-drive-failed-refresh-while-off-stays-off
+PASS F1-drive-on-after-failures-uses-displayed-generation
+PASS F1-drive-recovers
+PASS F1-drive-cold-off
+PASS F1-drive-on-while-source-down
+PASS F1-drive-on-after-recovery
+FAIL F1-folder-control-overlay  expected ["folder",true,true,1,true] got ["folder",true,true,1,null]  (null)
+FAIL F1-folder-off-immediate  expected [false,false,0,0] got [false,true,1,0]  (no reload needed)
+FAIL F1-folder-refresh-while-off  expected [false,false,0,true,null] got [false,false,0,false,null]  (the new folder read carries no roster while the switch is off)
+FAIL F1-folder-on-reads-new-generation  expected [true,true,"100001|200|102|1",true] got [true,true,"100001|200|102|1",null]
+PASS F1-folder-interrupted-keeps-last-complete
+FAIL F1-folder-off-after-interrupted  expected [false,false,0] got [false,true,1]
+PASS F1-folder-on-after-interrupted-no-reload
+PASS F1-folder-recovers
+FAIL F1-manual-overlay-and-label  expected ["manual",true,1,"manual",false] got ["manual",true,1,null,false]  (Automatic roster = on · 1 of 1 installations read · 1 entries added to the research roster of 2026-12-06: synthetic, 0 changed sets, 0 lines for review (saved-profile evidence only: never trades, routes or verified results) || Automatic roster generation = index built 2026-12-16T10:40:00.0000000Z · not pinned (test files))
+PASS F1-manual-off-immediate
+PASS F1-manual-on-again-from-memory
+PASS F1-manual-new-selection
+PASS F1-manual-selection-while-off
+FAIL F1-manual-on-rereads-the-chosen-files  expected [true,true,"100001|200|101|1"] got [true,true,"100001|200|102|1"]
+PASS F2-before-edit
+PASS F2-today-declares-the-new-source
+FAIL same-closed-trades-after-new-source  expected ["2052588011 <- 100001|2052488935|101|-20","2052888855 <- 100001|2052888812|101|-20"] got ["2052588011 <- 300003|2052488935|102|60","2052888855 <- 100001|2052888833|102|60"]  (Dec 1 orders keep master 101 (net -20) after the Dec 16 edit 101 -> 102)
+FAIL F2-per-route-tickets-fader-and-master-net-unchanged  expected {"fnet":10,"mnet":-20,"parents":["100001|2052488935"],"link":["reconstructed"]} got {"fnet":10,"mnet":60,"parents":["300003|2052488935"],"link":["reconstructed"]}  ({"fnet":10,"mnet":60,"parents":["300003|2052488935"],"link":["reconstructed"]})
+PASS F2-order-placed-after-the-edit-uses-the-new-list
+FAIL master-followers-consistent  expected ["","200"] got ["200","200"]  (source changed from 101 to 102: master 101 no longer lists fader 200, master 102 does)
+FAIL F2-switch-off-restores-research-lists  expected ["2052588011 <- 100001|2052488935|101|-20","2052888855 <- 100001|2052888812|101|-20"] got ["2052588011 <- 300003|2052488935|102|60","2052888855 <- 100001|2052888833|102|60"]
+FAIL F2-switch-off-restores-followers  expected ["200",""] got ["200","200"]
+FAIL same-name-multiplier-change-listed  expected 1 got 0  ([])
+FAIL same-name-multiplier-reflected  expected 2 got 1
+FAIL F3-multiplier-both-values  expected [{"field":"lot multiplier","from":"1","to":"2"}] got []  (the card shows 2; the research value 1 stays in the change list)
+FAIL F3-multiplier-size-pill  expected "Size: 2× source" got "Size: 1× source"
+PASS F3-no-change-no-listing
+FAIL F3-additions-caps-stops-entry-window  expected {"extra copies (mode)":"0 -> 2","pre-window add-on":"off -> on","source loss cap":"off -> on","source loss cap amount (USD)":"(none) -> 300","floating loss cap (USD)":"0 -> 50","daily loss guard":"off -> on","daily loss limit (USD)":"(none) -> 150","stop ceiling (pips)":"0 -> 80","stop multiplier":"0 -> 1.5","entry age window":"0–300 seconds -> 5–120 seconds","close handling":"Follow source close -> Does not follow source close","symbols":"All -> XAUUSD,EURUSD"} got {}
+FAIL F3-card-follows-saved-values  expected [2,true,80,1,300,"Extra copies","Daily guard on"] got [0,false,0,0,null,null,null]
+FAIL F3-an-input-not-in-the-saved-subset-is-not-a-change  expected ["lot multiplier"] got []  (only the multiplier is in the saved subset of this chart: nothing else is compared)
+FAIL F3-ea-name-card-and-list  expected [["EA name"],"Example_Fader_v2","Example_Fader_v2"] got [["EA name"],"Example_Fader","Example_Fader"]  (the card shows the saved EA name (the research name stays in the change list))
+FAIL F3-same-name-rebuilt-program  expected ["compiled build (same EA name)"] got []
+FAIL F3-opaque-revision-is-marked-unknown  expected [["saved inputs outside the stored subset","earlier values not recorded","changed (value unknown)"]] got []
+FAIL F3-source-change-and-followers  expected [["source masters"],["101:","102:200"]] got [["source masters"],["101:200","102:200"]]
+FAIL reused-magic-roles-flagged  expected true got false  ([])
+FAIL F-labels crashed: page.evaluate: ReferenceError: arManualImport is not defined
+    at eval (eval at evaluate (:311:30), <anonymous>:1:18)
+    at UtilityScript.evaluate (<anonymous>:313:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+FAIL F8-open-evidence crashed: page.evaluate: TypeError: Cannot read properties of undefined (reading 'present')
+    at eval (eval at evaluate (:311:30), <anonymous>:4:40)
+    at UtilityScript.evaluate (<anonymous>:313:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+FAIL F7-sync-accounts crashed: page.evaluate: ReferenceError: SYNC_FIX is not defined
+    at eval (eval at evaluate (:311:30), <anonymous>:2:37)
+    at UtilityScript.evaluate (<anonymous>:313:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+PASS F9-recovery-accounts-stay-apart
+PASS F9-recovery-assigns-nothing-to-a-master
+PASS F9-recovery-conflicting-duplicate-is-one-ticket-and-a-reported-conflict
+PASS F9-recovery-identical-duplicate-is-counted-once
+done

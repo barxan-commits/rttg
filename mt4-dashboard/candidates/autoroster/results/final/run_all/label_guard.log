@@ -1,0 +1,52 @@
+PASS M1 HOME: the collector mask of the script is *_<label>_<account>_Quant* (the test builds its masks from the same text)
+PASS M2 HOME: the trailer check of the destination folder uses the same label mask
+PASS M3 HOME: the statement and trade filters name the account only (no label)
+PASS M1 VPS: the collector mask of the script is *_<label>_<account>_Quant* (the test builds its masks from the same text)
+PASS M2 VPS: the trailer check of the destination folder uses the same label mask
+PASS M3 VPS: the statement and trade filters name the account only (no label)
+PASS A-48764299 the collector label 'Terminal_8' selects 6 files (the label mapped for the account)
+PASS B-48764299 the label 'Terminal_8--48764299' (account appended) selects 0 files
+PASS A-48764300 the collector label 'Terminal_18' selects 7 files (the label mapped for the account)
+PASS B-48764300 the label 'Terminal_18--48764300' (account appended) selects 0 files
+PASS A-48745285 the collector label 'Terminal_16' selects 8 files (the label mapped for the account)
+PASS B-48745285 the label 'Terminal_16--48745285' (account appended) selects 0 files
+PASS A-isolation the mask never selects the old account of the same label, a longer account number or an in-progress .tmp file
+PASS S1 the statement / trade / identity filters select the account files whatever the label (4 of 5 fixture files; the other account is not selected)
+PASS P1 HOME: the patcher writes the copy (exit 0)
+PASS P2 HOME: the status line and the PC summary line carry the failure
+PASS P3 HOME: the guard lines are in the copy
+PASS G1 HOME 48764299: the right label raises nothing
+PASS G2 HOME 48764299: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 HOME 48764299: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G1 HOME 48764300: the right label raises nothing
+PASS G2 HOME 48764300: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 HOME 48764300: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G1 HOME 48745285: the right label raises nothing
+PASS G2 HOME 48745285: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 HOME 48745285: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G4 HOME: an account with no collector files at all is not a label problem (that is SOURCE NOT DISCOVERED, reported elsewhere)
+PASS G5 HOME: a shorter account number inside a longer one is not matched
+PASS R1 HOME: the JSON report names the source hash, the baseline it equals, 11 edits all applied and the output hash
+PASS P1 VPS: the patcher writes the copy (exit 0)
+PASS P2 VPS: the status line and the PC summary line carry the failure
+PASS P3 VPS: the guard lines are in the copy
+PASS G1 VPS 48764299: the right label raises nothing
+PASS G2 VPS 48764299: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 VPS 48764299: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G1 VPS 48764300: the right label raises nothing
+PASS G2 VPS 48764300: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 VPS 48764300: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G1 VPS 48745285: the right label raises nothing
+PASS G2 VPS 48745285: the appended label is reported as a failure that names the account, the label and the first file
+PASS G3 VPS 48745285: the guard reads only (the folder is byte-for-byte unchanged)
+PASS G4 VPS: an account with no collector files at all is not a label problem (that is SOURCE NOT DISCOVERED, reported elsewhere)
+PASS G5 VPS: a shorter account number inside a longer one is not matched
+PASS R1 VPS: the JSON report names the source hash, the baseline it equals, 11 edits all applied and the output hash
+PASS X1 a wrong -ExpectSha256 refuses the file and writes nothing
+PASS X2 the right -ExpectSha256 (any letter case) is accepted
+PASS X3 a source that is not byte-identical to a repository baseline is named as such (the anchors still decide)
+PASS X4 a missing required anchor writes nothing (exit 3)
+PASS X5 the five edits of the label guard are applied together or not at all (exit 2, the rest is applied, no half guard)
+PASS X6 -Check reports the anchors and writes nothing
+PASS X7 the patcher never writes over its source
+All cases passed. PowerShell 7.4.6. Nothing outside the scratch folder was touched.

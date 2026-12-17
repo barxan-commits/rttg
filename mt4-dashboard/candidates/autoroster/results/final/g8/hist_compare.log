@@ -1,0 +1,6 @@
+PASS the two runs are ON with an overlay and OFF without one (on=true/true, off=false/false)
+PASS the same trades and the same number of attributed copy orders (746046/746046 trades, 376155/376155 copy orders)
+PASS no historical order opened before the first saved-profile observation changed its source (0 of 376155 differ)
+PASS orders opened after that observation differ only on accounts whose saved source list changed (0 differ, 0 unexplained)
+info: 957 routes ON, 957 OFF, 0 routes with a different order count or net, 0 orders attributed differently, first saved-profile observation 2026-12-15T23:59:00.000Z
+attribution sha256 ON 626f54dfca8b64fc OFF 626f54dfca8b64fc (identical)
