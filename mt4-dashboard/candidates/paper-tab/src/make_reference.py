@@ -1,14 +1,14 @@
 """Makes, or compares, the reference list of the paper experiments that a dashboard release carries.
 
 usage:
-  python3 -I make_reference.py <register: Paper_Experiments.html | paper_experiments.json> <out reference.json> [--previous <reference of the release before>] [--approval LABEL]
+  python3 -I make_reference.py <register: Paper_Experiments.html | paper_experiments.json> <out reference.json> [--previous <reference of the release before>] [--approval LABEL] [--crlf]
   python3 -I make_reference.py --diff <earlier reference.json> <later reference.json>
 
 The reference is a deliberate, reviewed object (see README.md). Make it from a register the owner has looked at, read the report of what differs from the reference of the release before,
 and only then hand the file to apply.py. It is never made by the dashboard, by the daily HOME task, or from the register that is being checked in the dashboard.
 It holds, per paper ID, the fields that say what the experiment IS (control, role, group, title, account, source, chart, source file, rule text, partner list), the feed-check IDs,
 the reader groups, the portfolio cases and the currency. Results, statuses and times are not part of it: they change every day.
-The file is written the way the reviewed one was: two-space indentation, Windows line ends, text as UTF-8, IDs and lists sorted.
+The file is written the way the reviewed ones were: two-space indentation, text as UTF-8, IDs and lists sorted, Unix line ends (the first reviewed file had Windows line ends: --crlf writes those).
 """
 import sys, re, json, hashlib
 
@@ -67,8 +67,9 @@ def derive(reg, approval):
     return {'schema': 1, 'approval': approval, 'currency': txt(reg.get('currency')), 'identities': identities, 'coverage': coverage, 'readers': readers, 'scenarios': scen}
 
 
-def render(ref):
-    return (json.dumps(ref, ensure_ascii=False, indent=2).replace('\n', '\r\n') + '\r\n').encode('utf-8')
+def render(ref, crlf=False):
+    text = json.dumps(ref, ensure_ascii=False, indent=2) + '\n'
+    return (text.replace('\n', '\r\n') if crlf else text).encode('utf-8')
 
 
 def around(a, b):
@@ -119,19 +120,21 @@ def main(argv):
         lines = diff(json.load(open(argv[1], encoding='utf-8')), json.load(open(argv[2], encoding='utf-8')))
         print('\n'.join(lines) if lines else 'no difference')
         return
-    approval, previous, args = 'CANDIDATE_ONLY', None, []
+    approval, previous, args, crlf = 'CANDIDATE_ONLY', None, [], False
     it = iter(argv)
     for a in it:
         if a == '--previous':
             previous = next(it)
         elif a == '--approval':
             approval = next(it)
+        elif a == '--crlf':
+            crlf = True
         else:
             args.append(a)
     if len(args) != 2:
         sys.exit(__doc__)
     ref = derive(load(args[0]), approval)
-    data = render(ref)
+    data = render(ref, crlf)
     open(args[1], 'wb').write(data)
     print('written %s · %d bytes · SHA-256 %s' % (args[1], len(data), hashlib.sha256(data).hexdigest()))
     print('%d experiments, %d feed-check IDs, %d reader groups, %d portfolio cases, currency %s, approval label %s' % (len(ref['identities']), len(ref['coverage']), len(ref['readers']), len(ref['scenarios']), ref['currency'], ref['approval']))

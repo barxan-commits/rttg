@@ -527,6 +527,16 @@ if (REFMODE) {
     'a lost feed-check ID': (v) => { v.coverage.pop(); },
     'a comparison pointed at an unrelated control': (v) => { const r = varRow(v); r.comparison = otherCtl(v, r).id; },
   };
+  const PREV = CHAIN.length >= 2 ? JSON.parse(readFileSync(CHAIN[CHAIN.length - 2], 'utf8')) : null;   // the register of the cohort before this one (the chain, oldest first, ends with the register under test)
+  const cutTo = (o, keep) => {   // a register that holds only the rows in keep, with its partner lists, counts and scope kept in step
+    const gone = o.main.filter((r) => !keep.has(r.id)); o.main = o.main.filter((r) => keep.has(r.id));
+    for (const r of o.main) if (Array.isArray(r.partners)) r.partners = r.partners.filter((i) => keep.has(i));
+    for (const x of gone) { const c = (o.checks || []).find((z) => z.name === x.group) || (o.checks || []).find((z) => z.count > 0); if (c) c.count--; }
+    if (o.coverage) o.coverage = o.coverage.filter((i) => keep.has(i));
+    restate(o); if (typeof o.scope === 'string') o.scope = o.scope.replace(String(D.main.length), String(o.main.length));
+  };
+  BADS['a current report cut to the last three rows fewer'] = (v) => { cutTo(v, new Set(D.main.slice(0, -3).map((r) => r.id))); };
+  if (PREV && PREV.main.length < D.main.length) BADS['a current report cut back to the previous cohort (' + PREV.main.length + ' IDs)'] = (v) => { cutTo(v, new Set(PREV.main.map((r) => r.id))); };
   const fresh = () => { const o = JSON.parse(REG); o.created = nowIso(); if (o.errors) o.errors = []; return o; };
   const noBtn = async (S) => (await S.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 0;
   // R1. the register that matches
@@ -534,6 +544,7 @@ if (REFMODE) {
     let tx = norm(await bodyText(S));
     check(await rows(S) === D.main.length && !(await S.page.evaluate(() => PAPER.state.error)) && !(await S.page.evaluate(() => !!PAPER.state.held)), 'R: the register that matches the reference (' + D.main.length + ' IDs) is shown');
     check(tx.includes('checked against reference ' + d8 + ' (' + nIds + ' IDs)'), 'R: and the line under the title says which reference it was checked against (' + d8 + ')');
+    check(tx.includes('Register · ' + D.main.length) && (!(D.coverage || []).length || tx.includes('Feed checks · ' + D.coverage.length)), 'R: with its ' + D.main.length + ' rows and ' + (D.coverage || []).length + ' feed checks on the view buttons');
     check(await S.page.evaluate(() => JSON.stringify(PAPER_TRUSTED)) === JSON.stringify(REFJ) && await S.page.evaluate(() => PAPER_TRUSTED_DIGEST) === sha(refBytes), 'R: the reference inside the page is the reviewed file (SHA-256 ' + sha(refBytes).slice(0, 12) + '…)');
     await view(S, 'How it works'); tx = norm(await bodyText(S));
     check(new RegExp('07 · Reference Checked against a reviewed list Before anything is shown, the register is compared with the reference list built into this dashboard release \\(' + d8 + '\\): the ' + nIds + ' paper IDs').test(tx) && /cannot approve its own changes/.test(tx) && /does not check broker fills/.test(tx), 'R: "How it works" explains the reference, what it covers and what it does not');
@@ -581,6 +592,13 @@ if (REFMODE) {
         const s = await S.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, error: PAPER.state.error, held: !!PAPER.state.held }));
         check(s.created === D.created && !s.held && /Unverified paper register\./.test(s.error) && new RegExp(String(nIds - o.main.length) + ' experiments? of the reference (is|are) missing').test(s.error), 'R: the ' + o.version + ' register of ' + o.created.slice(0, 10) + ' (' + o.main.length + ' IDs) is another cohort: refused, today\'s register stays'); }
       check(S.errs.length === 0, 'R: no page error (' + S.errs.length + ')'); await S.close(); } }
+  // R4b. a browser that holds the register of the previous cohort (kept by an earlier release) is upgraded by the current register: the old one is dropped, not compared with
+  if (PREV) { const g = gen('genRu', REG), S = await open(g, 'oRu'); await tabBtn(S).click(); await waitCreated(S, D.created); await sleep(300);
+    await S.page.evaluate((a) => localStorage.setItem('mt4dash-paper-last-good', JSON.stringify({ raw: a, savedAt: Date.now(), meta: { name: 'Paper_Experiments.html', modified: '', source: 'Google Drive' } })), JSON.stringify(PREV));
+    await S.page.reload(); await S.page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && typeof PAPER !== 'undefined' && !DRIVE_BUSY, null, { timeout: 120000 }); await waitData(S, () => !!PAPER.state.data || !!PAPER.state.error); await sleep(500); await tabBtn(S).click(); await sleep(300);
+    const s = await S.page.evaluate((k) => ({ created: PAPER.state.data && PAPER.state.data.created, rows: PAPER.state.data ? PAPER.state.data.main.length : 0, error: PAPER.state.error, held: !!PAPER.state.held, kept: JSON.parse(JSON.parse(localStorage.getItem(k)).raw).created }), 'mt4dash-paper-last-good');
+    check(s.created === D.created && s.rows === D.main.length && !s.error && !s.held && s.kept === D.created && await rows(S) === D.main.length, 'R: a browser that kept the register of the previous cohort (' + PREV.main.length + ' IDs) accepts the current register (' + D.main.length + ' IDs): the old one cannot block the upgrade, and the new one is kept');
+    check(S.errs.length === 0, 'R: no page error (' + S.errs.length + ')'); await S.close(); }
   // R5. a build without a reference list shows nothing
   if (NOREFPAGE) { const S = await openStaged({ page: NOREFPAGE, gen: gen('genRn', REG), out: path.join(work, 'oRn'), paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1000 } });
     await tabBtn(S).click(); await waitData(S, () => !!PAPER.state.error && !PAPER.state.loading); await sleep(300); const tx = norm(await bodyText(S));

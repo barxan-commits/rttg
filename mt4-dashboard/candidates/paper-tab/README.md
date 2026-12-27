@@ -117,10 +117,11 @@ an older register, older version, session and week, another currency, snapshot t
 **T** a snapshot time 11 minutes ahead of the clock is refused, 9 minutes is used, a kept register dated far ahead is dropped on reopen. **Y** when the download fails on reopen the kept register is shown with the error and the dates of its file.
 **R** (production build): the register that matches is shown and says which reference checked it; a consistent register that lost one experiment, a rule with another size, a lost feed-check ID and a comparison pointed at an unrelated control —
 each on a freshly opened page (nothing shown, nothing kept, no button), on a page that shows the register (refused, the complete register stays, the override refused too, the next correct register accepted) and on a reopened page (the kept register shown, labelled);
-a newer register with other evidence, times and order accepted without a notice; an older snapshot and wrong status counts still held back by the layers below; the registers of the earlier days refused as other cohorts; a build without a list shows nothing.
+a current report cut back to the previous cohort or by its last three rows (refused cold, warm, reopened and forced); a browser that kept the register of the previous cohort accepts the current one (the old one cannot block the upgrade); a newer register with other evidence, times and order accepted without a notice; an older snapshot and wrong status counts still held back by the layers below; the registers of the earlier days refused as other cohorts; a build without a list shows nothing.
 
-Result on the staged build (private staging Version 13, page SHA-256 `6712df777aae…`): reference test 137 checks; production build, 113-ID register with the chain of the three earlier registers, 156 checks;
-soft-layer build 183 (113-ID register), 181 (the newest 103-ID register), 164 (the earlier R77 register), 138 (R76); 0 failures in every run. The auditor's own integration test (40 damaged-register stages, run against the staged page) passes too.
+Result on the staged build (private staging Version 14, page SHA-256 `be23d95be95a…`, reference `415826847f11`; Version 13 differs from it only in the two reference constants): reference test 137 checks; production build with the live 134-ID register and the chain of four earlier registers 168 checks;
+the acceptance numbers of that release (134 rows, 31 rows of the largest group, 55 feed checks, the control with its 29 partners, six of its alternatives, on a fresh browser and on one that holds the previous cohort's register) 26 checks;
+soft-layer build 185 (134-ID register), 183 (113), 181 (the newest 103-ID register), 164 (the earlier R77 register), 138 (R76); 0 failures in every run.
 
 Real-size regression (747,250 trades, 272 Drive records, the newest real generation frozen at 2026-12-17T08:42:02Z plus the register as a Drive record; read again with the 113-ID register and this build: complete, 113 rows from Google Drive, 0 page and connector errors, offline path too): four-surface check against the independent ledger
 1,050 / 1,050 on the build whose page outside the paper module is byte-identical to this one, 0 page and connector errors; differential against the previous production build: only the Info rows (build label, script fingerprint, listing count, generation age) differ, no measure.
@@ -131,7 +132,8 @@ Every build staged after the regression differs from the regression-tested one o
 
 | Reference (first 12 of SHA-256) | Content | Register it was made from | Status |
 |---|---|---|---|
-| `e7d53c0c0888` | 113 experiments, 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T22:40:34+02:00 (file SHA-256 `990747e47690…`); made independently with `make_reference.py` and found byte-identical to the file the owner's auditor reviewed | label `CANDIDATE_ONLY`; staged privately, not published |
+| `e7d53c0c0888` | 113 experiments, 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T22:40:34+02:00 (file SHA-256 `990747e47690…`); made independently with `make_reference.py --crlf` and found byte-identical to the file the owner's auditor reviewed | label `CANDIDATE_ONLY`; staged privately (Version 13), **superseded within the hour: it rejects the register that followed** |
+| `415826847f11` | 134 experiments (the 113 plus 21 variants of one control), 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T23:34:50+02:00 (file SHA-256 `6c1e08733199…`); made independently with `make_reference.py` and found byte-identical to the file the owner's auditor supplied; of the first 113 rows only the partner list of the control changed | label `CANDIDATE_ONLY`; staged privately, not published |
 
 The reference files themselves hold strategy and account identifiers: they are kept with the owner's private material, never in this repository.
 
