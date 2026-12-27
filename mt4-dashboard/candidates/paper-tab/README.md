@@ -1,4 +1,4 @@
-# Paper experiments tab (dashboard v162-g, private staging candidate)
+# Paper experiments tab (dashboard v162-g, live in production since 2026-12-27)
 
 One permanent tab, **Paper experiments**, for the paper register of the HOME research project: every paper ID with its test, control, source account,
 strategy, closed / open trade counts, profit, floating P/L, drawdown, status with the time of its last evidence, and the Friday verdict; plus the weekly
@@ -133,7 +133,7 @@ Every build staged after the regression differs from the regression-tested one o
 | Reference (first 12 of SHA-256) | Content | Register it was made from | Status |
 |---|---|---|---|
 | `e7d53c0c0888` | 113 experiments, 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T22:40:34+02:00 (file SHA-256 `990747e47690…`); made independently with `make_reference.py --crlf` and found byte-identical to the file the owner's auditor reviewed | label `CANDIDATE_ONLY`; staged privately (Version 13), **superseded within the hour: it rejects the register that followed** |
-| `415826847f11` | 134 experiments (the 113 plus 21 variants of one control), 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T23:34:50+02:00 (file SHA-256 `6c1e08733199…`); made independently with `make_reference.py` and found byte-identical to the file the owner's auditor supplied; of the first 113 rows only the partner list of the control changed | label `CANDIDATE_ONLY`; staged privately, not published |
+| `415826847f11` | 134 experiments (the 113 plus 21 variants of one control), 55 feed-check IDs, 6 reader groups, 30 portfolio cases, USD | R77 built 2026-12-27T23:34:50+02:00 (file SHA-256 `6c1e08733199…`); made independently with `make_reference.py` and found byte-identical to the file the owner's auditor supplied; of the first 113 rows only the partner list of the control changed | approved by the owner; live in the production artifact since 2026-12-27 (Version 163, page SHA-256 `be23d95be95a…`, read back byte-identical); the file keeps its label `CANDIDATE_ONLY` |
 
 The reference files themselves hold strategy and account identifiers: they are kept with the owner's private material, never in this repository.
 
