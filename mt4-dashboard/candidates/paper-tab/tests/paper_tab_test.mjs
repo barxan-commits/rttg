@@ -4,6 +4,7 @@
 //    CSV and JSON exports, every figure equals the file.   C. a new revision is picked up by a normal refresh.   D. a damaged revision never replaces the last good one; the next good one is accepted.
 // E. duplicate ids are refused.   F. stale register, partial update, due time.   M. forward portfolio rows and the team line.   L. the file leaves the folder.   I. Paper_Experiments.html in the folder (only its data block is read).
 // J/K. the file found by name outside the folder; the folder's own file wins.   V. damaged, incomplete or older registers never replace the one on screen silently (refused or held back; one click accepts a held one): empty, missing / replaced / mostly removed feed IDs, changed or removed control, role, account, source, group, lost check groups, findings, studies, portfolio cases, source files, older session, currency.
+//    T. a snapshot time ahead of this computer's clock (11 minutes refused, 9 used; a kept register far ahead is dropped on reopen).   Y. the download fails on reopen: the register this browser kept is shown, labelled, with its own dates and the error.
 //    X. the earlier registers (R76, R77) in order: each replaces the one before without a notice, and an older one never replaces a newer.   W. a page opened afresh compares with the register this browser accepted last (reload).   G. files picked by hand (JSON and page).   H. every other tab still draws, no page error anywhere.
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import path from 'path';
@@ -29,7 +30,7 @@ const setPaper = (dir, text, modified, file = 'paper_experiments.json') => { con
 const addElsewhere = (dir, file, text, modified, id) => { const lp = path.join(dir, 'connector_listing.json'), L = JSON.parse(readFileSync(lp, 'utf8')), b = Buffer.from(text, 'utf8'); writeFileSync(path.join(dir, 'files', file), b); L.records.push({ id, title: file, mimeType: /\.html$/i.test(file) ? 'text/html' : 'application/json', modifiedTime: modified, fileSize: String(b.length), parentId: 'OTHER_FOLDER', trashed: false, owner: '(owner)', localPath: 'files/' + file }); writeFileSync(lp, JSON.stringify(L)); };
 const money = (v) => (v === null || v === undefined ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const intf = (v) => (v === null || v === undefined ? '–' : v.toLocaleString('en-US'));
-const open = (g, tag) => openStaged({ page, gen: g, out: path.join(work, tag), paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1000 } });
+const open = (g, tag, mutate) => openStaged({ page, gen: g, out: path.join(work, tag), paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1000 }, mutate });
 const tabBtn = (S) => S.page.locator('#tabs button', { hasText: 'Paper experiments' });
 const bodyText = (S) => S.page.locator('#tabBody').innerText();
 const rows = (S) => S.page.locator('#tabBody tbody tr').count();
@@ -335,7 +336,8 @@ if (HTML) {
   await refuse('a row without a paper ID', (o) => { delete o.main[6].id; }, 'has no paper ID', false);
   await refuse('a figure that is not a number', (o) => { o.main[repIx(o)].replay.net = '94.85'; }, 'is not a number', false);
   await refuse('no snapshot time', (o) => { delete o.created; }, 'snapshot time', false);
-  await refuse('a snapshot dated in the future', (o) => { o.created = new Date(Date.now() + 3 * 86400000).toISOString(); }, 'in the future', false);
+  await refuse('a snapshot dated 12 hours ahead of the clock', (o) => { o.created = new Date(Date.now() + 12 * 3600000).toISOString(); }, 'ahead of this computer', false);
+  await refuse('a snapshot dated 25 hours ahead of the clock', (o) => { o.created = new Date(Date.now() + 25 * 3600000).toISOString(); }, 'ahead of this computer', false);
   await refuse('a portfolio case linked to an ID that is not in the register', (o) => { o.scenarios[0].id = '999999999'; }, 'portfolio case', false);
   if (D.coverage && D.coverage.length) await refuse('a feed-check ID that is not in the register', (o) => { o.coverage.push('999999999'); }, 'feed checks name', false);
   if (vnum(D.version) >= 77) await refuse('missing feed checks (no checks at all)', (o) => { delete o.checks; delete o.coverage; }, 'has no checks', false);
@@ -361,7 +363,11 @@ if (HTML) {
     await refuse('a changed role', (x) => { const w = vrow(x); w.role = w.role === 'Control' ? 'Variant' : 'Control'; }, 'role', true);
     await refuse('a changed account', (x) => { const w = vrow(x); w.account = (w.account || '48700000') + '9'; }, 'account', true);
     await refuse('a changed source', (x) => { const w = vrow(x); w.source += ' (changed)'; }, 'source', true);
-    await refuse('a changed group', (x) => { const w = vrow(x); w.group += ' (changed)'; }, 'group', true); }
+    await refuse('a changed group', (x) => { const w = vrow(x); w.group += ' (changed)'; }, 'group', true);
+    await refuse('a whole comparison group moved to another timeframe (IDs and relationships unchanged)', (x) => { const g = vrow(x).group; for (const r of x.main) if (r.group === g) r.chart += ' M30'; }, 'chart', true);
+    await refuse('a changed title', (x) => { vrow(x).title += ' (renamed)'; }, 'title', true);
+    await refuse('a comparison loop (a control made a variant of its own variant, partner lists in step)', (x) => { const w = vrow(x), c = x.main.find((r) => r.id === w.comparison); c.comparison = w.id; for (const r of x.main) r.partners = x.main.filter((y) => y.comparison === r.id).map((y) => y.id); }, 'loops back on itself', false);
+    await refuse('a control that stops being a control (its variants no longer reach one)', (x) => { const w = vrow(x); x.main.find((r) => r.id === w.comparison).role = 'Reference'; }, 'not reach a control', true); }
   if (D.checks && D.checks.length > 1) await refuse('one check group lost', (o) => { o.checks.pop(); }, 'check group of the register on screen is missing', true);
   if (D.conclusions && D.conclusions.length > 1) await refuse('one finding lost', (o) => { o.conclusions.pop(); }, 'finding of the register on screen is missing', true);
   if (D.studies && D.studies.length > 1) await refuse('one study lost', (o) => { o.studies.pop(); }, 'study of the register on screen is missing', true);
@@ -398,6 +404,43 @@ if (HTML) {
     const b = JSON.parse(JSON.stringify(a)); b.created = nowIso(); b.main[1].evidence += ' (updated)'; await feed(b); await waitCreated(SV, b.created); await sleep(300);
     check(!(await st()).held && !(await st()).error && !/held back/.test(await bodyText(SV)), 'V: the same deviation in the next register is not reported again (one click, not one a day)'); }
   check(SV.errs.length === 0 && SV.calls.errors.length === 0, 'V: no page error (' + SV.errs.length + '), no connector error (' + SV.calls.errors.length + ')'); await SV.close();
+}
+// ---------------- T. a snapshot time ahead of this computer's clock ----------------
+{
+  const gT = gen('genT', REG), ST = await open(gT, 'oT'); let modN = 0; const baseT = () => { const o = JSON.parse(REG); if (o.errors) o.errors = []; return o; };
+  const feedT = async (o) => { setPaper(gT, JSON.stringify(o), new Date(Date.UTC(2026, 11, 31, 0, 0, modN++)).toISOString()); ST.switchGen(gT); await refreshDrive(ST); await sleep(500); };
+  await tabBtn(ST).click(); await waitCreated(ST, D.created); await sleep(300);
+  let o = baseT(); o.created = new Date(Date.now() + 11 * 60000).toISOString(); await feedT(o); await waitData(ST, () => PAPER.state.error && /ahead of this computer/.test(PAPER.state.error));
+  check(/more than 10 minutes ahead of this computer's clock/.test(await bodyText(ST)) && await ST.page.evaluate((c) => PAPER.state.data.created === c, D.created), 'T: a snapshot time 11 minutes ahead of the clock is refused, the register on screen stays');
+  o = baseT(); o.created = new Date(Date.now() + 9 * 60000).toISOString(); await feedT(o); await waitCreated(ST, o.created); await sleep(200);
+  check(!(await ST.page.evaluate(() => PAPER.state.error)), 'T: 9 minutes ahead (a small clock difference between HOME and this computer) is used');
+  check(ST.errs.length === 0, 'T: no page error'); await ST.close();
+  // a register kept with a snapshot time far ahead (kept by an earlier version) must not hold back every correct register: dropped on reopen, the next correct report is accepted
+  const gR = gen('genR', REG), SR = await open(gR, 'oR'); await tabBtn(SR).click(); await waitCreated(SR, D.created); await sleep(300);
+  const far = baseT(); far.created = new Date(Date.now() + 12 * 3600000).toISOString();
+  await SR.page.evaluate((a) => localStorage.setItem('mt4dash-paper-last-good', JSON.stringify({ raw: JSON.stringify(a), savedAt: Date.now(), meta: { name: 'old.json', modified: '', source: 'Google Drive' } })), far);
+  const good = baseT(); good.created = new Date(Date.now() - 60000).toISOString(); setPaper(gR, JSON.stringify(good), '2026-12-31T00:00:01.000Z'); SR.switchGen(gR);
+  await SR.page.reload(); await SR.page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && typeof PAPER !== 'undefined' && !DRIVE_BUSY, null, { timeout: 120000 }); await waitData(SR, () => !!PAPER.state.data || !!PAPER.state.error); await sleep(500); await tabBtn(SR).click(); await sleep(300);
+  check(await SR.page.evaluate((c) => PAPER.state.data && PAPER.state.data.created === c && !PAPER.state.held && !PAPER.state.error && JSON.parse(JSON.parse(localStorage.getItem('mt4dash-paper-last-good')).raw).created === c, good.created), 'T: a kept register dated far ahead of the clock is dropped on reopen and the next correct report is accepted (and kept)');
+  check(SR.errs.length === 0, 'T: no page error after the reopen'); await SR.close();
+}
+// ---------------- Y. the download fails on reopen: the register this browser kept is shown, labelled, with its own dates and the error ----------------
+{
+  let outage = ''; const OWN = /^paper_experiments\.(json|html)$/i;
+  const mut = (tool, input, ctx) => { if (outage === 'all') throw Object.assign(new Error('Google Drive did not answer (simulated)'), { code: 'tool_error' }); if (outage === 'download' && tool === 'download_file_content') { const r = ctx.byId.get(String(input.fileId || '')); if (r && OWN.test(r.title)) throw Object.assign(new Error('the download failed (simulated)'), { code: 'tool_error' }); } };
+  const gY = gen('genY', REG), gNone = gen('genYnone', null), SY = await open(gY, 'oY', mut);
+  await tabBtn(SY).click(); await waitCreated(SY, D.created); await sleep(300);
+  const reopenY = async (g) => { SY.switchGen(g); await SY.page.reload(); await SY.page.waitForFunction(() => typeof PAPER !== 'undefined' && typeof DRIVE_BUSY !== 'undefined', null, { timeout: 120000 }); await SY.page.waitForFunction(() => !DRIVE_BUSY, null, { timeout: 120000 }).catch(() => {}); await sleep(2500); await tabBtn(SY).click(); await sleep(500); };
+  const infoY = () => SY.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, cached: !!(PAPER.state.meta && PAPER.state.meta.cached), source: PAPER.state.meta && PAPER.state.meta.source, error: PAPER.state.error }));
+  setPaper(gY, REG, '2026-12-31T05:00:00.000Z');   // a new revision of the file: the browser's copy of the download is no use, Drive has to be asked
+  outage = 'download'; await reopenY(gY); let s = await infoY(), tx = norm(await bodyText(SY));
+  check(s.created === D.created && s.cached && /could not be read \(the download failed \(simulated\)\)/.test(tx) && /The register this browser kept \(built \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\) is shown instead/.test(tx) && /this browser's memory/.test(tx), 'Y: when the download fails on reopen, the register this browser kept is shown with the error and its own build time');
+  check(/file paper_experiments\.json · changed 2026-12-16 10:00:05 UTC · from this browser's memory/.test(tx) && /snapshot built \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/.test(tx), 'Y: and it keeps the dates of the file it came from (name, changed time) and says where it is shown from');
+  outage = ''; await reopenY(gY); s = await infoY(); tx = norm(await bodyText(SY));
+  check(s.created === D.created && !s.cached && s.source === 'Google Drive' && !/this browser's memory|could not be read/.test(tx), 'Y: when Google Drive answers again, the register is read from Drive and the label goes');
+  await reopenY(gNone); s = await infoY(); tx = norm(await bodyText(SY));
+  check(!s.created && /This browser still keeps the register built \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC; it is not shown because Google Drive has no register file/.test(tx), 'Y: with no register file in Drive the tab stays empty and says what the browser still keeps');
+  check(SY.errs.every((e) => !/PAPER|adopt|kept/.test(e)), 'Y: no page error comes from the paper tab (' + SY.errs.length + ' from the dashboard\'s own outage handling)'); await SY.close();
 }
 // ---------------- X. the earlier registers in order: each replaces the one before without a notice, an older one never replaces a newer ----------------
 const CHAIN = (chainArg || '').split(',').filter(Boolean);
@@ -456,6 +499,10 @@ if (CHAIN.length >= 2) {
   await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const nd = JSON.parse(REG); nd.created = nowIso(); if (nd.errors) nd.errors = []; { const v = ar(nd); v.comparison = oc2(nd, v).id; }
   await reloadWith(JSON.stringify(nd)); s = await info(); tx = await bodyText(SW);
   check(s.held && !s.created && /another group or chart/.test(tx) && /partner lists/.test(tx), 'W: a first register that re-points an experiment to an unrelated one is held back on its own evidence (another group, partner lists that disagree)');
+  // 8. nothing kept: a comparison loop whose partner lists agree has no control at its end, so it is refused on a first use too
+  await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const lp = JSON.parse(REG); lp.created = nowIso(); if (lp.errors) lp.errors = []; { const v = ar(lp), c = lp.main.find((r) => r.id === v.comparison); c.comparison = v.id; for (const r of lp.main) r.partners = lp.main.filter((y) => y.comparison === r.id).map((y) => y.id); }
+  await reloadWith(JSON.stringify(lp)); s = await info(); tx = await bodyText(SW);
+  check(!s.held && !s.created && /loops back on itself/.test(tx) && /could not be used/.test(tx), 'W: a comparison loop with the partner lists in step is refused on a first use too (no control at its end)');
   check(SW.errs.length === 0, 'W: no page error (' + SW.errs.length + ')'); await SW.close();
 }
 console.log(bad ? 'FAILED: ' + bad : 'All checks passed.'); process.exit(bad ? 1 : 0);

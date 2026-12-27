@@ -6,7 +6,7 @@
    on every Drive refresh (a page left open checks every 15 minutes; the offline copy does the same through its shim). A file can also be picked by hand (Choose files / Choose folder).
    A register is checked before it is used. A damaged file (broken JSON, no experiments, a row without ID / title / group / status, a repeated ID, a figure that is not a number,
    a control or feed-check ID that is not in the register, no checks, no snapshot time) is never used. A register that is incomplete or older than the one on screen (missing IDs, lost
-   sections, lost feed-check IDs, a changed control / role / account / source / group, lost replays, an older snapshot or version, counts that do not match its rows) is held back with the reasons;
+   sections, lost feed-check IDs, a changed control / role / account / source / group / chart / title, lost replays, an older snapshot or version, counts that do not match its rows) is held back with the reasons;
    only the owner can accept it, with one click. A page opened afresh compares with the register this browser accepted last (kept in its own storage), not with nothing.
    Either way the last good register stays on screen. A value that is missing stays "–" (never zero).
    Only the data block is read: nothing of the HOME page is run. Nothing in this block touches trades, routes, the roster or any figure of another tab. */
@@ -17,6 +17,7 @@ const PAPER = (() => {
   const str = (v) => (v === null || v === undefined ? '' : String(v));
   const vnum = (v) => { const m = /^R(\d+)/.exec(str(v)); return m ? +m[1] : NaN; };
   const KNOWN = ['R76', 'R77'];
+  const CLOCK_SKEW_MS = 10 * 60 * 1000;   // how far ahead of this computer's clock a snapshot time may be (the clocks of HOME and of this computer differ a little); beyond it the file is refused
   // a figure is a finite number, or it is missing (null / absent). Anything else (text, a list, 1e999) means the file is damaged: it is never turned into a dash.
   const nstrict = (v, what) => { if (v === null || v === undefined) return null; if (isNum(v)) return v; throw new Error(what + ' is not a number'); };
   const mx = (m, id, kind) => {
@@ -39,7 +40,7 @@ const PAPER = (() => {
     if (!/^R\d+/.test(str(raw.version))) throw new Error('unknown register version "' + str(raw.version).slice(0, 20) + '"');
     const version = str(raw.version), createdMs = Date.parse(str(raw.created)), few = (a, f) => a.slice(0, 3).map(f).join(', ') + (a.length > 3 ? ', …' : ''), s = (n) => (n > 1 ? 's' : '');
     if (!Number.isFinite(createdMs)) throw new Error('the snapshot time (created) is missing or unreadable');
-    if (createdMs > Date.now() + 24 * 3600000) throw new Error('the snapshot time (' + str(raw.created) + ') is in the future');
+    if (createdMs > Date.now() + CLOCK_SKEW_MS) throw new Error('the snapshot time (' + str(raw.created) + ') is more than ' + Math.round(CLOCK_SKEW_MS / 60000) + ' minutes ahead of this computer\'s clock (' + fmtTime(Date.now()) + ' UTC)');
     const book = (list, name) => {
       if (!Array.isArray(list)) throw new Error('"' + name + '" is missing or is not a list');
       const out = [], seen = new Set();
@@ -62,6 +63,8 @@ const PAPER = (() => {
     const everyId = new Set([...ids, ...archive.map((r) => r.id)]);
     const dang = [...main, ...archive].filter((r) => r.comparison && (r.comparison === r.id || !everyId.has(r.comparison)));
     if (dang.length) throw new Error(dang.length + ' row' + s(dang.length) + ' ' + (dang.length > 1 ? 'have' : 'has') + ' a control or comparison ID that is not another ID of the register (' + few(dang, (r) => r.id + ' → ' + r.comparison) + ')');
+    { const byId = new Map([...main, ...archive].map((r) => [r.id, r]));   // a chain of comparisons (a variant of a variant of a control) is fine; one that loops back on itself has no control at its end
+      for (const r of byId.values()) { const path = []; let cur = r; while (cur && cur.comparison) { if (path.includes(cur.id)) throw new Error('the comparison chain of ' + r.id + ' loops back on itself (' + [...path, cur.id].slice(0, 6).join(' → ') + ')'); path.push(cur.id); cur = byId.get(cur.comparison); } } }
     for (const b of [main, archive]) for (const r of b) r.partners = b.filter((x) => x.comparison === r.id).map((x) => x.id);
     const coverage = Array.isArray(raw.coverage) ? [...new Set(raw.coverage.map(str).filter(Boolean))] : [], badCov = coverage.filter((c) => !ids.has(c));
     if (badCov.length) throw new Error('the feed checks name ' + badCov.length + ' ID' + s(badCov.length) + ' that ' + (badCov.length > 1 ? 'are' : 'is') + ' not in the register (' + few(badCov, (c) => c) + ')');
@@ -91,13 +94,19 @@ const PAPER = (() => {
   function kept() {
     if (S.base !== undefined) return S.base;
     S.base = null;
-    try { const v = JSON.parse(localStorage.getItem(KEPT_KEY) || 'null'); if (v && typeof v.raw === 'string') S.base = { data: clean(JSON.parse(v.raw)), raw: v.raw, savedAt: Number(v.savedAt) || 0 }; } catch (e) { S.base = null; }
+    try {
+      const v = JSON.parse(localStorage.getItem(KEPT_KEY) || 'null');
+      if (v && typeof v.raw === 'string') S.base = { data: clean(JSON.parse(v.raw)), raw: v.raw, savedAt: Number(v.savedAt) || 0, meta: v.meta && typeof v.meta === 'object' ? { name: str(v.meta.name), modified: str(v.meta.modified), source: str(v.meta.source) } : {} };
+    } catch (e) { S.base = null; try { localStorage.removeItem(KEPT_KEY); } catch (e2) { /* storage unavailable */ } }   // a kept register that is not valid any more (damaged, dated ahead of the clock) is dropped, never trusted
     return S.base;
   }
-  function keep(data, json) { S.base = { data, raw: json, savedAt: Date.now() }; try { localStorage.setItem(KEPT_KEY, JSON.stringify({ raw: json, savedAt: S.base.savedAt })); } catch (e) { /* storage unavailable or full: the memory is optional */ } }
-  function adopt() {
+  function keep(data, json, meta) {
+    S.base = { data, raw: json, savedAt: Date.now(), meta: { name: str(meta && meta.name), modified: str(meta && meta.modified), source: str(meta && meta.source) } };
+    try { localStorage.setItem(KEPT_KEY, JSON.stringify({ raw: json, savedAt: S.base.savedAt, meta: S.base.meta })); } catch (e) { /* storage unavailable or full: the memory is optional */ }
+  }
+  function adopt() {   // nothing on screen: show the register this browser kept, labelled as such (with the file it came from and when it was built)
     const b = S.data ? null : kept(); if (!b) return;
-    S.data = b.data; S.raw = b.raw; S.meta = { name: 'the register this browser accepted last', modified: b.savedAt ? new Date(b.savedAt).toISOString() : '', source: "this browser's memory", readAt: Date.now() };
+    S.data = b.data; S.raw = b.raw; S.meta = { name: b.meta.name || 'the register this browser kept', modified: b.meta.modified, source: "this browser's memory", cached: true, savedAt: b.savedAt, readAt: Date.now() };
   }
   // What the file says about itself. A variant has a control, a control has none, an experiment and its control share group and chart, and the partner lists the file carries agree with its comparison assignments.
   // Each finding has a kind and a key; one the register to compare with already had is not reported again (the owner accepted it), so a design that deviates on purpose asks for one click, not one a day.
@@ -109,6 +118,7 @@ const PAPER = (() => {
       if (r.role === 'Control' && r.comparison) out.push({ kind: 'ctlcmp', key: r.id + '>' + r.comparison, item: r.id + ' → ' + r.comparison });
       const tg = r.comparison && byId.get(r.comparison);
       if (tg && (tg.group !== r.group || tg.chart !== r.chart)) out.push({ kind: 'cross', key: r.id + '>' + r.comparison, item: r.id + ' → ' + r.comparison });
+      if (r.comparison) { let cur = r, hops = 0; while (cur.comparison && byId.get(cur.comparison) && hops++ < 50) cur = byId.get(cur.comparison); if (cur.role !== 'Control') out.push({ kind: 'noroot', key: r.id + '>' + cur.id, item: r.id + ' → ' + cur.id }); }
       if (r.filePartners && r.filePartners.slice().sort().join() !== (derived.get(r.id) || []).slice().sort().join()) out.push({ kind: 'partners', key: r.id, item: r.id });
     }
     if (d.states) { const st = {}; for (const r of d.main) st[r.status] = (st[r.status] || 0) + 1; if ([...new Set([...Object.keys(st), ...Object.keys(d.states)])].some((k) => (st[k] || 0) !== (d.states[k] || 0))) out.push({ kind: 'states', key: 'states', item: '' }); }
@@ -139,9 +149,9 @@ const PAPER = (() => {
       missing(p.scenarios, n.scenarios, (r) => r.case + ' @ ' + r.cost, 'portfolio case', 'portfolio cases');
       missing(p.scenarioForward, n.scenarioForward, (r) => r.case + ' @ ' + r.cost, 'forward portfolio case', 'forward portfolio cases');
       missing(p.sources, n.sources, (a) => a[0], 'source file', 'source files');
-      // an ID keeps its control, role, account, source and group from one register to the next: a changed or removed assignment is a different experiment
+      // an ID keeps its control, role, account, source, group, chart and title from one register to the next: a changed or removed assignment is a different experiment
       const pm = new Map(rowsOf2(p).map((r) => [r.id, r])), chg = [];
-      for (const r of rowsOf2(n)) { const o = pm.get(r.id); if (!o) continue; for (const [f, label] of [['comparison', 'comparison'], ['role', 'role'], ['account', 'account'], ['source', 'source'], ['group', 'group']]) if (o[f] !== r[f]) chg.push(r.id + ': ' + label + ' ' + (o[f] || 'none') + ' → ' + (r[f] || 'none')); }
+      for (const r of rowsOf2(n)) { const o = pm.get(r.id); if (!o) continue; for (const [f, label] of [['comparison', 'comparison'], ['role', 'role'], ['account', 'account'], ['source', 'source'], ['group', 'group'], ['chart', 'chart'], ['title', 'title']]) if (o[f] !== r[f]) chg.push(r.id + ': ' + label + ' ' + (o[f] || 'none') + ' → ' + (r[f] || 'none')); }
       if (chg.length) out.push(chg.length + ' assignment' + s(chg.length) + ' changed or removed (' + few(chg) + ')');
       const nm = new Map(rowsOf2(n).map((r) => [r.id, r])), noRep = rowsOf2(p).filter((r) => r.replay && nm.has(r.id) && !nm.get(r.id).replay).map((r) => r.id);
       if (noRep.length) out.push(noRep.length + ' ID' + s(noRep.length) + ' lost the historical replay ' + (noRep.length > 1 ? 'they' : 'it') + ' had (' + few(noRep) + ')');
@@ -150,6 +160,7 @@ const PAPER = (() => {
     if (c('novar')) out.push(c('novar') + ' variant' + s(c('novar')) + ' ' + (c('novar') > 1 ? 'have' : 'has') + ' no control (' + few(of('novar')) + ')');
     if (c('ctlcmp')) out.push(c('ctlcmp') + ' control' + s(c('ctlcmp')) + ' ' + (c('ctlcmp') > 1 ? 'compare' : 'compares') + ' with another experiment (' + few(of('ctlcmp')) + ')');
     if (c('cross')) out.push(c('cross') + ' experiment' + s(c('cross')) + ' ' + (c('cross') > 1 ? 'compare' : 'compares') + ' with one of another group or chart (' + few(of('cross')) + ')');
+    if (c('noroot')) out.push(c('noroot') + ' experiment' + s(c('noroot')) + ' ' + (c('noroot') > 1 ? 'do' : 'does') + ' not reach a control through its comparisons (' + few(of('noroot')) + ')');
     if (c('partners')) out.push('the partner lists of ' + c('partners') + ' ID' + s(c('partners')) + ' do not match the comparison assignments of the file (' + few(of('partners')) + ')');
     if (c('states')) out.push('its status counts do not match its rows');
     if (c('checksum')) out.push('its checks cover ' + of('checksum')[0]);
@@ -168,7 +179,7 @@ const PAPER = (() => {
         S.error = 'The new paper register was held back: ' + why.join('; ') + '. ' + (S.data ? 'The last good copy (built ' + fmtTime(S.data.createdMs) + ' UTC) stays on screen.' : 'Nothing is shown from it unless you accept it.');
         refresh(); return;
       }
-      S.data = next; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; keep(next, json);
+      S.data = next; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; keep(next, json, S.meta);
     } catch (e) { S.held = null; adopt(); S.error = 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
     refresh();
   }
@@ -182,7 +193,7 @@ const PAPER = (() => {
       const text = await driveText(rec);
       ingest(text, { name: rec.title, modified: rec.modifiedTime, size: rec.fileSize, source: elsewhere ? 'Google Drive (found by name outside the dashboard folder)' : 'Google Drive' });
       if (!S.error) S.seen = key;    // an unreadable revision is tried again on the next refresh (the download is cached, so this is cheap)
-    } catch (e) { S.held = null; S.error = 'The paper file could not be read (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
+    } catch (e) { S.held = null; adopt(); S.error = 'The paper file could not be read (' + ((e && e.message) || 'error') + ').' + (S.data ? (S.meta && S.meta.cached ? ' The register this browser kept (built ' + fmtTime(S.data.createdMs) + ' UTC) is shown instead.' : ' The last good copy stays on screen.') : ''); }
     finally { S.loading = false; refresh(); }
   }
   // the register is not always in the dashboard folder: the newest file of that name anywhere in the Drive is used then (two exact-name searches; nothing else is touched)
@@ -195,7 +206,7 @@ const PAPER = (() => {
       found.sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
       S.elsewhere = !!found[0]; S.copies = found.length;
       if (found[0]) await loadRecord(found[0], true);
-    } catch (e) { /* the register is optional: a failed search is not a notice */ } finally { S.searching = false; refresh(); }
+    } catch (e) { S.held = null; adopt(); S.error = 'Google Drive could not be searched for the register (' + ((e && e.message) || 'error') + ').' + (S.data ? (S.meta && S.meta.cached ? ' The register this browser kept (built ' + fmtTime(S.data.createdMs) + ' UTC) is shown instead.' : ' The last good copy stays on screen.') : ''); } finally { S.searching = false; refresh(); }
   }
   // called with the folder listing of every Drive refresh: rec = the newest register file of the dashboard folder, or null when the folder has none
   function onListing(rec, copies) {
@@ -440,7 +451,7 @@ const PAPER = (() => {
     if (D && (D.stage || D.decision || D.errors.length)) host.appendChild(el('div', { class: 'sub' }, [D.stage ? 'Stage: ' + D.stage : '', D.decision ? 'Decision: ' + D.decision : '', D.week ? 'Week ending ' + D.week : '', D.session ? 'Session target ' + D.session : '', D.checks.length ? D.checks.length + ' checks' : '', D.errors.length + ' errors'].filter(Boolean).join(' · ')));
     notices(host);
     if (!D) {
-      const msg = S.error ? '' : S.loading || S.searching ? 'Reading the paper register from Google Drive…' : S.listed === null ? 'No Paper_Experiments.html or paper_experiments.json was found in the dashboard folder or elsewhere in the Drive yet. The HOME task writes it every morning at 02:15; this tab reads it on every refresh (every 15 minutes while the page is open). You can also load the file by hand with Choose files.' : S.listed === undefined ? 'The paper register has not been read yet. It is read together with the dashboard data from Google Drive, or from a Paper_Experiments.html / paper_experiments.json that you pick with Choose files or Choose folder.' : '';
+      const msg = S.error ? '' : S.loading || S.searching ? 'Reading the paper register from Google Drive…' : S.listed === null ? 'No Paper_Experiments.html or paper_experiments.json was found in the dashboard folder or elsewhere in the Drive yet. The HOME task writes it every morning at 02:15; this tab reads it on every refresh (every 15 minutes while the page is open). You can also load the file by hand with Choose files.' + (kept() ? ' This browser still keeps the register built ' + fmtTime(kept().data.createdMs) + ' UTC; it is not shown because Google Drive has no register file.' : '') : S.listed === undefined ? 'The paper register has not been read yet. It is read together with the dashboard data from Google Drive, or from a Paper_Experiments.html / paper_experiments.json that you pick with Choose files or Choose folder.' : '';
       if (msg) host.appendChild(el('p', { class: 'hint' }, msg)); return;
     }
     const k = counts(); if (S.view === 'coverage' && !k.cov) S.view = 'main';
