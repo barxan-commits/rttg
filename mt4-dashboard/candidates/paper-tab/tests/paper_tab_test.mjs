@@ -1,0 +1,304 @@
+// Test of the permanent "Paper experiments" tab against the page's OWN Google Drive loader (stand-in connector, synthetic generation).
+// usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node paper_tab_test.mjs <page.html> <work dir> <register: paper_experiments.json or Paper_Experiments.html> [<Paper_Experiments.html for the page-file tests>]
+// A. no paper file anywhere: empty state, the two by-name searches, no error.   B. the register (R76 or R77): tiles, columns, status and last evidence, sorting, filters, search, details, every view incl. the Friday review,
+//    CSV and JSON exports, every figure equals the file.   C. a new revision is picked up by a normal refresh.   D. a damaged revision never replaces the last good one; the next good one is accepted.
+// E. duplicate ids are refused.   F. stale register, partial update, due time.   M. forward portfolio rows and the team line.   L. the file leaves the folder.   I. Paper_Experiments.html in the folder (only its data block is read).
+// J/K. the file found by name outside the folder; the folder's own file wins.   G. files picked by hand (JSON and page).   H. every other tab still draws, no page error anywhere.
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
+import path from 'path';
+import { openStaged } from '../../../tools/verify/stage_drive.mjs';
+import { writeGen } from '../../autoroster/tests/page/lib/world.mjs';
+const [page, work, regPath, htmlArg] = process.argv.slice(2); if (!page || !work || !regPath) { console.error('usage: node paper_tab_test.mjs <page.html> <work dir> <paper_experiments.json | Paper_Experiments.html> [<Paper_Experiments.html>]'); process.exit(2); }
+rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
+let bad = 0; const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); };
+const BLOCK = /<script[^>]*\bid="paper-data"[^>]*>([\s\S]*?)<\/script>/i, isHtml = (p) => /\.html?$/i.test(p);
+const RAW = readFileSync(regPath, 'utf8'), REG = isHtml(regPath) ? BLOCK.exec(RAW)[1] : RAW, D = JSON.parse(REG);
+const HTMLPATH = htmlArg || (isHtml(regPath) ? regPath : null), HTML = HTMLPATH ? readFileSync(HTMLPATH, 'utf8') : null, HBLOCK = HTML ? BLOCK.exec(HTML)[1] : null, HD = HBLOCK ? JSON.parse(HBLOCK) : null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
+// ---- a small synthetic generation (the trades are irrelevant here: they only make the dashboard load) ----
+let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const T0 = Date.UTC(2026, 10, 2, 8, 0, 0), trades = [];
+for (let i = 0; i < 300; i++) { const open = T0 + i * 3600000, close = open + (600 + Math.floor(rnd() * 20000)) * 1000; trades.push({ account: String(100001 + (i % 3)), ticket: String(5000000 + i), openTime: open, closeTime: close, magic: String(1001 + (i % 4)), symbol: ['XAUUSD', 'EURUSD'][i % 2], type: i % 2 ? 'BUY' : 'SELL', lots: 0.1, net: Math.round((rnd() - 0.46) * 4000) / 100, comment: 'GH6', exit: 'TP' }); }
+const MOD = '2026-12-16T10:00:05.000Z';
+const gen = (name, text, file = 'paper_experiments.json') => { const dir = path.join(work, name); writeGen({ dir, generatedUtc: '2026-12-16T10:00:00Z', modified: MOD, trades, side: text === null ? null : { block: undefined, files: [[file, Buffer.from(text, 'utf8')]] } }); return dir; };
+// a new revision of the file inside an existing generation (the trade files keep their revisions): new bytes, new size, new modification time
+const setPaper = (dir, text, modified, file = 'paper_experiments.json') => { const lp = path.join(dir, 'connector_listing.json'), L = JSON.parse(readFileSync(lp, 'utf8')); const r = L.records.find((x) => x.title === file); const b = Buffer.from(text, 'utf8'); writeFileSync(path.join(dir, 'files', file), b); r.modifiedTime = modified; r.fileSize = String(b.length); writeFileSync(lp, JSON.stringify(L)); };
+// a register file that is NOT in the dashboard folder: only the by-name search finds it (another parent folder, not on the folder's pages)
+const addElsewhere = (dir, file, text, modified, id) => { const lp = path.join(dir, 'connector_listing.json'), L = JSON.parse(readFileSync(lp, 'utf8')), b = Buffer.from(text, 'utf8'); writeFileSync(path.join(dir, 'files', file), b); L.records.push({ id, title: file, mimeType: /\.html$/i.test(file) ? 'text/html' : 'application/json', modifiedTime: modified, fileSize: String(b.length), parentId: 'OTHER_FOLDER', trashed: false, owner: '(owner)', localPath: 'files/' + file }); writeFileSync(lp, JSON.stringify(L)); };
+const money = (v) => (v === null || v === undefined ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const intf = (v) => (v === null || v === undefined ? '–' : v.toLocaleString('en-US'));
+const open = (g, tag) => openStaged({ page, gen: g, out: path.join(work, tag), paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1000 } });
+const tabBtn = (S) => S.page.locator('#tabs button', { hasText: 'Paper experiments' });
+const bodyText = (S) => S.page.locator('#tabBody').innerText();
+const rows = (S) => S.page.locator('#tabBody tbody tr').count();
+const view = async (S, label) => { await S.page.locator('#tabBody .toolbar button', { hasText: label }).first().click(); await sleep(150); };
+const cells = (S) => S.page.evaluate(() => [...document.querySelectorAll('#tabBody tbody tr')].map((tr) => [...tr.children].map((td) => td.innerText.replace(/\s+/g, ' ').trim())));
+const heads = (S) => S.page.evaluate(() => [...document.querySelectorAll('#tabBody thead th')].map((th) => th.innerText.replace(/[▲▼]/g, '').trim()));
+const tiles = (S) => S.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tabBody .kpis .tile')].map((t) => [t.querySelector('.label').textContent, t.querySelector('.value').textContent])));
+const refreshDrive = async (S) => { await S.page.evaluate(() => loadFromDrive(true, false)); await S.page.waitForFunction(() => !DRIVE_BUSY, null, { timeout: 120000 }); await sleep(400); };
+const waitData = (S, fn, arg) => S.page.waitForFunction(fn, arg, { timeout: 30000 });
+const waitCreated = (S, c) => waitData(S, (x) => PAPER.state.data && PAPER.state.data.created === x && !PAPER.state.loading, c);
+const parseCsv = (text) => { const out = []; let row = [], cur = '', q = false; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\r' && text[i + 1] === '\n') { row.push(cur); out.push(row); row = []; cur = ''; i++; } else cur += ch; } if (cur !== '' || row.length) { row.push(cur); out.push(row); } return out; };
+const csvOf = (S, before) => (S.saved.length > before ? S.saved[S.saved.length - 1] : null);
+const nowIso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+const SCN = (d) => (d.scenario_forward && d.scenario_forward.length ? d.scenario_forward : d.scenarios);
+
+// ---------------- A. no paper file anywhere ----------------
+{
+  const S = await open(gen('genA', null), 'oA');
+  check(await tabBtn(S).count() === 1, 'A: the page has a "Paper experiments" tab');
+  await tabBtn(S).click(); await waitData(S, () => PAPER.state.listed === null && !PAPER.state.searching); await sleep(300);
+  check(/No Paper_Experiments\.html or paper_experiments\.json was found/.test(await bodyText(S)), 'A: an empty Drive says so and says what to do');
+  const qs = S.calls.search.map((c) => c.query);
+  check(qs.includes("title = 'Paper_Experiments.html'") && qs.includes("title = 'paper_experiments.json'"), 'A: the folder had none, so the two exact-name searches were made');
+  check(!(await S.page.evaluate(() => !!PAPER.state.data)) && S.errs.length === 0 && S.calls.errors.length === 0, 'A: no data, no page error (' + S.errs.length + '), no connector error (' + S.calls.errors.length + ')');
+  await S.close();
+}
+// ---------------- B. the register ----------------
+const genB = gen('genB', REG);
+const S = await open(genB, 'oB');
+await tabBtn(S).click(); await waitData(S, () => !!PAPER.state.data); await sleep(300);
+const by = new Map(D.main.map((r) => [r.id, r]));
+{
+  check(await rows(S) === D.main.length, 'B: the register shows every one of the ' + D.main.length + ' IDs (' + (await rows(S)) + ')');
+  const h = await heads(S);
+  for (const need of ['Paper ID', 'Experiment', 'Source account', 'Source / strategy', 'Control / compare with', 'Status / last evidence', 'Closed trades', 'Open', 'Profit (net)', 'Floating P/L', 'Drawdown', 'Friday verdict']) check(h.includes(need), 'B: column "' + need + '"');
+  const tl = await tiles(S), scoredRows = D.main.filter((r) => r.forward && Number.isFinite(r.forward.net)).length;
+  check(tl['IDs checked'] === String(D.main.length), 'B: tile "IDs checked" = ' + D.main.length + ' (' + tl['IDs checked'] + ')');
+  check(tl['With scored closes'] === String(D.scored != null ? D.scored : scoredRows), 'B: tile "With scored closes" = the file\'s "scored" (' + tl['With scored closes'] + ')');
+  check(tl['Without a score'] === String(D.main.filter((r) => !r.forward).length), 'B: tile "Without a score" = rows without a forward result (' + tl['Without a score'] + ')');
+  check(tl['With historical replay'] === String(D.main.filter((r) => r.replay).length), 'B: tile "With historical replay" (' + tl['With historical replay'] + ')');
+  check(tl['Offline archive'] === String(D.archive.length) && tl['Portfolio cases'] === String(SCN(D).length), 'B: tiles "Offline archive" and "Portfolio cases" (' + tl['Offline archive'] + ', ' + tl['Portfolio cases'] + ')');
+  if (D.session) check(tl['Session target'] === D.session.slice(5), 'B: tile "Session target" = ' + D.session.slice(5));
+  const t0 = norm(await bodyText(S)), st = {}; for (const r of D.main) st[r.status] = (st[r.status] || 0) + 1;
+  check(Object.entries(st).every(([k, n]) => t0.includes(k + ' ' + n)), 'B: the status chips carry the counts of the file (' + JSON.stringify(st) + ')');
+  check(t0.includes('Select an ID for its rule, source, time window and Friday decision.') && t0.includes(D.version === 'R77' ? 'R50 counts baskets before swap.' : 'A dash means no eligible value.'), 'B: the register view opens with its reading note (the owner\'s sentences only for the register version they were written for)');
+  if (D.stage) check(t0.includes('Stage: ' + D.stage) && t0.includes('Decision: ' + D.decision), 'B: the header shows the stage "' + D.stage + '" and the decision "' + D.decision + '"');
+  check(t0.includes('Register ' + D.version) && /snapshot built \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/.test(t0) && /file (paper_experiments\.json|Paper_Experiments\.html)/.test(t0), 'B: the line under the title names the register version, the snapshot time and the file');
+  // every row: id, account, status with its last-evidence time, verdict, as in the file
+  const c = await cells(S); let okRows = 0;
+  for (const r of c) { const id = r[0].split(' ')[0], f = by.get(id); if (f && r[2] === (f.account || '–') && r[5] === f.status + ' ' + (f.through || 'No timestamp') && r[r.length - 1] === f.verdict) okRows++; }
+  check(okRows === D.main.length, 'B: every row carries its source account, status with its last-evidence time and Friday verdict from the file (' + okRows + ')');
+  // a filter and the search
+  const stCount = D.main.filter((r) => r.status === 'GAPS').length;
+  await S.page.locator('#tabBody select[aria-label="All states"]').selectOption('GAPS'); await sleep(150);
+  check(await rows(S) === stCount, 'B: status filter GAPS -> ' + stCount + ' rows (' + (await rows(S)) + ')');
+  await S.page.locator('#tabBody select[aria-label="All states"]').selectOption(''); await sleep(100);
+  const needle = (D.main.find((r) => r.account) || D.main[0]).account || D.main[0].id, exp = D.main.filter((r) => [r.id, r.title, r.comparison, r.source, r.chart, r.account, r.group, r.rule, r.verdict].join(' ').toLowerCase().includes(needle.toLowerCase())).length;
+  await S.page.locator('#tabBody input[type=search]').fill(needle); await sleep(200);
+  check(await rows(S) === exp && exp > 0, 'B: search "' + needle + '" -> ' + exp + ' rows (' + (await rows(S)) + ')');
+  await S.page.locator('#tabBody input[type=search]').fill(''); await sleep(100);
+  // details
+  await S.page.locator('#tabBody tbody tr').first().click(); await sleep(200);
+  const dt = await S.page.locator('#pxDlg').innerText();
+  check(await S.page.locator('#pxDlg[open]').count() === 1 && /Friday review/.test(dt) && /Friday verdict:/.test(dt) && dt.includes(D.main[0].id), 'B: a row opens its details: rule, source, comparison, evidence, Friday review and verdict');
+  await S.page.keyboard.press('Escape'); await sleep(100);
+  const dr = D.main.find((r) => r.details && Object.keys(r.details).length);
+  if (dr) {
+    await S.page.locator('#tabBody tbody tr td:first-child .px-link', { hasText: new RegExp('^' + dr.id + '$') }).first().click(); await sleep(200);
+    const d2 = norm(await S.page.locator('#pxDlg').innerText());
+    check(Object.entries(dr.details).every(([k, v]) => d2.includes(norm(k.replace(/_/g, ' '))) && d2.includes(norm(v))), 'B: the dialog of ' + dr.id + ' lists every detail of the file (' + Object.keys(dr.details).length + ')');
+    check(!dr.basis || d2.includes(norm(dr.basis)), 'B: the dialog names the basis of the figures');
+    await S.page.keyboard.press('Escape'); await sleep(100);
+  }
+  const dgr = D.main.find((r) => r.diagnostic);
+  if (dgr) {
+    await S.page.locator('#tabBody tbody tr td:first-child .px-link', { hasText: new RegExp('^' + dgr.id + '$') }).first().click(); await sleep(200);
+    const d3 = norm(await S.page.locator('#pxDlg').innerText()), g = dgr.diagnostic, f0 = (x) => (typeof x === 'number' ? x.toLocaleString('en-US') : '–');
+    check(d3.includes('Seen ' + f0(g.seen) + ' · Skipped ' + f0(g.skipped) + ' · In ' + f0(g.entered) + ' · Out ' + f0(g.exited)) && d3.includes('Gaps ' + f0(g.gap_rows) + ' · Invalid ' + f0(g.invalid) + ' · Gross exit P/L ' + (typeof g.exit_gross === 'number' ? money(g.exit_gross) : '–')) && !/undefined|NaN/.test(d3), 'B: the diagnostic counts of ' + dgr.id + ' are shown as in the file');
+    await S.page.keyboard.press('Escape'); await sleep(100);
+  }
+  // the register as CSV: the columns that matter, row by row
+  const b0 = S.saved.length; await S.page.locator('#tabBody button', { hasText: 'Export CSV' }).click(); await sleep(400);
+  { const f = csvOf(S, b0), p = f ? parseCsv(f.bytes.toString('utf8').replace(/^﻿/, '')) : [], hd = p[0] || [], col = (n) => hd.indexOf(n); let okc = 0;
+    p.slice(1).forEach((r, i) => { const m = D.main[i]; if (m && r[col('id')] === m.id && r[col('status')] === m.status && r[col('through')] === (m.through || '') && r[col('verdict')] === m.verdict && r[col('account')] === (m.account || '') && r[col('net')] === (m.forward && m.forward.net !== null && m.forward.net !== undefined ? String(m.forward.net) : '')) okc++; });
+    check(!!f && f.filename === 'paper_main.csv' && p.length === D.main.length + 1 && okc === D.main.length && hd.includes('through') && hd.slice(-2).join() === 'Register version,Snapshot built', 'B: Export CSV of the register: ' + D.main.length + ' rows, id, status, last-evidence time, account, net and verdict equal the file (' + okc + ')'); }
+  // the other views
+  await view(S, 'Historical results'); const hist = D.main.filter((r) => r.replay);
+  check(await rows(S) === hist.length, 'B: Historical results -> ' + hist.length + ' rows (' + (await rows(S)) + ')');
+  { const tl2 = await S.page.evaluate(() => [...document.querySelectorAll('#tabBody .kpis .tile')].map((x) => [x.querySelector('.label').textContent, x.querySelector('.value').textContent, x.querySelector('.note').textContent])), win = new Map();
+    for (const r of hist) win.set(r.window || 'no window given', (win.get(r.window || 'no window given') || 0) + 1);
+    check([...win.entries()].every(([w, n]) => tl2.some((x) => x[0] === 'IDs replayed' && x[1] === String(n) && x[2] === w)), 'B: Historical results counts the replayed IDs per window (' + [...win.entries()].map(([w, n]) => n + ' · ' + w).join(' / ') + ')');
+    if (D.team_annual && D.team_annual.net !== undefined && D.team_annual.net !== null) check(tl2.some((x) => x[0] === 'Team net' && x[1] === money(D.team_annual.net) && x[2] === 'Shared book · ' + intf(D.team_annual.closed) + ' closes') && tl2.some((x) => x[0] === 'Team drawdown' && x[1] === money(D.team_annual.dd)), 'B: Historical results shows the team net ' + money(D.team_annual.net) + ' and drawdown ' + money(D.team_annual.dd) + ' of the file'); }
+  const hc = await cells(S), hh = await heads(S), ix = (n) => hh.indexOf(n); let fig = 0;
+  for (const r of hc) {
+    const id = r[0].split(' ')[0], f = by.get(id), m = f.replay, ctl = by.get(f.comparison), d = m.net !== null && ctl && ctl.replay && ctl.replay.net !== null && f.window === ctl.window ? +(m.net - ctl.replay.net).toFixed(6) : null;
+    if (r[ix('Closed trades')] === intf(m.closed) && r[ix('Open')] === intf(m.open) && r[ix('Profit (net)')] === money(m.net) && r[ix('Floating P/L')] === money(m.floating) && r[ix('Drawdown')] === money(m.drawdown) && r[ix('Δ net vs control')] === money(d)) fig++;
+  }
+  check(fig === hist.length, 'B: every profit, floating P/L, drawdown, closed / open count and delta equals the file (' + fig + ' of ' + hist.length + ')');
+  await S.page.locator('#tabBody thead th', { hasText: 'Profit (net)' }).click(); await sleep(150);
+  const nets = (await cells(S)).map((r) => r[ix('Profit (net)')]).map((s) => (s === '–' ? null : parseFloat(s.replace('−', '-').replace(/,/g, ''))));
+  const nn = nets.filter((x) => x !== null); check(nn.every((x, i) => i === 0 || nn[i - 1] >= x), 'B: sorting by profit puts the largest first');
+  const before = S.saved.length; await S.page.locator('#tabBody button', { hasText: 'Export CSV' }).click(); await sleep(400);
+  const csv = S.saved.length > before ? S.saved[S.saved.length - 1] : null; const lines = csv ? csv.bytes.toString('utf8').replace(/^﻿/, '').split(/\r\n/).filter(Boolean) : [];
+  check(!!csv && csv.filename === 'paper_history.csv' && lines.length === hist.length + 1 && /Register version,Snapshot built$/.test(lines[0]) && csv.bytes[0] === 0xEF && csv.bytes[1] === 0xBB && csv.bytes[2] === 0xBF, 'B: Export CSV saves the rows of the view with the register version and its build time, with a byte order mark (' + (csv ? csv.filename + ', ' + lines.length + ' lines' : 'nothing saved') + ')');
+  const b2 = S.saved.length; await S.page.locator('#tabBody button', { hasText: 'Download full JSON' }).click(); await sleep(400);
+  check(S.saved.length > b2 && Buffer.compare(S.saved[S.saved.length - 1].bytes, Buffer.from(REG, 'utf8')) === 0, 'B: Download full JSON returns the register exactly as read');
+  await view(S, 'Offline archive'); check(await rows(S) === D.archive.length, 'B: Offline archive -> ' + D.archive.length + ' rows (' + (await rows(S)) + ')');
+  { const ah = await heads(S); check(ah.includes('Count') && !ah.includes('Closed trades') && norm(await bodyText(S)).includes('These ' + D.archive.length + ' IDs are separate from the ' + D.main.length + ' in the register.'), 'B: the archive counts are labelled "Count" and the view says it is separate from the register'); }
+  await view(S, 'Portfolio'); const sc = await cells(S), sh = await heads(S), SC0 = SCN(D);
+  check(sc.length === SC0.length && sc.every((r, i) => r[sh.indexOf('Profit (net)')] === money(SC0[i].net) && r[sh.indexOf('Floating P/L')] === money(SC0[i].floating) && r[sh.indexOf('Drawdown')] === money(SC0[i].drawdown)), 'B: Portfolio -> ' + SC0.length + ' cases, figures equal the file');
+  check(sh.includes('Skip test') === !!(D.scenario_forward && D.scenario_forward.length), 'B: the "Skip test" column appears only with forward portfolio rows');
+  { const pol = new Set(SC0.map((r) => r.case)).size, cst = new Set(SC0.map((r) => r.cost)).size; check(norm(await bodyText(S)).includes(pol + ' policies across ' + cst + ' cost settings'), 'B: the portfolio note counts ' + pol + ' policies across ' + cst + ' cost settings from the file'); }
+  await view(S, 'Other studies'); check(await S.page.locator('#tabBody .px-cards .card').count() === D.studies.filter(Array.isArray).length, 'B: Other studies -> ' + D.studies.length + ' notes');
+  await view(S, 'How it works'); check(await S.page.locator('#tabBody .px-cards .card').count() >= 5, 'B: the explanation is there');
+  const gt = norm(await bodyText(S)); check(/02:15/.test(gt) && /Drive/.test(gt), 'B: the explanation says when the register is written and how it reaches the dashboard');
+  check((D.checks || []).every((x) => gt.includes(x.name + ' (' + x.count + ' IDs)')) && !/simulated/i.test(gt), 'B: the explanation lists the groups the register itself names and claims nothing the file does not say');
+  { const covIds = new Set(D.coverage || []), covRows = D.main.filter((r) => covIds.has(r.id)), navLabels = await S.page.locator('#tabBody .toolbar button').allInnerTexts();
+    check(covRows.length ? navLabels.some((x) => x.trim() === 'Feed checks · ' + covRows.length) : !navLabels.some((x) => /Feed checks/.test(x)), 'B: the "Feed checks" view appears only when the register lists them (' + covRows.length + ')');
+    if (covRows.length) {
+      await view(S, 'Feed checks'); const ft = norm(await bodyText(S)), grp = new Map(), det = (r) => Object.entries(r.details || {}).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([a, v]) => [String(a), String(v)]);
+      for (const r of covRows) { const k = [r.group, r.account, r.status, r.evidence, JSON.stringify(det(r))].join('|'); if (!grp.has(k)) grp.set(k, []); grp.get(k).push(r); }
+      check(ft.includes('Feed checks · ' + covRows.length + ' paper IDs') && await S.page.locator('#tabBody .px-cards .card').count() === grp.size, 'B: Feed checks -> ' + covRows.length + ' IDs in ' + grp.size + ' cards');
+      check([...grp.values()].every((l) => { const r = l[0]; return ft.includes(r.status + ' · ' + l.length + ' ID' + (l.length > 1 ? 's' : '')) && ft.includes(norm(r.group + ' · ' + (r.account || 'HOME file data'))) && l.every((x) => ft.includes(x.id)) && det(r).every(([k, v]) => ft.includes(norm(k) + ' · ' + norm(v))); }), 'B: every feed-check card shows its status and ID count, group and account, its IDs and every detail of the file');
+      await S.page.locator('#tabBody .px-cards .card button.px-link').first().click(); await sleep(200);
+      check(await S.page.locator('#pxDlg[open]').count() === 1, 'B: an ID on a feed-check card opens its details'); await S.page.keyboard.press('Escape'); await sleep(100);
+    }
+    const bk = D.main.find((r) => r.id.startsWith('261250') && r.previous !== 'Archive only');
+    if (bk) { await view(S, 'Register'); await S.page.locator('#tabBody tbody tr td:first-child .px-link', { hasText: new RegExp('^' + bk.id + '$') }).first().click(); await sleep(200);
+      const bt = norm(await S.page.locator('#pxDlg').innerText()); check(bt.includes((D.version === 'R77' ? 'Matched baskets · before swap' : 'Forward observation') + ' · ' + D.currency), 'B: the basket rows say "' + (D.version === 'R77' ? 'Matched baskets · before swap' : 'Forward observation') + '" (' + bk.id + ')'); await S.page.keyboard.press('Escape'); await sleep(100); } }
+  if (D.checks) {
+    await view(S, 'Friday review'); const wt = norm(await bodyText(S)), ncon = (D.conclusions || []).length;
+    check(await S.page.locator('#tabBody .px-cards .card').count() === D.checks.length + ncon, 'B: Friday review -> ' + D.checks.length + ' check cards and ' + ncon + ' findings');
+    check(D.checks.every((x) => wt.includes(norm(x.name)) && Object.entries(x.states || {}).every(([k, n]) => wt.includes(n + ' ' + k)) && wt.includes(x.latest ? 'Latest group evidence ' + norm(x.latest) : 'Latest group evidence pending')), 'B: every check card names the group, its state counts and the latest evidence time (or "pending")');
+    check((D.conclusions || []).every((x) => wt.includes(norm(x.name)) && wt.includes(norm(x.note).slice(0, 60))), 'B: every finding and its next check is shown');
+    check((!D.decision || wt.includes('Decision: ' + D.decision)) && (!D.handoff || wt.includes(norm(D.handoff))), 'B: the decision and the hand-off note are shown');
+    check(wt.includes('Shared HOME team') === !!D.team_forward, 'B: the shared-team forward line is shown only when the file has it');
+    const b3 = S.saved.length; await S.page.locator('#tabBody button', { hasText: 'Export historical portfolio CSV' }).click(); await sleep(400);
+    const rc = S.saved.length > b3 ? S.saved[S.saved.length - 1] : null; check(!!rc && rc.filename === 'paper_rehearsal.csv' && parseCsv(rc.bytes.toString('utf8').replace(/^﻿/, '')).length === D.scenarios.length + 1, 'B: the rehearsal CSV has the ' + D.scenarios.length + ' dated cases');
+  }
+  await view(S, 'Register');
+}
+// ---------------- C. a new revision is picked up by a normal refresh ----------------
+const REG2 = JSON.parse(REG); REG2.created = nowIso(); REG2.main[0].forward = { closed: 5, open: 1, net: 12.5, floating: -3.25, drawdown: -8, bogus: 'x' }; REG2.main[1].status = 'GAPS'; REG2.main[1].verdict = 'Hold for complete coverage'; if (REG2.errors) REG2.errors = [];
+{
+  setPaper(genB, JSON.stringify(REG2), '2026-12-27T20:00:00.000Z'); S.switchGen(genB); await refreshDrive(S);
+  await waitCreated(S, REG2.created); await sleep(200);
+  const c = await cells(S), h = await heads(S), r0 = c.find((r) => r[0].startsWith(REG2.main[0].id));
+  check(r0 && r0[h.indexOf('Profit (net)')] === '12.50' && r0[h.indexOf('Floating P/L')] === '−3.25' && r0[h.indexOf('Drawdown')] === '−8.00' && r0[h.indexOf('Closed trades')] === '5' && r0[h.indexOf('Open')] === '1', 'C: a new revision of the file shows its new figures after a refresh');
+  check((await tiles(S))['Without a score'] === String(REG2.main.filter((r) => !r.forward).length) && !(await S.page.evaluate(() => JSON.stringify(PAPER.state.data.main[0].forward)).then((x) => /bogus/.test(x))), 'C: the tile counts rows without a forward result again; unknown fields are dropped');
+  const m = c.find((r) => r[0].startsWith(REG2.main[1].id)); check(m && m[h.indexOf('Status / last evidence')].startsWith('GAPS') && m[m.length - 1] === 'Hold for complete coverage', 'C: a changed status and verdict are shown');
+}
+// ---------------- D. a damaged revision never replaces the last good one ----------------
+{
+  setPaper(genB, REG.slice(0, 1500), '2026-12-27T21:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await sleep(300);
+  const t = await bodyText(S);
+  check(/could not be used/.test(t) && /last good copy stays/.test(t) && await rows(S) === D.main.length && await S.page.evaluate((c) => PAPER.state.data.created === c, REG2.created), 'D: a truncated file is reported, the last good register stays on screen');
+  const REG3 = JSON.parse(REG); REG3.created = nowIso(); setPaper(genB, JSON.stringify(REG3), '2026-12-27T22:00:00.000Z'); S.switchGen(genB); await refreshDrive(S);
+  await waitData(S, (c) => PAPER.state.data && PAPER.state.data.created === c && !PAPER.state.error, REG3.created);
+  check(!/could not be used/.test(await bodyText(S)), 'D: the next good revision is accepted and the notice goes');
+}
+// ---------------- E. duplicate ids are refused ----------------
+{
+  const dup = JSON.parse(REG); dup.main.push(dup.main[0]); dup.created = nowIso(); setPaper(genB, JSON.stringify(dup), '2026-12-28T01:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await sleep(300);
+  check(/appears twice/.test(await bodyText(S)) && await rows(S) === D.main.length, 'E: a register with a repeated paper id is refused (the last good one stays)');
+}
+// ---------------- F. stale register, partial update, due time ----------------
+{
+  const f1 = JSON.parse(REG); f1.created = nowIso(-60 * 3600000); setPaper(genB, JSON.stringify(f1), '2026-12-28T02:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, f1.created); await sleep(200);
+  check(/older than the next scheduled report/.test(await bodyText(S)), 'F: a register built 60 hours ago is flagged as older than the next scheduled report');
+  const f2 = JSON.parse(REG); f2.created = nowIso(-3600000); if (f2.errors) f2.errors = []; setPaper(genB, JSON.stringify(f2), '2026-12-28T03:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, f2.created); await sleep(200);
+  check(!/older than the next scheduled report|Partial update/.test(await bodyText(S)), 'F: a register built an hour ago raises no age notice');
+  const f3 = JSON.parse(REG); f3.created = nowIso(); f3.errors = ['Check A · Thursday file missing', 'Check B · feed gap']; setPaper(genB, JSON.stringify(f3), '2026-12-28T04:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, f3.created); await sleep(200);
+  check(/Partial update · Check A · Thursday file missing \/ Check B · feed gap/.test(norm(await bodyText(S))) && /2 errors/.test(await bodyText(S)), 'F: errors in the file are shown as "Partial update · …" and counted');
+  const f4 = JSON.parse(REG); f4.created = '2026-12-20T19:02:48+02:00'; f4.errors = []; setPaper(genB, JSON.stringify(f4), '2026-12-28T05:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, f4.created); await sleep(200);
+  check(/due 2026-12-21 01:05 UTC/.test(await bodyText(S)), 'F: the due time is the next day 03:05 in the time zone of the snapshot (2026-12-21 01:05 UTC)');
+}
+// ---------------- P. a new revision without feed checks while that view is open: back to the register ----------------
+if (D.coverage && D.coverage.length) {
+  await view(S, 'Feed checks'); const pr = JSON.parse(REG); pr.created = nowIso(); pr.errors = []; pr.coverage = []; setPaper(genB, JSON.stringify(pr), '2026-12-28T05:30:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, pr.created); await sleep(300);
+  check(await rows(S) === D.main.length && !(await S.page.locator('#tabBody .toolbar button', { hasText: 'Feed checks' }).count()), 'P: a revision without feed checks leaves the Feed checks view for the register');
+}
+// ---------------- M. forward portfolio rows and the team line ----------------
+{
+  const m = JSON.parse(REG); m.created = nowIso(); m.errors = []; m.scenario_forward = D.scenarios.slice(0, 3).map((r, i) => Object.assign({}, r, { net: 10 + i, floating: -1.5 * i, drawdown: -(5 + i), skip_status: ['WAIT', 'PASS', 'FAIL'][i] })); m.team_forward = { net: 12.5, float: -3.25, dd: -8 };
+  setPaper(genB, JSON.stringify(m), '2026-12-28T06:00:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitCreated(S, m.created); await sleep(200);
+  await view(S, 'Portfolio'); const c = await cells(S), h = await heads(S);
+  check(c.length === 3 && h.includes('Skip test') && c.every((r, i) => r[h.indexOf('Skip test')] === ['WAIT', 'PASS', 'FAIL'][i] && r[h.indexOf('Profit (net)')] === money(10 + i) && r[h.indexOf('Drawdown')] === money(-(5 + i))), 'M: forward portfolio rows replace the rehearsal and add a "Skip test" column');
+  check((await tiles(S))['Portfolio cases'] === '3', 'M: the tile counts the forward portfolio rows');
+  await view(S, 'Friday review'); check(/Shared HOME team · net 12\.50 · floating −3\.25 · drawdown −8\.00/.test(norm(await bodyText(S))), 'M: the shared-team forward line is shown');
+  await view(S, 'Register');
+}
+// ---------------- L. the file leaves the folder: the copy read earlier stays, and says so ----------------
+{
+  const gL = gen('genL', null); S.switchGen(gL); await refreshDrive(S); await sleep(500);
+  check(/no longer in the dashboard folder/.test(await bodyText(S)) && await rows(S) === D.main.length, 'L: a folder without the register keeps the last copy on screen and says the file is gone');
+}
+// ---------------- H. every other tab still draws ----------------
+{
+  const n = await S.page.locator('#tabs button').count(); let drawn = 0;
+  for (let i = 0; i < n; i++) { await S.page.locator('#tabs button').nth(i).click(); await sleep(120); if ((await bodyText(S)).length > 5) drawn++; }
+  check(drawn === n, 'H: all ' + n + ' tabs draw (' + drawn + ')');
+  check(S.errs.length === 0, 'B-L: no page error in this session (' + S.errs.length + ')' + (S.errs.length ? ' ' + JSON.stringify(S.errs.slice(0, 2)).slice(0, 300) : ''));
+  check(S.calls.errors.length === 0, 'B-L: no connector error (' + S.calls.errors.length + ')');
+  await S.close();
+}
+// ---------------- I. Paper_Experiments.html in the folder: the data block is read, nothing of the page runs ----------------
+if (HTML) {
+  const gI = gen('genI', HTML, 'Paper_Experiments.html'), SI = await open(gI, 'oI');
+  await tabBtn(SI).click(); await waitData(SI, () => !!PAPER.state.data); await sleep(300);
+  check(await rows(SI) === HD.main.length && await SI.page.evaluate(() => PAPER.state.meta.name) === 'Paper_Experiments.html', 'I: the page file in the folder fills the tab (' + HD.main.length + ' rows)');
+  check(norm(await bodyText(SI)).includes('Register ' + HD.version) && (!HD.stage || norm(await bodyText(SI)).includes('Stage: ' + HD.stage)), 'I: the register version and the stage come from the data block');
+  { const b = SI.saved.length; await SI.page.locator('#tabBody button', { hasText: 'Download full JSON' }).click(); await sleep(400); check(SI.saved.length > b && Buffer.compare(SI.saved[SI.saved.length - 1].bytes, Buffer.from(HBLOCK, 'utf8')) === 0, 'I: Download full JSON returns the data block exactly'); }
+  const cI = await cells(SI), byI = new Map(HD.main.map((r) => [r.id, r]));
+  check(cI.every((r) => { const f = byI.get(r[0].split(' ')[0]); return f && r[5] === f.status + ' ' + (f.through || 'No timestamp') && r[r.length - 1] === f.verdict; }), 'I: every row of the page file shows its status, last-evidence time and verdict');
+  check(await SI.page.evaluate(() => [...document.scripts].filter((s) => s.id !== 'mt4main' && s.id !== 'rosterData').every((s) => !/paper-data|checkTime|esc\(/.test(s.textContent)) && document.querySelectorAll('iframe,object,embed,link[rel=stylesheet][href*=paper]').length === 0), 'I: nothing of the HOME page was inserted into the dashboard, its script was not run');
+  // a page without the data block, then a good one with a new snapshot time
+  setPaper(gI, '<!doctype html><html><body><p>no register here</p></body></html>', '2026-12-28T01:00:00.000Z', 'Paper_Experiments.html'); SI.switchGen(gI); await refreshDrive(SI); await sleep(300);
+  check(/no paper-data block/.test(await bodyText(SI)) && /last good copy stays/.test(await bodyText(SI)) && await rows(SI) === HD.main.length, 'I: a page without the data block is reported, the last good register stays');
+  const HD2 = Object.assign({}, HD, { created: nowIso() }), html2 = HTML.replace(HBLOCK, () => JSON.stringify(HD2));
+  setPaper(gI, html2, '2026-12-28T02:00:00.000Z', 'Paper_Experiments.html'); SI.switchGen(gI); await refreshDrive(SI); await waitCreated(SI, HD2.created); await sleep(200);
+  check(!/no paper-data block|could not be used/.test(await bodyText(SI)), 'I: the next good page file is accepted and the notice goes');
+  check(SI.errs.length === 0 && SI.calls.errors.length === 0, 'I: no page error (' + SI.errs.length + '), no connector error (' + SI.calls.errors.length + ')');
+  await SI.close();
+}
+// ---------------- J. the file is not in the dashboard folder: found by name anywhere in the Drive ----------------
+{
+  const gJ = gen('genJ', null); addElsewhere(gJ, 'paper_experiments.json', REG, '2026-12-20T10:00:00.000Z', 'ELSE_JSON_OLD'); if (HTML) addElsewhere(gJ, 'Paper_Experiments.html', HTML, '2026-12-27T10:00:00.000Z', 'ELSE_HTML_NEW');
+  const SJ = await open(gJ, 'oJ'); await tabBtn(SJ).click(); await waitData(SJ, () => !!PAPER.state.data && !PAPER.state.loading); await sleep(300);
+  const want = HTML ? 'Paper_Experiments.html' : 'paper_experiments.json', wt = norm(await bodyText(SJ));
+  check(await SJ.page.evaluate(() => PAPER.state.meta.name) === want && await rows(SJ) === (HTML ? HD : D).main.length, 'J: a register outside the dashboard folder is found by name; the newest one is used (' + want + ')');
+  check(/found by name in another Drive folder/.test(wt) && (!HTML || /2 files with a register name were found/.test(wt)), 'J: the tab says where the file was found and how many copies exist');
+  check(SJ.errs.length === 0 && SJ.calls.errors.length === 0, 'J: no page error (' + SJ.errs.length + '), no connector error (' + SJ.calls.errors.length + ')');
+  await SJ.close();
+  // K. a file in the dashboard folder wins over a newer one elsewhere
+  const gK = gen('genK', REG); if (HTML) addElsewhere(gK, 'Paper_Experiments.html', HTML, '2026-12-28T10:00:00.000Z', 'ELSE_HTML_NEWER');
+  const SK = await open(gK, 'oK'); await tabBtn(SK).click(); await waitData(SK, () => !!PAPER.state.data && !PAPER.state.loading); await sleep(300);
+  check(await SK.page.evaluate(() => PAPER.state.meta.name) === 'paper_experiments.json' && !/found by name in another Drive folder/.test(await bodyText(SK)), 'K: the file of the dashboard folder is used, a copy elsewhere is not looked for');
+  check(!SK.calls.search.some((c) => /^title = 'paper_experiments\.json'|^title = 'Paper_Experiments\.html'/.test(c.query)), 'K: no by-name search is made while the folder has the file');
+  await SK.close();
+}
+// ---------------- G. files picked by hand (the dashboard data stays what it is) ----------------
+{
+  const S2 = await open(gen('genG', null), 'oG'); const nT = await S2.page.evaluate(() => DB.trades.length);
+  const pick = path.join(work, 'paper_experiments.json'); writeFileSync(pick, REG);
+  await S2.page.setInputFiles('#fileInput', pick); await waitData(S2, () => !!PAPER.state.data); await sleep(300);
+  check(await S2.page.evaluate((n) => DB.trades.length === n && SOURCE.kind === 'drive', nT), 'G: choosing the file does not touch the loaded trades or switch the data source');
+  await tabBtn(S2).click(); await sleep(300); check(await rows(S2) === D.main.length && /a file picked by hand/.test(await bodyText(S2)), 'G: the picked file fills the tab and says where it came from');
+  if (HTML) {
+    const ph = path.join(work, 'Paper_Experiments.html'); writeFileSync(ph, HTML);
+    await S2.page.setInputFiles('#fileInput', ph); await waitData(S2, (n) => PAPER.state.meta && PAPER.state.meta.name === 'Paper_Experiments.html', 0); await sleep(300);
+    check(await S2.page.evaluate((n) => DB.trades.length === n && SOURCE.kind === 'drive', nT) && await rows(S2) === HD.main.length, 'G: the page file picked by hand fills the tab, the loaded trades and source are untouched');
+  }
+  check(S2.errs.length === 0, 'G: no page error'); await S2.close();
+}
+// ---------------- O. an unreadable file and nothing read before: the notice says so, not "not found" ----------------
+{
+  const SO = await open(gen('genO', REG.slice(0, 1500)), 'oO'); await tabBtn(SO).click(); await waitData(SO, () => !!PAPER.state.error); await sleep(300);
+  const t = await bodyText(SO);
+  check(/could not be used/.test(t) && !/No Paper_Experiments\.html or paper_experiments\.json was found/.test(t) && !(await SO.page.evaluate(() => !!PAPER.state.data)), 'O: a damaged first file is reported as damaged, not as missing, and nothing is shown');
+  check(SO.errs.length === 0, 'O: no page error'); await SO.close();
+}
+// ---------------- N. a folder picked with the File System Access picker holds two copies: the newest wins and keeps winning ----------------
+{
+  const SN = await open(gen('genN', null), 'oN'); await tabBtn(SN).click(); await sleep(300);
+  const mk = (created, ms, name) => ({ created, ms, name, text: JSON.stringify(Object.assign({}, D, { created })) });
+  const A = mk('2026-12-20T08:00:00Z', 1766217600000, 'paper_experiments.json'), B = mk('2026-12-24T08:00:00Z', 1766563200000, 'paper_experiments.json'), C = mk('2026-12-26T08:00:00Z', 1766736000000, 'paper_experiments.json');
+  const feed = (x) => SN.page.evaluate(async (x) => { await PAPER.fromHandle({ getFile: async () => new File([x.text], x.name, { lastModified: x.ms }) }); return PAPER.state.data && PAPER.state.data.created; }, x);
+  const r1 = await feed(A), r2 = await feed(B), r3 = await feed(A), r4 = await feed(B), r5 = await feed(C);
+  check(r1 === A.created && r2 === B.created && r3 === B.created && r4 === B.created && r5 === C.created, 'N: older copy first, newer copy next, the older again: the newest is kept (' + [r1, r2, r3, r4, r5].join(' | ') + ')');
+  check(await SN.page.evaluate(() => PAPER.state.meta.source) === 'the data folder', 'N: the source is named "the data folder"');
+  check(SN.errs.length === 0, 'N: no page error'); await SN.close();
+}
+console.log(bad ? 'FAILED: ' + bad : 'All checks passed.'); process.exit(bad ? 1 : 0);

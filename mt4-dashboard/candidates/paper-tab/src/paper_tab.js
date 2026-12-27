@@ -1,0 +1,360 @@
+/* ================= Paper experiments tab =================
+   One permanent tab for the paper register of the HOME research project: every test, its control, source account, strategy, profit, floating P/L, drawdown,
+   trade count, status, the time of its last evidence and the Friday verdict, plus the weekly review (stage, decision, checks, next checks).
+   The register is written every morning at 02:15 HOME time by the existing HOME task, as Paper_Experiments.html (the page carries the register as a data block) or as
+   paper_experiments.json. This tab reads whichever of the two is newest in the dashboard's Drive folder (_DASHBOARD), or else the newest one with that name anywhere in the Drive,
+   on every Drive refresh (a page left open checks every 15 minutes; the offline copy does the same through its shim). A file can also be picked by hand (Choose files / Choose folder).
+   A file that cannot be read, is larger than 5 MB or does not look like a register never replaces the last good one, and a value that is missing stays "–" (never zero).
+   Only the data block is read: nothing of the HOME page is run. Nothing in this block touches trades, routes, the roster or any figure of another tab. */
+const PAPER = (() => {
+  const MAX_BYTES = 5 * 1024 * 1024, NAME = /^paper_experiments\.(json|html)$/i, BLOCK = /<script[^>]*\bid=["']paper-data["'][^>]*>([\s\S]*?)<\/script>/i, NAMES = ['paper_experiments.json', 'Paper_Experiments.html'];
+  const S = { data: null, raw: '', meta: null, error: '', seen: '', loading: false, searching: false, listed: undefined, elsewhere: false, copies: 0, checked: NaN, view: 'main', q: '', f: {}, sort: {} };
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const num = (v) => (isNum(v) ? v : null);
+  const str = (v) => (v === null || v === undefined ? '' : String(v));
+  const mx = (m) => (m && typeof m === 'object' && !Array.isArray(m) ? { closed: num(m.closed), open: num(m.open), net: num(m.net), floating: num(m.floating), drawdown: num(m.drawdown) } : null);
+  const VERDICT = { WAIT: 'Awaiting evidence', 'NO FEED': 'Wait for continuous observations', GAPS: 'Review coverage gaps', 'NO PAIRS': 'Wait for matching baskets', REPLAY: 'Historical only', PLANNED: 'Protocol only' };
+  const scen = (a) => (Array.isArray(a) ? a.filter((r) => r && typeof r === 'object').map((r) => ({ case: str(r.case), cost: str(r.cost), id: str(r.id), closed: num(r.closed), open: num(r.open), net: num(r.net), floating: num(r.floating), drawdown: num(r.drawdown), skip_status: str(r.skip_status), skipped: num(r.skipped), skipped_net: num(r.skipped_net), excluding_worst: num(r.excluding_worst), missing_minutes: num(r.missing_minutes), delay_seconds: num(r.delay_seconds) })) : []);
+  function clean(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('the file is not a register object');
+    if (!/^R\d+/.test(str(raw.version))) throw new Error('unknown register version "' + str(raw.version).slice(0, 20) + '"');
+    const book = (list, name) => {
+      if (!Array.isArray(list)) throw new Error('"' + name + '" is missing or is not a list');
+      const out = [], seen = new Set();
+      for (const r of list) {
+        if (!r || typeof r !== 'object') continue;
+        const id = str(r.id).trim(); if (!id) continue;
+        if (seen.has(id)) throw new Error('paper id ' + id + ' appears twice in "' + name + '"');
+        seen.add(id);
+        const det = r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? Object.entries(r.details).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [str(k), str(v)]) : [];
+        out.push({ id, comparison: str(r.comparison), role: str(r.role), group: str(r.group), title: str(r.title), account: str(r.account), source: str(r.source), chart: str(r.chart), status: str(r.status), rule: str(r.rule), evidence: str(r.evidence), friday: str(r.friday), file: str(r.file), previous: str(r.previous), window: str(r.window),
+          basis: str(r.basis), through: str(r.through), details: det, forward: mx(r.forward), replay: mx(r.replay), verdict: str(r.verdict) || VERDICT[str(r.status)] || 'Review paired results', diagnostic: r.diagnostic && typeof r.diagnostic === 'object' && !Array.isArray(r.diagnostic) ? r.diagnostic : null });
+      }
+      return out;
+    };
+    const main = book(raw.main, 'main'), archive = raw.archive === undefined ? [] : book(raw.archive, 'archive'), ids = new Set(main.map((r) => r.id));
+    for (const r of archive) if (ids.has(r.id)) throw new Error('paper id ' + r.id + ' is in both lists');
+    for (const b of [main, archive]) for (const r of b) r.partners = b.filter((x) => x.comparison === r.id).map((x) => x.id);
+    const studies = Array.isArray(raw.studies) ? raw.studies.filter(Array.isArray).map((a) => [str(a[0]), str(a[1]), str(a[2])]) : [];
+    const ta = raw.team_annual && typeof raw.team_annual === 'object' ? { net: num(raw.team_annual.net), dd: num(raw.team_annual.dd), closed: num(raw.team_annual.closed) } : null;
+    const tf = raw.team_forward && typeof raw.team_forward === 'object' && !Array.isArray(raw.team_forward) ? { net: num(raw.team_forward.net), float: num(raw.team_forward.float), dd: num(raw.team_forward.dd) } : null;
+    const src = raw.sources && typeof raw.sources === 'object' && !Array.isArray(raw.sources) ? Object.entries(raw.sources).map(([k, v]) => [str(k), str(v)]) : [];
+    const checks = Array.isArray(raw.checks) ? raw.checks.filter((c) => c && typeof c === 'object').map((c) => ({ name: str(c.name), count: num(c.count), basis: str(c.basis), latest: str(c.latest), states: c.states && typeof c.states === 'object' ? Object.entries(c.states).filter(([, n]) => isNum(n)).map(([k, n]) => [str(k), n]) : [] })) : [];
+    const concl = Array.isArray(raw.conclusions) ? raw.conclusions.filter((c) => c && typeof c === 'object').map((c) => ({ name: str(c.name), note: str(c.note) })) : [];
+    const errors = Array.isArray(raw.errors) ? raw.errors.map(str).filter(Boolean) : [], coverage = Array.isArray(raw.coverage) ? [...new Set(raw.coverage.map(str).filter(Boolean))] : [];
+    return { version: str(raw.version), created: str(raw.created), createdMs: Date.parse(str(raw.created)), scope: str(raw.scope), currency: str(raw.currency) || 'USD', baseRoster: str(raw.base_roster), session: str(raw.session), week: str(raw.week), stage: str(raw.stage), decision: str(raw.decision), handoff: str(raw.handoff), archiveLabel: str(raw.archive_label),
+      scored: num(raw.scored), checks, conclusions: concl, errors, coverage, main, archive, scenarios: scen(raw.scenarios), scenarioForward: scen(raw.scenario_forward), studies, team: ta, teamForward: tf, sources: src };
+  }
+  function extract(text, name) {
+    if (/\.html?$/i.test(name || '')) { const m = BLOCK.exec(text); if (!m) throw new Error('the page has no paper-data block'); return m[1]; }
+    return text;
+  }
+  function ingest(text, meta) {
+    try {
+      if (typeof text !== 'string' || text.length > MAX_BYTES) throw new Error('the file is larger than 5 MB');
+      const json = extract(text, meta && meta.name), d = clean(JSON.parse(json));
+      S.data = d; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = '';
+    } catch (e) { S.error = 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
+    refresh();
+  }
+  const refresh = () => { try { if (state.tab === 'paper') renderTab(); } catch (e) { /* display only */ } };
+  async function loadRecord(rec, elsewhere) {
+    const key = rec.id + '@' + rec.modifiedTime + '#' + (rec.fileSize || '');
+    if (key === S.seen || S.loading) return;
+    S.loading = true;
+    try {
+      if (Number(rec.fileSize) > MAX_BYTES) throw new Error('the file is larger than 5 MB');
+      const text = await driveText(rec);
+      ingest(text, { name: rec.title, modified: rec.modifiedTime, size: rec.fileSize, source: elsewhere ? 'Google Drive (found by name outside the dashboard folder)' : 'Google Drive' });
+      if (!S.error) S.seen = key;    // an unreadable revision is tried again on the next refresh (the download is cached, so this is cheap)
+    } catch (e) { S.error = 'The paper file could not be read (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
+    finally { S.loading = false; refresh(); }
+  }
+  // the register is not always in the dashboard folder: the newest file of that name anywhere in the Drive is used then (two exact-name searches; nothing else is touched)
+  async function findElsewhere() {
+    if (S.searching) return; S.searching = true;
+    try {
+      const found = [];
+      const ask = async (t) => { const q = { query: "title = '" + t + "'", pageSize: 10, excludeContentSnippets: true }; try { return await driveCall('search_files', Object.assign({ orderBy: 'modifiedTime desc' }, q)); } catch (e) { return await driveCall('search_files', q); } };   // newest first when the connector can sort, else as it comes
+      for (const t of NAMES) { const r = await ask(t); for (const f of (r.files || [])) if (f && NAME.test(f.title || '') && !f.trashed) found.push(f); }
+      found.sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
+      S.elsewhere = !!found[0]; S.copies = found.length;
+      if (found[0]) await loadRecord(found[0], true);
+    } catch (e) { /* the register is optional: a failed search is not a notice */ } finally { S.searching = false; refresh(); }
+  }
+  // called with the folder listing of every Drive refresh: rec = the newest register file of the dashboard folder, or null when the folder has none
+  function onListing(rec, copies) {
+    S.listed = rec || null; S.checked = Date.now();
+    if (rec) { S.elsewhere = false; S.copies = copies || 0; loadRecord(rec, false); } else { S.copies = 0; refresh(); findElsewhere(); }
+  }
+  async function fromHandle(h) {
+    try {
+      const f = await h.getFile(), key = 'h@' + f.lastModified + '#' + f.size; if (key === S.seen) return;
+      if (S.meta && S.meta.source === 'the data folder' && Number.isFinite(S.meta.lastModified) && f.lastModified <= S.meta.lastModified) return;   // two copies in the folder tree: the newest wins and keeps winning
+      if (f.size > MAX_BYTES) throw new Error('the file is larger than 5 MB');
+      const t = await f.text(); ingest(t, { name: f.name, modified: new Date(f.lastModified).toISOString(), lastModified: f.lastModified, size: f.size, source: 'the data folder' }); if (!S.error) S.seen = key;
+    }
+    catch (e) { S.error = 'The paper file could not be read (' + ((e && e.message) || 'error') + ').'; refresh(); }
+  }
+  async function fromFile(f) {
+    try { if (f.size > MAX_BYTES) throw new Error('the file is larger than 5 MB'); ingest(await f.text(), { name: f.name, modified: new Date(f.lastModified).toISOString(), size: f.size, source: 'a file picked by hand' }); }
+    catch (e) { S.error = 'The paper file could not be read (' + ((e && e.message) || 'error') + ').'; refresh(); }
+  }
+  /* ---------------- display ---------------- */
+  const fmtAmt = (v) => (isNum(v) ? money(v) : '–');
+  const fmtInt = (v) => (isNum(v) ? v.toLocaleString('en-US') : '–');
+  const sgn = (v) => (isNum(v) ? (v < 0 ? 'neg' : v > 0 ? 'pos' : '') : 'muted');
+  const BAD = new Set(['GAPS', 'GAP', 'NO FEED', 'ERROR', 'MISSING', 'STALE']), AMBER = new Set(['WAIT', 'NO PAIRS', 'PROVISIONAL', 'NO TRADES']);
+  const VIEWS = [['main', 'Register'], ['coverage', 'Feed checks'], ['week', 'Friday review'], ['history', 'Historical results'], ['archive', 'Offline archive'], ['scenarios', 'Portfolio'], ['studies', 'Other studies'], ['guide', 'How it works']];
+  const metrics = (r, hist) => { const m = hist ? r.replay : r.forward; return m || { closed: null, open: null, net: null, floating: null, drawdown: null }; };
+  const scenRows = () => (S.data.scenarioForward.length ? S.data.scenarioForward : S.data.scenarios);
+  function rowsOf(view) {
+    const D = S.data, by = new Map([...D.main, ...D.archive].map((r) => [r.id, r]));
+    if (view === 'scenarios') return scenRows().map((r) => Object.assign({}, r));
+    const hist = view === 'history' || view === 'archive', list = view === 'history' ? D.main.filter((r) => r.replay) : view === 'archive' ? D.archive : D.main;
+    return list.map((r) => {
+      const v = metrics(r, hist), c = by.get(r.comparison);
+      const delta = view === 'history' && isNum(v.net) && c && c.replay && isNum(c.replay.net) && r.window === c.window ? +(v.net - c.replay.net).toFixed(6) : null;
+      return Object.assign({}, r, v, { delta });
+    });
+  }
+  function colsOf(view) {
+    const c = (key, label, o) => Object.assign({ key, label }, o || {});
+    if (view === 'scenarios') { const k = [c('case', 'Policy'), c('cost', 'Costs'), c('id', 'Linked ID'), c('closed', 'Closed trades', { num: 1, int: 1 }), c('open', 'Open', { num: 1, int: 1 }), c('net', 'Profit (net)', { num: 1, amt: 1 }), c('floating', 'Floating P/L', { num: 1, amt: 1 }), c('drawdown', 'Drawdown', { num: 1, amt: 1 })]; if (S.data.scenarioForward.length) k.push(c('skip_status', 'Skip test')); return k.concat([c('skipped', 'Skipped', { num: 1, int: 1 }), c('skipped_net', 'Skipped net', { num: 1, amt: 1 }), c('excluding_worst', 'Excl. worst', { num: 1, amt: 1 }), c('missing_minutes', 'Gap min', { num: 1, int: 1 })]); }
+    const hist = view === 'history' || view === 'archive';
+    const cols = [c('id', 'Paper ID', { kind: 'id' }), c('title', 'Experiment', { kind: 'title' }), c('account', 'Source account'), c('source', 'Source / strategy', { kind: 'source' }), c('comparison', 'Control / compare with', { kind: 'cmp' }), hist ? c('window', 'Replay window') : c('status', 'Status / last evidence', { kind: 'status' }),
+      c('closed', view === 'archive' ? 'Count' : 'Closed trades', { num: 1, int: 1 }), c('open', 'Open', { num: 1, int: 1 }), c('net', 'Profit (net)', { num: 1, amt: 1 }), c('floating', 'Floating P/L', { num: 1, amt: 1 }), c('drawdown', 'Drawdown', { num: 1, amt: 1 })];
+    if (view === 'history') cols.push(c('delta', 'Δ net vs control', { num: 1, amt: 1 }));
+    cols.push(c('verdict', 'Friday verdict'));
+    return cols;
+  }
+  const hay = (r) => [r.id, r.title, r.comparison, r.source, r.chart, r.account, r.group, r.rule, r.case, r.cost, r.verdict].join(' ').toLowerCase();
+  const filtersOf = (view) => (view === 'scenarios' ? [['cost', 'All costs']] : view === 'main' ? [['group', 'All groups'], ['role', 'All roles'], ['status', 'All states'], ['previous', 'Roster history'], ['verdict', 'All verdicts']] : [['group', 'All groups'], ['role', 'All roles'], ['window', 'All windows'], ['verdict', 'All verdicts']]);
+  function visibleRows(view) {
+    const q = S.q.trim().toLowerCase(), fl = filtersOf(view);
+    let rows = rowsOf(view).filter((r) => fl.every(([k]) => !S.f[view + '|' + k] || S.f[view + '|' + k] === r[k]) && (!q || hay(r).includes(q)));
+    const st = S.sort[view];
+    if (st) rows.sort((a, b) => { const x = a[st.key], y = b[st.key]; const nx = x === null || x === undefined || x === '', ny = y === null || y === undefined || y === ''; if (nx || ny) return nx && ny ? 0 : nx ? 1 : -1; return st.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true })); });
+    return rows;
+  }
+  function fileLine() {
+    const m = S.meta || {}, d = S.data, p = [];
+    if (d) p.push('Register ' + d.version + (d.scope ? ' · ' + d.scope : ''), 'snapshot built ' + (Number.isFinite(d.createdMs) ? fmtTime(d.createdMs) + ' UTC' : 'at an unreadable time'));
+    if (m.name) p.push('file ' + m.name + (m.modified ? ' · changed ' + String(m.modified).replace('T', ' ').slice(0, 19) + ' UTC' : '') + ' · from ' + (m.source || '?'));
+    if (Number.isFinite(S.checked)) p.push('last Drive check ' + fmtTime(S.checked) + ' UTC');
+    return p.join(' · ');
+  }
+  function saveText(name, text, type) {
+    const blob = new Blob([text], { type });
+    if (DOWNLOADS) { DOWNLOADS.save({ filename: name, data: blob }).catch((e) => { const code = e && e.code; if (code === 'declined') return; flash('This view cannot save files (' + (code || 'error') + ').'); }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const quote = (x) => { let s = String(x === null || x === undefined ? '' : x); if (typeof x === 'string' && /^\s*[=+@-]/.test(s)) s = "'" + s; return csvCell(s); };
+  function exportCsv(view, rows) {
+    const hist = view === 'history' || view === 'archive', D = S.data;
+    const fields = view === 'scenarios' ? Object.keys(rows[0] || scenRows()[0] || { case: 1 }) : ['id', 'group', 'role', 'title', 'comparison', 'account', 'source', 'chart', 'status', 'through', 'previous', 'basis', 'window', 'closed', 'open', 'net', 'floating', 'drawdown', 'delta', 'rule', 'evidence', 'friday', 'verdict', 'file'];
+    const head = fields.concat(['Register version', 'Snapshot built']);
+    const lines = [head.map(quote).join(',')].concat(rows.map((r) => fields.map((f) => (f === 'basis' ? (hist ? (r.replay ? 'Historical' : 'Protocol') : r.basis || 'Forward') : f === 'window' && !hist ? '' : r[f])).concat([D.version, D.created]).map(quote).join(',')));
+    saveText('paper_' + view + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  function dialog() {
+    let dlg = document.getElementById('pxDlg');
+    if (!dlg) { dlg = el('dialog', { id: 'pxDlg', class: 'px-dlg' }); dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); document.body.appendChild(dlg); }
+    return dlg;
+  }
+  function statusBadge(s) { return el('span', { class: 'badge' + (BAD.has(s) ? ' px-bad' : AMBER.has(s) ? ' stale' : '') }, s); }
+  function detail(id) {
+    const D = S.data, by = new Map([...D.main, ...D.archive].map((r) => [r.id, r])), r = by.get(id); if (!r) return;
+    const dlg = dialog(); dlg.textContent = '';
+    const top = el('div', { class: 'px-top' }); top.appendChild(el('span', { class: 'muted' }, r.group + '  /  ' + id));
+    const close = el('button', { type: 'button', class: 'btn small' }, 'Close ×'); close.addEventListener('click', () => dlg.close()); top.appendChild(close); dlg.appendChild(top);
+    dlg.appendChild(el('h2', null, r.title));
+    const line = el('p'); line.appendChild(statusBadge(r.status)); line.appendChild(document.createTextNode('  ' + r.role + ' · ' + r.previous)); dlg.appendChild(line);
+    const sec = (h, t) => { dlg.appendChild(el('h3', null, h)); dlg.appendChild(el('p', null, t)); };
+    sec('Source', r.chart + ' · ' + (r.account || 'HOME file data') + '\n' + r.source); sec('Comparison', r.rule);
+    const links = el('div', { class: 'px-links' });
+    for (const k of [r.comparison].concat(r.partners || []).filter(Boolean)) { const t = by.get(k); const b = el('button', { type: 'button', class: 'btn small' }, k + (t ? ' · ' + t.title : '')); b.addEventListener('click', () => detail(k)); links.appendChild(b); }
+    dlg.appendChild(links);
+    const box = (title, m, fills) => {
+      const w = el('div', { class: 'px-well' }); w.appendChild(el('b', null, title)); const p = el('p');
+      if (!m) p.textContent = 'No verified score in this snapshot.';
+      else { for (const [lab, v] of [['Net', m.net], ['Floating', m.floating], ['Drawdown', m.drawdown]]) { p.appendChild(document.createTextNode(lab + ' ')); p.appendChild(el('b', { class: sgn(v) }, fmtAmt(v))); p.appendChild(document.createTextNode('   ·   ')); } p.appendChild(document.createTextNode(fmtInt(m.closed) + (fills ? ' fills' : ' closed') + '   ·   ' + fmtInt(m.open) + ' open')); }
+      w.appendChild(p); dlg.appendChild(w);
+    };
+    if (r.previous !== 'Archive only') box((note('basketPrefix') && r.id.startsWith(note('basketPrefix')) ? 'Matched baskets · before swap · ' : 'Forward observation · ') + D.currency, r.forward, false);
+    if (r.replay) box('Historical · ' + r.window, r.replay, r.group === 'Entry delay');
+    if (r.details.length) { const w = el('div', { class: 'px-well' }); for (const [k, v] of r.details) { const p = el('p'); p.appendChild(document.createTextNode(k.replace(/_/g, ' ') + '   ')); p.appendChild(el('b', null, v)); w.appendChild(p); } dlg.appendChild(w); }
+    sec('Evidence', [r.basis, r.through].filter(Boolean).join(' · ') + (r.basis || r.through ? '\n' : '') + r.evidence);
+    const dv = (x) => (isNum(x) ? x.toLocaleString('en-US') : '–'), dg = r.diagnostic; if (dg) { const w = el('div', { class: 'px-well' }); w.appendChild(el('p', null, 'Seen ' + dv(dg.seen) + ' · Skipped ' + dv(dg.skipped) + ' · In ' + dv(dg.entered) + ' · Out ' + dv(dg.exited) + '\nGaps ' + dv(dg.gap_rows) + ' · Invalid ' + dv(dg.invalid) + ' · Gross exit P/L ' + (isNum(dg.exit_gross) ? money(dg.exit_gross) : '–'))); dlg.appendChild(w); }
+    sec('Friday review', r.friday); { const b = el('p'); b.appendChild(el('b', null, 'Friday verdict: ' + r.verdict)); dlg.appendChild(b); }
+    dlg.appendChild(el('small', { class: 'muted' }, 'Source file  ' + r.file));
+    if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+  }
+  function idCell(td, r) { const b = el('button', { type: 'button', class: 'px-link' }, r.id); b.addEventListener('click', (e) => { e.stopPropagation(); detail(r.id); }); td.appendChild(b); if (r.role) td.appendChild(el('small', { class: 'muted px-sub' }, r.role)); }
+  function drawTable(host, view) {
+    host.textContent = ''; const cols = colsOf(view), rows = visibleRows(view), all = rowsOf(view).length;
+    const bar = el('div', { class: 'toolbar' }); bar.appendChild(el('span', { class: 'muted' }, rows.length.toLocaleString('en-US') + ' of ' + all.toLocaleString('en-US') + ' rows'));
+    const ex = el('button', { type: 'button', class: 'btn small' }, 'Export CSV'); ex.addEventListener('click', () => exportCsv(view, rows)); bar.appendChild(ex);
+    const js = el('button', { type: 'button', class: 'btn small', title: 'The register exactly as the page read it' }, 'Download full JSON'); js.addEventListener('click', () => saveText('paper_experiments_' + (S.data.created || '').slice(0, 10) + '.json', S.raw, 'application/json')); bar.appendChild(js);
+    host.appendChild(bar);
+    const wrap = el('div', { class: 'tablewrap' }), tbl = el('table'), hr = el('tr'), st = S.sort[view];
+    for (const c of cols) { const th = el('th', { class: c.num ? 'num' : '' }, c.label); if (st && st.key === c.key) th.appendChild(el('span', { class: 'arrow' }, st.dir === 1 ? ' ▲' : ' ▼')); th.addEventListener('click', () => { const cur = S.sort[view]; S.sort[view] = { key: c.key, dir: cur && cur.key === c.key ? -cur.dir : (c.num ? -1 : 1) }; drawTable(host, view); }); hr.appendChild(th); }
+    const thead = el('thead'); thead.appendChild(hr); tbl.appendChild(thead); const tb = el('tbody');
+    for (const r of rows) {
+      const tr = el('tr', view === 'scenarios' ? {} : { class: 'click' }); if (view !== 'scenarios') tr.addEventListener('click', () => detail(r.id));
+      for (const c of cols) {
+        const td = el('td', { class: c.num ? 'num' : '' }), v = r[c.key];
+        if (c.kind === 'id') idCell(td, r); else if (c.kind === 'title') { td.appendChild(el('b', null, r.title)); td.appendChild(el('small', { class: 'muted px-sub' }, r.group)); td.className = 'px-name'; }
+        else if (c.kind === 'source') { td.appendChild(document.createTextNode(r.source)); td.appendChild(el('small', { class: 'muted px-sub' }, r.chart)); td.className = 'px-source'; }
+        else if (c.kind === 'cmp') { if (r.comparison) { const b = el('button', { type: 'button', class: 'px-link' }, r.comparison); b.addEventListener('click', (e) => { e.stopPropagation(); detail(r.comparison); }); td.appendChild(b); } else td.appendChild(document.createTextNode(r.partners && r.partners.length ? r.partners.length + ' linked' : r.role === 'External ref.' ? 'Source' : '–')); }
+        else if (c.kind === 'status') { td.appendChild(statusBadge(v)); td.appendChild(el('small', { class: 'muted px-sub' }, r.through || 'No timestamp')); }
+        else if (c.amt) { td.appendChild(el('span', { class: sgn(v) }, fmtAmt(v))); }
+        else if (c.int) td.appendChild(el('span', { class: isNum(v) ? '' : 'muted' }, fmtInt(v)));
+        else if (c.key === 'case') td.appendChild(el('b', null, str(v).replace(/_/g, ' ')));
+        else td.textContent = v === '' || v === null || v === undefined ? '–' : String(v);
+        tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    }
+    if (!rows.length) { const tr = el('tr'), td = el('td', { colspan: String(cols.length), class: 'muted' }, 'No matching entries. Reset the filters to see all rows.'); tr.appendChild(td); tb.appendChild(tr); }
+    tbl.appendChild(tb); wrap.appendChild(tbl); host.appendChild(wrap);
+    host.appendChild(el('p', { class: 'hint' }, view === 'scenarios' ? 'Omitted trades must lose after costs, including after removing the worst loss. Check both halves separately. Missing minutes limit confidence.' : 'A dash means unavailable. A measured zero is shown as zero. A time under the status belongs to its source and does not certify fills. Shared sources and controls overlap, so totals across rows would double count trades. Amounts are in ' + S.data.currency + '. The filters above the tabs do not apply to this tab.'));
+  }
+  const counts = () => {
+    const D = S.data, st = {}; for (const r of D.main) st[r.status] = (st[r.status] || 0) + 1;
+    const scoredRows = D.main.filter((r) => r.forward && isNum(r.forward.net)).length;
+    return { main: D.main.length, archive: D.archive.length, scen: scenRows().length, st, scored: D.scored !== null ? D.scored : scoredRows, noScore: D.main.filter((r) => !r.forward).length, withR: D.main.filter((r) => r.replay).length, controls: D.main.filter((r) => r.role === 'Control').length, cov: D.main.filter((r) => D.coverage.includes(r.id)).length };
+  };
+  // the next scheduled report: the day after the snapshot at 03:05 in the time zone the snapshot carries (the HOME task runs at 02:15)
+  function nextReportMs(d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T[^+\-Z]*([+-]\d{2}:\d{2}|Z)$/.exec(d.created); if (!m) return Number.isFinite(d.createdMs) ? d.createdMs + 36 * 3600000 : NaN;
+    return Date.parse(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)).toISOString().slice(0, 10) + 'T03:05:00' + m[4]);
+  }
+  function notices(host) {
+    const D = S.data, note = (cls, t) => host.appendChild(el('div', { class: cls }, t));
+    if (S.error) note('warn', S.error);
+    if (D && D.errors.length) note('warn', 'Partial update · ' + D.errors.join(' / '));
+    if (D) { const nx = nextReportMs(D); if (Number.isFinite(nx) && Date.now() > nx) note('warn', 'This register is older than the next scheduled report (due ' + fmtTime(nx) + ' UTC). The HOME task runs every morning at 02:15 and HOME must be signed in; or its output has not reached the Drive folder yet. The figures below are not newer than the snapshot time above.'); else if (!Number.isFinite(nx)) note('warn', 'The register has no readable build time, so its age cannot be checked.'); }
+    if (D && S.listed === null && S.meta && /^Google Drive$/.test(S.meta.source)) note('warn', 'The register file is no longer in the dashboard folder; the copy read earlier is shown.');
+    if (S.meta && /outside the dashboard folder/.test(S.meta.source || '')) note('hint', 'This register was found by name in another Drive folder, not in the dashboard folder (_DASHBOARD). If several copies exist the newest one is used.');
+    if (S.copies > 1) note('hint', S.copies + ' files with a register name were found; the newest one is used.');
+  }
+  const card = (a, b, c2) => { const c = el('div', { class: 'card' }); c.appendChild(el('div', { class: 'muted' }, a)); c.appendChild(el('h3', null, b)); c.appendChild(el('p', null, c2)); return c; };
+  // The explanatory sentences of the owner's R77 register page. They are shown only for R77 registers: a later version may say something else,
+  // and then only the generic text and what the file itself says on every row are shown.
+  const NOTES = { R77: {
+    main: ' R50 counts baskets before swap.',
+    archive: ' Entry protocols have no imported scores. Delay studies report filled trades. Sizing and exit studies use sampled drawdown.',
+    amounts: ' R70 tracks the current phase. R69 risk spans all available marks, while its net uses complete eligible weeks. R50 excludes swap. Only gross results are available for the four older trial observers.',
+    week: 'Review Live1 and the FTMO copier first. ',
+    friday: ' The complete CSV and dated review are also written under Friday_Review/Paper.',
+    basketPrefix: '261250' } };
+  const note = (k) => ((S.data && NOTES[S.data.version]) || {})[k] || '';
+  const distinct = (rows, k) => new Set(rows.map((r) => r[k]).filter(Boolean)).size;
+  function introOf(view) {
+    const D = S.data;
+    if (view === 'main') return 'Select an ID for its rule, source, time window and Friday decision. Figures use different observation periods.' + note('main') + ' A dash means no eligible value.';
+    if (view === 'history') return 'Compare each variant with its own control in the same window. Replays of different windows are separate. These results do not establish forward performance.';
+    if (view === 'archive') return 'These ' + D.archive.length + ' IDs are separate from the ' + D.main.length + ' in the register.' + note('archive');
+    if (view === 'scenarios') {
+      const rows = scenRows(); if (!rows.length) return 'This register has no portfolio cases.';
+      const what = distinct(rows, 'case') + ' policies across ' + distinct(rows, 'cost') + ' cost settings', dl = [...new Set(rows.map((r) => r.delay_seconds).filter(isNum))];
+      return D.scenarioForward.length ? 'Forward results' + (D.session ? ' through ' + D.session : '') + '. Compare ' + what + ' with 00_control at the same cost. The dated rehearsal remains available under Friday review.'
+        : 'Historical rehearsal. Waiting for forward data: historical cases only. ' + what + '. No new paper IDs.' + (dl.length === 1 ? ' Each uses a ' + dl[0] + '-second delay.' : '') + ' All results are provisional.';
+    }
+    return '';
+  }
+  const tilesRow = (list) => { const kp = el('div', { class: 'kpis px-kpis' }); for (const [n, label, sub] of list) { const t = el('div', { class: 'tile' }); t.appendChild(el('div', { class: 'label' }, label)); t.appendChild(el('div', { class: 'value' }, n)); t.appendChild(el('div', { class: 'note' }, sub)); kp.appendChild(t); } return kp; };
+  function histTiles(D) {
+    const by = new Map(); for (const r of D.main) if (r.replay) { const w = r.window || 'no window given'; by.set(w, (by.get(w) || 0) + 1); }
+    const t = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([w, n]) => [String(n), 'IDs replayed', w]);
+    if (D.team && (isNum(D.team.net) || isNum(D.team.dd))) t.push([fmtAmt(D.team.net), 'Team net', 'Shared book · ' + fmtInt(D.team.closed) + ' closes'], [fmtAmt(D.team.dd), 'Team drawdown', 'Shared book · annual replay']);
+    return t;
+  }
+  // the feed checks: the rows the register lists in "coverage", the ones with the same group, account, status, evidence and details shown as one card
+  function coverageView(body) {
+    const D = S.data, ids = new Set(D.coverage), rows = D.main.filter((r) => ids.has(r.id)), groups = new Map();
+    for (const r of rows) { const key = [r.group, r.account, r.status, r.evidence, JSON.stringify(r.details)].join('|'); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(r); }
+    body.appendChild(el('h2', null, 'Feed checks · ' + rows.length + ' paper IDs'));
+    body.appendChild(el('p', { class: 'hint' }, (D.week ? 'Week ending ' + D.week + '. ' : '') + 'Multiple IDs can share a recorder. The subsets below include only paired decisions or periods ending with both sides flat. Ignore partial results when ranking full weeks. Gross results exclude costs.'));
+    const g = el('div', { class: 'px-cards' });
+    for (const list of groups.values()) {
+      const r = list[0], c = el('div', { class: 'card' });
+      c.appendChild(el('div', { class: 'muted' }, r.status + ' · ' + list.length + ' ID' + (list.length > 1 ? 's' : '')));
+      c.appendChild(el('h3', null, r.group + ' · ' + (r.account || 'HOME file data')));
+      c.appendChild(el('p', null, list.length === 1 ? r.title : r.verdict));
+      c.appendChild(el('p', null, r.evidence));
+      for (const [k, v] of r.details) { const p = el('p'); p.appendChild(el('b', null, k)); p.appendChild(document.createTextNode(' · ' + v)); c.appendChild(p); }
+      const idp = el('p'); list.forEach((x, i) => { if (i) idp.appendChild(document.createTextNode(' · ')); const b = el('button', { type: 'button', class: 'px-link' }, x.id); b.addEventListener('click', () => detail(x.id)); idp.appendChild(b); }); c.appendChild(idp);
+      g.appendChild(c);
+    }
+    body.appendChild(g);
+  }
+  function weekView(body) {
+    const D = S.data;
+    body.appendChild(el('h2', null, (D.stage || 'Review') + (D.week ? ' · week ending ' + D.week : '')));
+    body.appendChild(el('p', { class: 'hint' }, note('week') + 'Friday morning covers completed sessions through Thursday. Saturday checks Friday data. A timestamp belongs to its source and does not certify fills.'));
+    if (D.decision) body.appendChild(el('p', null, 'Decision: ' + D.decision));
+    const g = el('div', { class: 'px-cards' });
+    for (const x of D.checks) g.appendChild(card(x.name, (isNum(x.count) ? x.count : '–') + ' IDs · ' + x.basis, x.states.map(([k, n]) => n + ' ' + k).join(' · ') + '. Latest group evidence ' + (x.latest || 'pending') + '.'));
+    body.appendChild(g);
+    if (D.conclusions.length) { body.appendChild(el('h2', null, 'Findings and next checks')); const g2 = el('div', { class: 'px-cards' }); for (const c of D.conclusions) g2.appendChild(card('Next check', c.name, c.note)); body.appendChild(g2); }
+    if (D.teamForward) body.appendChild(el('p', null, 'Shared HOME team · net ' + fmtAmt(D.teamForward.net) + ' · floating ' + fmtAmt(D.teamForward.float) + ' · drawdown ' + fmtAmt(D.teamForward.dd)));
+    body.appendChild(el('h2', null, 'Decision rule'));
+    body.appendChild(el('p', null, 'Require higher net after costs and lower equity drawdown on fresh matching observations. Skipped trades must lose after costs in both halves and after excluding the worst loss. Review incomplete periods separately.'));
+    if (D.handoff) body.appendChild(el('p', null, D.handoff));
+    const bt = el('button', { type: 'button', class: 'btn small' }, 'Export historical portfolio CSV'); bt.addEventListener('click', () => { const rows = D.scenarios, keys = Object.keys(rows[0] || { case: 1 }); saveText('paper_rehearsal.csv', '\uFEFF' + [keys.map(quote).join(',')].concat(rows.map((r) => keys.map((k) => r[k]).map(quote).join(','))).join('\r\n'), 'text/csv;charset=utf-8'); }); body.appendChild(bt);
+  }
+  function guideView(body) {
+    const D = S.data, g = el('div', { class: 'px-cards' });
+    const groups = D.checks.length ? ' Groups checked: ' + D.checks.map((x) => x.name + ' (' + (isNum(x.count) ? x.count : '–') + ' IDs)').join('; ') + '.' : '';
+    g.appendChild(card('01 · Daily at 02:15', 'One HOME task', 'Every morning at 02:15 HOME time the existing HOME task checks all ' + D.main.length + ' paper IDs and writes all ' + D.main.length + ' results together.' + groups + ' HOME must be signed in. A missed start can run later.'));
+    g.appendChild(card('02 · This tab', 'How it reaches the dashboard', 'The task leaves Paper_Experiments.html (or paper_experiments.json) in the dashboard\'s Drive folder. The dashboard looks for a new revision on every refresh (a page left open checks every 15 minutes) and shows the time of the snapshot above. A notice appears when the register is older than the next scheduled report. An unreadable file never replaces the last good one.'));
+    g.appendChild(card('03 · Evidence', 'Each ID stays visible', 'WAIT means evidence is pending. NO FEED, STALE and GAPS flag missing or late records. ERROR means the check failed. NO PAIRS means no matching settlement. A zero is displayed only when measured. The IDs count research records, not active traders.'));
+    g.appendChild(card('04 · Amounts', 'Compare like with like', 'Use matching dates and costs. Negative drawdown measures a decline from a peak.' + note('amounts') + ' The basis and the evidence of each row say what its figures cover. Amounts are in ' + D.currency + '.'));
+    g.appendChild(card('05 · Friday', 'Decision evidence', 'The Friday review covers all groups and reports which checks need evidence.' + note('friday') + ' The ' + D.archive.length + ' offline IDs and earlier replays remain separate. The Portfolio view shows forward cases as soon as they are available.'));
+    g.appendChild(card('06 · Sharing', 'Privacy and export', 'The register includes demo and trial account numbers: keep this dashboard private. Download full JSON for the complete register or export the filtered CSV. Join comparison to id and keep forward and replay separate. Never count paper entries as broker trades.'));
+    body.appendChild(g);
+    if (D.sources.length) { const c = el('div', { class: 'card' }); c.appendChild(el('h3', null, 'Source files of the HOME project')); const ul = el('ul'); for (const [a, b] of D.sources) { const li = el('li'); li.appendChild(el('b', null, a + '  ')); li.appendChild(el('code', null, b)); ul.appendChild(li); } c.appendChild(ul); body.appendChild(c); }
+  }
+  function render(host) {
+    host.appendChild(el('h2', null, 'Paper experiments'));
+    const D = S.data;
+    host.appendChild(el('div', { class: 'sub' }, D ? fileLine() : 'Paper register of the HOME research project'));
+    if (D && (D.stage || D.decision || D.errors.length)) host.appendChild(el('div', { class: 'sub' }, [D.stage ? 'Stage: ' + D.stage : '', D.decision ? 'Decision: ' + D.decision : '', D.week ? 'Week ending ' + D.week : '', D.session ? 'Session target ' + D.session : '', D.checks.length ? D.checks.length + ' checks' : '', D.errors.length + ' errors'].filter(Boolean).join(' · ')));
+    notices(host);
+    if (!D) {
+      const msg = S.error ? '' : S.loading || S.searching ? 'Reading the paper register from Google Drive…' : S.listed === null ? 'No Paper_Experiments.html or paper_experiments.json was found in the dashboard folder or elsewhere in the Drive yet. The HOME task writes it every morning at 02:15; this tab reads it on every refresh (every 15 minutes while the page is open). You can also load the file by hand with Choose files.' : S.listed === undefined ? 'The paper register has not been read yet. It is read together with the dashboard data from Google Drive, or from a Paper_Experiments.html / paper_experiments.json that you pick with Choose files or Choose folder.' : '';
+      if (msg) host.appendChild(el('p', { class: 'hint' }, msg)); return;
+    }
+    const k = counts(); if (S.view === 'coverage' && !k.cov) S.view = 'main';
+    host.appendChild(tilesRow([[String(k.main), 'IDs checked', k.controls + ' controls'], [String(k.scored), 'With scored closes', 'eligible net'], [String(k.noScore), 'Without a score', 'see the evidence'], [D.session ? D.session.slice(5) : '–', 'Session target', 'previous weekday'], [String(k.withR), 'With historical replay', 'own window per row'], [String(k.archive), 'Offline archive', D.archiveLabel || 'protocols, replays'], [String(k.scen), 'Portfolio cases', D.scenarioForward.length ? 'forward results' : 'historical rehearsal']]));
+    { const sb = el('div', { class: 'toolbar' }); sb.appendChild(el('span', { class: 'muted' }, 'Status of the register:')); for (const [s2, n2] of Object.entries(k.st).sort()) { const b = statusBadge(s2); b.appendChild(document.createTextNode(' ' + n2)); sb.appendChild(b); } host.appendChild(sb); }
+    const nav = el('div', { class: 'toolbar' });
+    for (const [v, label] of VIEWS) { if (v === 'coverage' && !k.cov) continue; const b = el('button', { type: 'button', class: 'btn small' + (S.view === v ? ' on' : '') }, label + (v === 'main' ? ' · ' + k.main : v === 'coverage' ? ' · ' + k.cov : v === 'archive' ? ' · ' + k.archive : v === 'scenarios' ? ' · ' + k.scen : v === 'history' ? ' · ' + k.withR : '')); b.addEventListener('click', () => { S.view = v; renderTab(); }); nav.appendChild(b); }
+    host.appendChild(nav);
+    const body = el('div'), view = S.view;
+    if (view === 'studies') {
+      body.appendChild(el('p', { class: 'hint' }, 'Review notes without separate confirmed paper IDs. They do not count toward coverage or show that a test is running.'));
+      const g = el('div', { class: 'px-cards' }); for (const [t, w, x] of D.studies) g.appendChild(card(t, w, x)); body.appendChild(g);
+    } else if (view === 'guide') guideView(body);
+    else if (view === 'week') weekView(body);
+    else if (view === 'coverage') coverageView(body);
+    else {
+      if (view === 'history') { const ht = histTiles(D); if (ht.length) body.appendChild(tilesRow(ht)); }
+      const intro = introOf(view); if (intro) body.appendChild(el('p', { class: 'hint' }, intro));
+      const fl = filtersOf(view), bar = el('div', { class: 'controls' }), tableHost = el('div');
+      const q = el('input', { type: 'search', placeholder: 'Search ID, account or strategy', 'aria-label': 'Search the register' }); q.value = S.q; q.addEventListener('input', () => { S.q = q.value; drawTable(tableHost, view); }); bar.appendChild(q);
+      const list = rowsOf(view);
+      for (const [key, label] of fl) {
+        const sel = el('select', { 'aria-label': label }); sel.appendChild(el('option', { value: '' }, label));
+        for (const v of [...new Set(list.map((r) => r[key]).filter(Boolean))].sort()) sel.appendChild(el('option', { value: v }, v));
+        sel.value = S.f[view + '|' + key] || ''; sel.addEventListener('change', () => { S.f[view + '|' + key] = sel.value; drawTable(tableHost, view); }); bar.appendChild(sel);
+      }
+      const rs = el('button', { type: 'button', class: 'btn small' }, 'Reset'); rs.addEventListener('click', () => { S.q = ''; for (const k2 of Object.keys(S.f)) if (k2.startsWith(view + '|')) delete S.f[k2]; delete S.sort[view]; renderTab(); }); bar.appendChild(rs);
+      body.appendChild(bar); body.appendChild(tableHost); drawTable(tableHost, view);
+    }
+    host.appendChild(body);
+  }
+  return { render, onListing, fromHandle, fromFile, ingest, NAME, state: S };
+})();
