@@ -32,7 +32,16 @@ Only the data block is read (JSON parse, values shown with `textContent`); nothi
 ## Behaviour that matters for accuracy
 
 * A figure that is missing stays `–`; a measured zero is shown as zero. Numbers must be finite, otherwise they are treated as missing.
-* A file that cannot be read, is larger than 5 MB, is not an `R<n>` register, has a repeated paper ID or no data block **never replaces the last good register**; the tab says so. The next good revision is accepted.
+* **A register is checked before it replaces the one on screen; the tab says what it found and the last good register stays.** Two kinds of finding:
+  * *Refused* (the file is damaged; nothing to accept): broken JSON or no data block; larger than 5 MB; not an `R<n>` register; no or unreadable snapshot time (`created`); no experiments (empty `main`);
+    an entry that is not an experiment, a row without paper ID, title, group or status; a repeated ID; a figure (`closed`, `open`, `net`, `floating`, `drawdown`, a portfolio value, `scored`, a team figure) that is
+    neither a finite number nor missing; a control / comparison ID that is not another ID of the register (a missing control row shows up here); a feed-check (`coverage`) ID that is not a register row; a portfolio case linked
+    to an ID that is not in the register; from R77 on, no `checks`.
+  * *Held back* (a valid file that would take something away; the owner can accept it with one click, **Use the new register anyway**): paper IDs of the register on screen are missing; its snapshot time is older than
+    (or equal to, with other content) the one on screen; its version is older; a section the one on screen has is empty (checks, feed checks, findings, portfolio cases, studies, source files); IDs lost the historical replay they had;
+    the status counts of the file do not match its rows; the checks do not add up to the rows. With nothing on screen yet, only the last two apply.
+  A complete, newer register replaces a held one by itself. The register on screen served again clears the notice. Versions other than R76 / R77 are used with a notice.
+* A figure that is missing stays `–` (never turned into zero); a text where a number belongs is a damaged file, not a dash.
 * An old register is flagged: older than the next scheduled report = the day after `created` at 03:05 in the time zone `created` carries. Errors listed in the file are shown as "Partial update · …".
 * Views: Register, Feed checks (when the register lists `coverage`), Friday review, Historical results (with a delta against the control in the same window), Offline archive, Portfolio (forward rows with "Skip test" when present, else the dated rehearsal), Other studies, How it works. Sorting, filters, search, CSV of the visible rows, full JSON exactly as read.
 * The owner's explanatory sentences of the R77 page (R50 / R70 / R69 notes, the Friday_Review path, the review order) are shown only for `version === "R77"`; another version shows the generic text and what the file says on every row. The groups named in the explanation come from the file's `checks`.
@@ -43,8 +52,8 @@ Only the data block is read (JSON parse, values shown with `textContent`); nothi
 `PLAYWRIGHT_PATH=… STAGE_PAGING=recorded node tests/paper_tab_test.mjs <page.html> <work dir> <register .json or .html> [<Paper_Experiments.html>]`
 covers: no file anywhere (empty state, the two by-name searches); every row, tile, column, status and verdict against the file; every view; the details dialog; CSV and JSON exports;
 a new revision by refresh; damaged, duplicate-id and no-data-block files; stale and partial registers and the due time; forward portfolio rows and the team line; the file leaving the folder;
-the page file in the folder; the file found by name outside the folder and the folder's own file winning; files and folders picked by hand; every other tab still draws; no page or connector error.
-Result on the staged build: 102 checks (R77 with feed checks), 97 (earlier R77), 87 (R76), 0 failures.
+the page file in the folder; the file found by name outside the folder and the folder's own file winning; files and folders picked by hand; every other tab still draws; no page or connector error; and the damaged, incomplete and older registers of section V.
+Section V damages the register on purpose, the way an audit does: an empty register, a missing experiment, a missing control row, a broken control reference, missing feed checks, an older register replacing a newer one, a row without status or ID, text instead of a number, no snapshot time, a version downgrade, lost replays, lost sections, counts that do not match, and checks that a held register is accepted only by the click. Result on the staged build: 128 checks (R77 with feed checks), 121 (earlier R77), 108 (R76), 0 failures.
 
 Real-size regression (747,250 trades, 272 Drive records, the newest real generation frozen at 2026-12-17T08:42:02Z plus the register as a Drive record): four-surface check against the independent ledger
 1,050 / 1,050, 0 page and connector errors; differential against the previous production build: only the Info rows (build label, script fingerprint, listing count, generation age) differ, no measure.
