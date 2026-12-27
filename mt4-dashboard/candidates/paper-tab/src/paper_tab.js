@@ -6,12 +6,13 @@
    on every Drive refresh (a page left open checks every 15 minutes; the offline copy does the same through its shim). A file can also be picked by hand (Choose files / Choose folder).
    A register is checked before it is used. A damaged file (broken JSON, no experiments, a row without ID / title / group / status, a repeated ID, a figure that is not a number,
    a control or feed-check ID that is not in the register, no checks, no snapshot time) is never used. A register that is incomplete or older than the one on screen (missing IDs, lost
-   sections, lost replays, an older snapshot or version, counts that do not match its rows) is held back with the reasons; only the owner can accept it, with one click.
+   sections, lost feed-check IDs, a changed control / role / account / source / group, lost replays, an older snapshot or version, counts that do not match its rows) is held back with the reasons;
+   only the owner can accept it, with one click. A page opened afresh compares with the register this browser accepted last (kept in its own storage), not with nothing.
    Either way the last good register stays on screen. A value that is missing stays "–" (never zero).
    Only the data block is read: nothing of the HOME page is run. Nothing in this block touches trades, routes, the roster or any figure of another tab. */
 const PAPER = (() => {
   const MAX_BYTES = 5 * 1024 * 1024, NAME = /^paper_experiments\.(json|html)$/i, BLOCK = /<script[^>]*\bid=["']paper-data["'][^>]*>([\s\S]*?)<\/script>/i, NAMES = ['paper_experiments.json', 'Paper_Experiments.html'];
-  const S = { data: null, raw: '', meta: null, error: '', held: null, seen: '', loading: false, searching: false, listed: undefined, elsewhere: false, copies: 0, checked: NaN, view: 'main', q: '', f: {}, sort: {} };
+  const S = { data: null, raw: '', meta: null, error: '', held: null, base: undefined, seen: '', loading: false, searching: false, listed: undefined, elsewhere: false, copies: 0, checked: NaN, view: 'main', q: '', f: {}, sort: {} };
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
   const str = (v) => (v === null || v === undefined ? '' : String(v));
   const vnum = (v) => { const m = /^R(\d+)/.exec(str(v)); return m ? +m[1] : NaN; };
@@ -38,6 +39,7 @@ const PAPER = (() => {
     if (!/^R\d+/.test(str(raw.version))) throw new Error('unknown register version "' + str(raw.version).slice(0, 20) + '"');
     const version = str(raw.version), createdMs = Date.parse(str(raw.created)), few = (a, f) => a.slice(0, 3).map(f).join(', ') + (a.length > 3 ? ', …' : ''), s = (n) => (n > 1 ? 's' : '');
     if (!Number.isFinite(createdMs)) throw new Error('the snapshot time (created) is missing or unreadable');
+    if (createdMs > Date.now() + 24 * 3600000) throw new Error('the snapshot time (' + str(raw.created) + ') is in the future');
     const book = (list, name) => {
       if (!Array.isArray(list)) throw new Error('"' + name + '" is missing or is not a list');
       const out = [], seen = new Set();
@@ -49,7 +51,7 @@ const PAPER = (() => {
         for (const f of ['title', 'group', 'status']) if (!str(r[f]).trim()) throw new Error('paper ID ' + id + ' has no ' + f);
         const det = r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? Object.entries(r.details).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [str(k), str(v)]) : [];
         out.push({ id, comparison: str(r.comparison), role: str(r.role), group: str(r.group), title: str(r.title), account: str(r.account), source: str(r.source), chart: str(r.chart), status: str(r.status), rule: str(r.rule), evidence: str(r.evidence), friday: str(r.friday), file: str(r.file), previous: str(r.previous), window: str(r.window),
-          basis: str(r.basis), through: str(r.through), details: det, forward: mx(r.forward, id, 'forward'), replay: mx(r.replay, id, 'replay'), verdict: str(r.verdict) || VERDICT[str(r.status)] || 'Review paired results', diagnostic: r.diagnostic && typeof r.diagnostic === 'object' && !Array.isArray(r.diagnostic) ? r.diagnostic : null });
+          basis: str(r.basis), through: str(r.through), filePartners: Array.isArray(r.partners) ? r.partners.map(str) : null, details: det, forward: mx(r.forward, id, 'forward'), replay: mx(r.replay, id, 'replay'), verdict: str(r.verdict) || VERDICT[str(r.status)] || 'Review paired results', diagnostic: r.diagnostic && typeof r.diagnostic === 'object' && !Array.isArray(r.diagnostic) ? r.diagnostic : null });
       });
       return out;
     };
@@ -84,38 +86,90 @@ const PAPER = (() => {
     if (/\.html?$/i.test(name || '')) { const m = BLOCK.exec(text); if (!m) throw new Error('the page has no paper-data block'); return m[1]; }
     return text;
   }
-  // Reasons to hold a valid register back. With a register on screen it must not lose anything the one on screen has, and it must not be older. Without one, the file is only checked against itself.
+  // The register this browser accepted last. A page opened afresh has no register on screen to compare with; this is what it compares a new register with (and shows, when the new one is held back or damaged).
+  const KEPT_KEY = 'mt4dash-paper-last-good';
+  function kept() {
+    if (S.base !== undefined) return S.base;
+    S.base = null;
+    try { const v = JSON.parse(localStorage.getItem(KEPT_KEY) || 'null'); if (v && typeof v.raw === 'string') S.base = { data: clean(JSON.parse(v.raw)), raw: v.raw, savedAt: Number(v.savedAt) || 0 }; } catch (e) { S.base = null; }
+    return S.base;
+  }
+  function keep(data, json) { S.base = { data, raw: json, savedAt: Date.now() }; try { localStorage.setItem(KEPT_KEY, JSON.stringify({ raw: json, savedAt: S.base.savedAt })); } catch (e) { /* storage unavailable or full: the memory is optional */ } }
+  function adopt() {
+    const b = S.data ? null : kept(); if (!b) return;
+    S.data = b.data; S.raw = b.raw; S.meta = { name: 'the register this browser accepted last', modified: b.savedAt ? new Date(b.savedAt).toISOString() : '', source: "this browser's memory", readAt: Date.now() };
+  }
+  // What the file says about itself. A variant has a control, a control has none, an experiment and its control share group and chart, and the partner lists the file carries agree with its comparison assignments.
+  // Each finding has a kind and a key; one the register to compare with already had is not reported again (the owner accepted it), so a design that deviates on purpose asks for one click, not one a day.
+  function selfIssues(d) {
+    const out = [], all = [...d.main, ...d.archive], byId = new Map(all.map((r) => [r.id, r])), derived = new Map();
+    for (const r of all) if (r.comparison) { if (!derived.has(r.comparison)) derived.set(r.comparison, []); derived.get(r.comparison).push(r.id); }
+    for (const r of all) {
+      if (r.role === 'Variant' && !r.comparison) out.push({ kind: 'novar', key: r.id, item: r.id });
+      if (r.role === 'Control' && r.comparison) out.push({ kind: 'ctlcmp', key: r.id + '>' + r.comparison, item: r.id + ' → ' + r.comparison });
+      const tg = r.comparison && byId.get(r.comparison);
+      if (tg && (tg.group !== r.group || tg.chart !== r.chart)) out.push({ kind: 'cross', key: r.id + '>' + r.comparison, item: r.id + ' → ' + r.comparison });
+      if (r.filePartners && r.filePartners.slice().sort().join() !== (derived.get(r.id) || []).slice().sort().join()) out.push({ kind: 'partners', key: r.id, item: r.id });
+    }
+    if (d.states) { const st = {}; for (const r of d.main) st[r.status] = (st[r.status] || 0) + 1; if ([...new Set([...Object.keys(st), ...Object.keys(d.states)])].some((k) => (st[k] || 0) !== (d.states[k] || 0))) out.push({ kind: 'states', key: 'states', item: '' }); }
+    const cc = d.checks.reduce((a, c) => a + (c.count || 0), 0); if (d.checks.length && cc !== d.main.length) out.push({ kind: 'checksum', key: 'checksum', item: cc + ' IDs but it has ' + d.main.length + ' rows' });
+    return out;
+  }
+  // Reasons to hold a valid register back. With a register to compare with (on screen, or kept by this browser) it must not lose or change anything that identifies an experiment, and it must not be older.
+  // Without one, the file is only checked against itself.
   function holdBack(n, p) {
-    const out = [], few = (a) => a.slice(0, 3).join(', ') + (a.length > 3 ? ', …' : ''), s = (c) => (c > 1 ? 's' : '');
-    const idsOf = (d) => [...d.main, ...d.archive].map((r) => r.id), idsN = new Set(idsOf(n));
+    const out = [], few = (a) => a.slice(0, 3).join(', ') + (a.length > 3 ? ', …' : ''), s = (c) => (c > 1 ? 's' : ''), are = (c) => (c > 1 ? 'are' : 'is');
+    const rowsOf2 = (d) => [...d.main, ...d.archive], idsN = new Set(rowsOf2(n).map((r) => r.id));
     if (p) {
-      const lost = idsOf(p).filter((id) => !idsN.has(id));
-      if (lost.length) out.push(lost.length + ' paper ID' + s(lost.length) + ' of the register on screen ' + (lost.length > 1 ? 'are' : 'is') + ' missing (' + few(lost) + ')');
+      const lost = rowsOf2(p).map((r) => r.id).filter((id) => !idsN.has(id));
+      if (lost.length) out.push(lost.length + ' paper ID' + s(lost.length) + ' of the register on screen ' + are(lost.length) + ' missing (' + few(lost) + ')');
       if (n.createdMs < p.createdMs) out.push('it was built ' + fmtTime(n.createdMs) + ' UTC, before the register on screen (' + fmtTime(p.createdMs) + ' UTC)');
       else if (n.createdMs === p.createdMs) out.push('it has the snapshot time of the register on screen but other content');
       if (vnum(n.version) < vnum(p.version)) out.push('its version ' + n.version + ' is older than ' + p.version);
-      const gone = [['checks', 'checks'], ['coverage', 'feed checks'], ['conclusions', 'findings'], ['scenarios', 'portfolio cases'], ['studies', 'studies'], ['sources', 'source files']].filter(([k]) => p[k].length && !n[k].length).map(([, l]) => l);
+      for (const [k, label] of [['session', 'session target'], ['week', 'week']]) if (/^\d{4}-\d{2}-\d{2}$/.test(n[k]) && /^\d{4}-\d{2}-\d{2}$/.test(p[k]) && n[k] < p[k]) out.push('its ' + label + ' (' + n[k] + ') is earlier than the register on screen (' + p[k] + ')');
+      if (n.currency !== p.currency) out.push('its currency is ' + n.currency + ', the register on screen shows ' + p.currency);
+      const gone = [['checks', 'checks'], ['coverage', 'feed checks'], ['conclusions', 'findings'], ['scenarios', 'portfolio cases'], ['scenarioForward', 'forward portfolio cases'], ['studies', 'studies'], ['sources', 'source files']].filter(([k]) => p[k].length && !n[k].length).map(([, l]) => l);
       if (gone.length) out.push('it has no ' + gone.join(' and no ') + ', the register on screen has');
-      const nm = new Map([...n.main, ...n.archive].map((r) => [r.id, r])), noRep = [...p.main, ...p.archive].filter((r) => r.replay && nm.has(r.id) && !nm.get(r.id).replay).map((r) => r.id);
+      // what is still there must be all of it: the IDs of the feed checks, the check groups, the findings, studies, portfolio cases and source files of the register on screen
+      const missing = (pa, na, key, one, many, ofAll) => { if (!pa.length || !na.length) return; const have = new Set(na.map(key)), lostK = pa.map(key).filter((x) => !have.has(x)); if (lostK.length) out.push(lostK.length + (ofAll ? ' of the ' + pa.length : '') + ' ' + (ofAll || lostK.length > 1 ? many : one) + ' of the register on screen ' + are(lostK.length) + ' missing (' + few(lostK) + ')'); };
+      missing(p.coverage, n.coverage, (x) => x, 'feed-check ID', 'feed-check IDs', true);
+      missing(p.checks, n.checks, (c) => c.name, 'check group', 'check groups');
+      missing(p.conclusions, n.conclusions, (c) => c.name, 'finding', 'findings');
+      missing(p.studies, n.studies, (a) => a[0], 'study', 'studies');
+      missing(p.scenarios, n.scenarios, (r) => r.case + ' @ ' + r.cost, 'portfolio case', 'portfolio cases');
+      missing(p.scenarioForward, n.scenarioForward, (r) => r.case + ' @ ' + r.cost, 'forward portfolio case', 'forward portfolio cases');
+      missing(p.sources, n.sources, (a) => a[0], 'source file', 'source files');
+      // an ID keeps its control, role, account, source and group from one register to the next: a changed or removed assignment is a different experiment
+      const pm = new Map(rowsOf2(p).map((r) => [r.id, r])), chg = [];
+      for (const r of rowsOf2(n)) { const o = pm.get(r.id); if (!o) continue; for (const [f, label] of [['comparison', 'comparison'], ['role', 'role'], ['account', 'account'], ['source', 'source'], ['group', 'group']]) if (o[f] !== r[f]) chg.push(r.id + ': ' + label + ' ' + (o[f] || 'none') + ' → ' + (r[f] || 'none')); }
+      if (chg.length) out.push(chg.length + ' assignment' + s(chg.length) + ' changed or removed (' + few(chg) + ')');
+      const nm = new Map(rowsOf2(n).map((r) => [r.id, r])), noRep = rowsOf2(p).filter((r) => r.replay && nm.has(r.id) && !nm.get(r.id).replay).map((r) => r.id);
       if (noRep.length) out.push(noRep.length + ' ID' + s(noRep.length) + ' lost the historical replay ' + (noRep.length > 1 ? 'they' : 'it') + ' had (' + few(noRep) + ')');
     }
-    if (n.states) { const st = {}; for (const r of n.main) st[r.status] = (st[r.status] || 0) + 1; if ([...new Set([...Object.keys(st), ...Object.keys(n.states)])].some((k) => (st[k] || 0) !== (n.states[k] || 0))) out.push('its status counts do not match its rows'); }
-    const cc = n.checks.reduce((a, c) => a + (c.count || 0), 0); if (n.checks.length && cc !== n.main.length) out.push('its checks cover ' + cc + ' IDs but it has ' + n.main.length + ' rows');
+    const had = new Set(p ? selfIssues(p).map((i) => i.kind + ':' + i.key) : []), fresh = selfIssues(n).filter((i) => !had.has(i.kind + ':' + i.key)), of = (k) => fresh.filter((i) => i.kind === k).map((i) => i.item), c = (k) => of(k).length;
+    if (c('novar')) out.push(c('novar') + ' variant' + s(c('novar')) + ' ' + (c('novar') > 1 ? 'have' : 'has') + ' no control (' + few(of('novar')) + ')');
+    if (c('ctlcmp')) out.push(c('ctlcmp') + ' control' + s(c('ctlcmp')) + ' ' + (c('ctlcmp') > 1 ? 'compare' : 'compares') + ' with another experiment (' + few(of('ctlcmp')) + ')');
+    if (c('cross')) out.push(c('cross') + ' experiment' + s(c('cross')) + ' ' + (c('cross') > 1 ? 'compare' : 'compares') + ' with one of another group or chart (' + few(of('cross')) + ')');
+    if (c('partners')) out.push('the partner lists of ' + c('partners') + ' ID' + s(c('partners')) + ' do not match the comparison assignments of the file (' + few(of('partners')) + ')');
+    if (c('states')) out.push('its status counts do not match its rows');
+    if (c('checksum')) out.push('its checks cover ' + of('checksum')[0]);
     return out;
   }
   function ingest(text, meta, opt) {
     try {
       if (typeof text !== 'string' || text.length > MAX_BYTES) throw new Error('the file is larger than 5 MB');
-      const json = extract(text, meta && meta.name), next = clean(JSON.parse(json));
-      if (S.data && json === S.raw) { S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; refresh(); return; }   // the register on screen, served again
-      const why = opt && opt.force ? [] : holdBack(next, S.data);
+      const json = extract(text, meta && meta.name), next = clean(JSON.parse(json)), base = S.data ? null : kept();
+      if ((S.data && json === S.raw) || (base && json === base.raw)) {   // the register on screen, or the one this browser accepted last, served again
+        S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; if (!S.data) { S.data = next; S.raw = json; } refresh(); return;
+      }
+      const why = opt && opt.force ? [] : holdBack(next, S.data || (base && base.data));
       if (why.length) {
-        S.held = { text, meta: meta || {} };
+        adopt(); S.held = { text, meta: meta || {} };
         S.error = 'The new paper register was held back: ' + why.join('; ') + '. ' + (S.data ? 'The last good copy (built ' + fmtTime(S.data.createdMs) + ' UTC) stays on screen.' : 'Nothing is shown from it unless you accept it.');
         refresh(); return;
       }
-      S.data = next; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null;
-    } catch (e) { S.held = null; S.error = 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
+      S.data = next; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; keep(next, json);
+    } catch (e) { S.held = null; adopt(); S.error = 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
     refresh();
   }
   const refresh = () => { try { if (state.tab === 'paper') renderTab(); } catch (e) { /* display only */ } };

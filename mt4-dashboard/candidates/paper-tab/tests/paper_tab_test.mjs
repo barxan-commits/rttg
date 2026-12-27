@@ -1,14 +1,15 @@
 // Test of the permanent "Paper experiments" tab against the page's OWN Google Drive loader (stand-in connector, synthetic generation).
-// usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node paper_tab_test.mjs <page.html> <work dir> <register: paper_experiments.json or Paper_Experiments.html> [<Paper_Experiments.html for the page-file tests>]
+// usage: PLAYWRIGHT_PATH=... STAGE_PAGING=recorded node paper_tab_test.mjs <page.html> <work dir> <register: paper_experiments.json or Paper_Experiments.html> [<Paper_Experiments.html for the page-file tests>] [<earlier and later registers, oldest first, comma separated>]
 // A. no paper file anywhere: empty state, the two by-name searches, no error.   B. the register (R76 or R77): tiles, columns, status and last evidence, sorting, filters, search, details, every view incl. the Friday review,
 //    CSV and JSON exports, every figure equals the file.   C. a new revision is picked up by a normal refresh.   D. a damaged revision never replaces the last good one; the next good one is accepted.
 // E. duplicate ids are refused.   F. stale register, partial update, due time.   M. forward portfolio rows and the team line.   L. the file leaves the folder.   I. Paper_Experiments.html in the folder (only its data block is read).
-// J/K. the file found by name outside the folder; the folder's own file wins.   V. damaged, incomplete or older registers never replace the one on screen silently (refused or held back; one click accepts a held one).   G. files picked by hand (JSON and page).   H. every other tab still draws, no page error anywhere.
+// J/K. the file found by name outside the folder; the folder's own file wins.   V. damaged, incomplete or older registers never replace the one on screen silently (refused or held back; one click accepts a held one): empty, missing / replaced / mostly removed feed IDs, changed or removed control, role, account, source, group, lost check groups, findings, studies, portfolio cases, source files, older session, currency.
+//    X. the earlier registers (R76, R77) in order: each replaces the one before without a notice, and an older one never replaces a newer.   W. a page opened afresh compares with the register this browser accepted last (reload).   G. files picked by hand (JSON and page).   H. every other tab still draws, no page error anywhere.
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
 import path from 'path';
 import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 import { writeGen } from '../../autoroster/tests/page/lib/world.mjs';
-const [page, work, regPath, htmlArg] = process.argv.slice(2); if (!page || !work || !regPath) { console.error('usage: node paper_tab_test.mjs <page.html> <work dir> <paper_experiments.json | Paper_Experiments.html> [<Paper_Experiments.html>]'); process.exit(2); }
+const [page, work, regPath, htmlArg, chainArg] = process.argv.slice(2); if (!page || !work || !regPath) { console.error('usage: node paper_tab_test.mjs <page.html> <work dir> <paper_experiments.json | Paper_Experiments.html> [<Paper_Experiments.html> [<registers oldest first, comma separated>]]'); process.exit(2); }
 rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true });
 let bad = 0; const check = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); };
 const BLOCK = /<script[^>]*\bid="paper-data"[^>]*>([\s\S]*?)<\/script>/i, isHtml = (p) => /\.html?$/i.test(p);
@@ -41,6 +42,7 @@ const waitData = (S, fn, arg) => S.page.waitForFunction(fn, arg, { timeout: 3000
 const waitCreated = (S, c) => waitData(S, (x) => PAPER.state.data && PAPER.state.data.created === x && !PAPER.state.loading, c);
 const parseCsv = (text) => { const out = []; let row = [], cur = '', q = false; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\r' && text[i + 1] === '\n') { row.push(cur); out.push(row); row = []; cur = ''; i++; } else cur += ch; } if (cur !== '' || row.length) { row.push(cur); out.push(row); } return out; };
 const csvOf = (S, before) => (S.saved.length > before ? S.saved[S.saved.length - 1] : null);
+const [AV, AC, AU] = (process.env.PAPER_AUDIT || '').split(':');   // optional: variant : its control : an unrelated experiment of a reported case; without it the first variant and a control of another group are used
 let tickMs = Date.now(); const nowIso = (offsetMs = 0) => { if (offsetMs) return new Date(Date.now() + offsetMs).toISOString(); tickMs = Math.max(tickMs + 1000, Date.now()); return new Date(tickMs).toISOString(); };   // each call: a later snapshot time
 const vnum = (v) => { const m = /^R(\d+)/.exec(v || ''); return m ? +m[1] : NaN; };
 const restate = (o) => { if (o.states) { const st = {}; for (const r of o.main) st[r.status] = (st[r.status] || 0) + 1; o.states = st; } return o; };   // a register whose rows changed keeps counts that match them
@@ -333,6 +335,7 @@ if (HTML) {
   await refuse('a row without a paper ID', (o) => { delete o.main[6].id; }, 'has no paper ID', false);
   await refuse('a figure that is not a number', (o) => { o.main[repIx(o)].replay.net = '94.85'; }, 'is not a number', false);
   await refuse('no snapshot time', (o) => { delete o.created; }, 'snapshot time', false);
+  await refuse('a snapshot dated in the future', (o) => { o.created = new Date(Date.now() + 3 * 86400000).toISOString(); }, 'in the future', false);
   await refuse('a portfolio case linked to an ID that is not in the register', (o) => { o.scenarios[0].id = '999999999'; }, 'portfolio case', false);
   if (D.coverage && D.coverage.length) await refuse('a feed-check ID that is not in the register', (o) => { o.coverage.push('999999999'); }, 'feed checks name', false);
   if (vnum(D.version) >= 77) await refuse('missing feed checks (no checks at all)', (o) => { delete o.checks; delete o.coverage; }, 'has no checks', false);
@@ -345,6 +348,28 @@ if (HTML) {
   await refuse('a historical replay that disappeared', (o) => { o.main[repIx(o)].replay = null; }, 'lost the historical replay', true);
   await refuse('a lost portfolio section', (o) => { o.scenarios = []; }, 'no portfolio cases', true);
   if (D.states) await refuse('status counts that do not match the rows', (o) => { const k = Object.keys(o.states)[0]; o.states[k] += 1; }, 'status counts do not match', true);
+  // the feed-check IDs and the assignments of the register on screen
+  if (D.coverage && D.coverage.length > 1) {
+    await refuse('one feed-check ID removed (' + (D.coverage.length - 1) + ' of ' + D.coverage.length + ' left)', (o) => { o.coverage.pop(); }, 'feed-check IDs of the register on screen is missing', true);
+    await refuse('all but one feed-check ID removed (1 of ' + D.coverage.length + ' left)', (o) => { o.coverage = [o.coverage[0]]; }, (D.coverage.length - 1) + ' of the ' + D.coverage.length + ' feed-check IDs of the register on screen are missing', true);
+    await refuse('one feed-check ID replaced by another valid ID', (o) => { o.coverage[0] = o.main.find((r) => !o.coverage.includes(r.id)).id; }, 'feed-check IDs of the register on screen is missing', true);
+  }
+  const audit = (o) => AV && o.main.find((r) => r.id === AV && r.comparison === AC), vrow = (o) => audit(o) || o.main.find((r) => r.comparison);
+  const otherCtl = (o, v) => (audit(o) && AU && o.main.find((r) => r.id === AU)) || o.main.find((r) => r.role === 'Control' && r.id !== v.comparison && r.id !== v.id && r.group !== v.group);
+  { const o = JSON.parse(REG), v = vrow(o); await refuse('a comparison changed to an unrelated valid experiment (' + v.id + ': ' + v.comparison + ' → ' + otherCtl(o, v).id + ')', (x) => { const w = vrow(x); w.comparison = otherCtl(x, w).id; }, 'comparison ' + v.comparison + ' → ' + otherCtl(o, v).id, true);
+    await refuse('a comparison removed (' + v.id + ': ' + v.comparison + ' → none)', (x) => { vrow(x).comparison = ''; }, 'comparison ' + v.comparison + ' → none', true);
+    await refuse('a changed role', (x) => { const w = vrow(x); w.role = w.role === 'Control' ? 'Variant' : 'Control'; }, 'role', true);
+    await refuse('a changed account', (x) => { const w = vrow(x); w.account = (w.account || '48700000') + '9'; }, 'account', true);
+    await refuse('a changed source', (x) => { const w = vrow(x); w.source += ' (changed)'; }, 'source', true);
+    await refuse('a changed group', (x) => { const w = vrow(x); w.group += ' (changed)'; }, 'group', true); }
+  if (D.checks && D.checks.length > 1) await refuse('one check group lost', (o) => { o.checks.pop(); }, 'check group of the register on screen is missing', true);
+  if (D.conclusions && D.conclusions.length > 1) await refuse('one finding lost', (o) => { o.conclusions.pop(); }, 'finding of the register on screen is missing', true);
+  if (D.studies && D.studies.length > 1) await refuse('one study lost', (o) => { o.studies.pop(); }, 'study of the register on screen is missing', true);
+  if (D.scenarios && D.scenarios.length > 1) await refuse('one portfolio case lost', (o) => { o.scenarios.pop(); }, 'portfolio case of the register on screen is missing', true);
+  if (D.sources && Object.keys(D.sources).length > 1) await refuse('one source file lost', (o) => { delete o.sources[Object.keys(o.sources)[0]]; }, 'source file of the register on screen is missing', true);
+  await refuse('another currency', (o) => { o.currency = 'EUR'; }, 'its currency is EUR', true);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(D.session || '')) await refuse('an older session target', (o) => { o.session = '2026-12-20'; }, 'session target \\(2026-12-20\\) is earlier', true);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(D.week || '')) await refuse('an older week', (o) => { o.week = '2026-12-18'; }, 'week \\(2026-12-18\\) is earlier', true);
   // accepting a held register is a deliberate click; a complete newer register replaces a held one by itself; the register on screen served again clears the notice
   { const o = fresh(); o.main.splice(leaf(o), 1); await feed(o); await waitData(SV, () => !!PAPER.state.held);
     await SV.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).click(); await waitCreated(SV, o.created); await sleep(300);
@@ -357,10 +382,80 @@ if (HTML) {
     const o4 = fresh(); o4.main.splice(leaf(o4), 1); await feed(o4); await waitData(SV, () => !!PAPER.state.held);
     const o5 = fresh(); await feed(o5); await waitCreated(SV, o5.created); await sleep(200);
     check(!(await st()).held && !/held back/.test(await bodyText(SV)) && await rows(SV) === D.main.length, 'V: a complete newer register after a held one is accepted and the notice goes'); }
+  // what is allowed to change from one register to the next: an additional feed ID, new text, new figures
+  if (D.coverage && D.coverage.length) { const o = fresh(); o.coverage.push(o.main.find((r) => !o.coverage.includes(r.id)).id); o.main[1].evidence += ' (updated)'; o.main[1].through = '2026-12-31 08:00:00'; await feed(o); await waitCreated(SV, o.created); await sleep(300);
+    check(!(await st()).held && !(await st()).error && (await SV.page.evaluate(() => PAPER.state.data.coverage.length)) === D.coverage.length + 1, 'V: an additional feed-check ID and new evidence text are accepted without a notice'); }
   // a version this tab was not tested with is used, with a notice
-  if (D.checks) { const o = fresh(); o.version = 'R99'; await feed(o); await waitCreated(SV, o.created); await sleep(300);
+  if (D.checks) { const o = JSON.parse(await SV.page.evaluate(() => PAPER.state.raw)); o.version = 'R99'; o.created = nowIso(); await feed(o); await waitCreated(SV, o.created); await sleep(300);
     check(/was not tested with this tab/.test(await bodyText(SV)) && await rows(SV) === D.main.length, 'V: an untested register version is used and says so'); }
   else await refuse('a newer register version without checks', (o) => { o.version = 'R99'; }, 'has no checks', false);
+  // a deviation the owner accepted on purpose is not reported again with every new register
+  { const cur = JSON.parse(await SV.page.evaluate(() => PAPER.state.raw)), vr = (o) => o.main.find((r) => r.comparison), oc = (o, v) => o.main.find((r) => r.role === 'Control' && r.id !== v.comparison && r.id !== v.id && r.group !== v.group);
+    const dev = (o) => { const v = vr(o); v.comparison = oc(o, v).id; for (const x of o.main) x.partners = o.main.filter((y) => y.comparison === x.id).map((y) => y.id); };   // another control, partner lists kept in step
+    const a = JSON.parse(JSON.stringify(cur)); a.created = nowIso(); dev(a); await feed(a); await waitData(SV, () => !!PAPER.state.held); await sleep(200);
+    check(/compares with one of another group or chart/.test(await bodyText(SV)) && /assignment changed or removed/.test(await bodyText(SV)), 'V: a comparison with an experiment of another group or chart is held back even when the partner lists agree');
+    await SV.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).click(); await waitCreated(SV, a.created); await sleep(300);
+    const b = JSON.parse(JSON.stringify(a)); b.created = nowIso(); b.main[1].evidence += ' (updated)'; await feed(b); await waitCreated(SV, b.created); await sleep(300);
+    check(!(await st()).held && !(await st()).error && !/held back/.test(await bodyText(SV)), 'V: the same deviation in the next register is not reported again (one click, not one a day)'); }
   check(SV.errs.length === 0 && SV.calls.errors.length === 0, 'V: no page error (' + SV.errs.length + '), no connector error (' + SV.calls.errors.length + ')'); await SV.close();
+}
+// ---------------- X. the earlier registers in order: each replaces the one before without a notice, an older one never replaces a newer ----------------
+const CHAIN = (chainArg || '').split(',').filter(Boolean);
+if (CHAIN.length >= 2) {
+  const regs = CHAIN.map((f) => readFileSync(f, 'utf8')), objs = regs.map((r) => JSON.parse(r)), gX = gen('genX', regs[0]), SX = await open(gX, 'oX'); let modN = 0;
+  const feedX = async (text) => { setPaper(gX, text, new Date(Date.UTC(2026, 11, 29, 1, 0, modN++)).toISOString()); SX.switchGen(gX); await refreshDrive(SX); await sleep(500); };
+  await tabBtn(SX).click(); await waitCreated(SX, objs[0].created); await sleep(300);
+  check(!(await SX.page.evaluate(() => PAPER.state.error)) && await rows(SX) === objs[0].main.length, 'X: ' + objs[0].version + ' (built ' + objs[0].created.slice(0, 16) + ') is the first register and is shown');
+  for (let i = 1; i < regs.length; i++) {
+    await feedX(regs[i]); await waitCreated(SX, objs[i].created); await sleep(200);
+    const s = await SX.page.evaluate(() => ({ held: !!PAPER.state.held, error: PAPER.state.error }));
+    check(!s.held && !s.error && await rows(SX) === objs[i].main.length, 'X: ' + objs[i].version + ' (built ' + objs[i].created.slice(0, 16) + ') replaces the register before it without a notice');
+  }
+  const newest = objs[objs.length - 1];
+  for (let i = objs.length - 2; i >= 0; i--) {
+    await feedX(regs[i]); await waitData(SX, (c) => PAPER.state.held && PAPER.state.held.text.includes(c), objs[i].created);
+    const s = await SX.page.evaluate(() => ({ created: PAPER.state.data.created, held: !!PAPER.state.held }));
+    check(s.held && s.created === newest.created, 'X: the older ' + objs[i].version + ' register (built ' + objs[i].created.slice(0, 16) + ') does not replace the newest');
+  }
+  check(SX.errs.length === 0 && SX.calls.errors.length === 0, 'X: no page error (' + SX.errs.length + '), no connector error (' + SX.calls.errors.length + ')'); await SX.close();
+}
+// ---------------- W. a page opened afresh compares with the register this browser accepted last ----------------
+{
+  const gW = gen('genW', REG), SW = await open(gW, 'oW'); let modN = 0; const KEY = 'mt4dash-paper-last-good';
+  await tabBtn(SW).click(); await waitCreated(SW, D.created); await sleep(300);
+  check(await SW.page.evaluate((k) => { try { return JSON.parse(localStorage.getItem(k)).raw; } catch (e) { return null; } }, KEY) === REG, 'W: the accepted register is kept in the browser (its own storage, nothing is sent anywhere)');
+  const reloadWith = async (text) => {
+    setPaper(gW, text, new Date(Date.UTC(2026, 11, 30, 0, 0, modN++)).toISOString()); SW.switchGen(gW);
+    await SW.page.reload(); await SW.page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && typeof PAPER !== 'undefined' && !DRIVE_BUSY, null, { timeout: 120000 });
+    await waitData(SW, () => !!PAPER.state.data || !!PAPER.state.error); await sleep(500); await tabBtn(SW).click(); await sleep(300);
+  };
+  const info = () => SW.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, rows: PAPER.state.data ? PAPER.state.data.main.length : 0, error: PAPER.state.error, held: !!PAPER.state.held, source: PAPER.state.meta && PAPER.state.meta.source }));
+  // 1. tomorrow's incomplete report (a feed ID missing) on a page opened afresh
+  const inc = JSON.parse(REG); inc.created = nowIso(); if (inc.errors) inc.errors = []; if (inc.coverage && inc.coverage.length) inc.coverage.pop(); else inc.main.splice(inc.main.findIndex((r) => !inc.main.some((x) => x.comparison === r.id) && !r.replay), 1);
+  await reloadWith(JSON.stringify(inc)); let s = await info(), tx = await bodyText(SW);
+  check(s.held && s.created === D.created && s.rows === D.main.length && s.source === "this browser's memory" && /held back/.test(tx) && /is missing/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: an incomplete register on a freshly opened page is held back; the register this browser accepted last is shown instead');
+  // 2. a damaged file on a freshly opened page: the kept register is shown, with the reason
+  await reloadWith(REG.slice(0, 1500)); s = await info(); tx = await bodyText(SW);
+  check(!s.held && s.created === D.created && /could not be used/.test(tx) && /stays on screen/.test(tx), 'W: a damaged file on a freshly opened page: the register this browser accepted last is shown, with the reason');
+  // 3. an older register on a freshly opened page
+  const old = JSON.parse(REG); old.created = new Date(Date.parse(D.created) - 86400000).toISOString(); await reloadWith(JSON.stringify(old)); s = await info();
+  check(s.held && s.created === D.created && /before the register on screen/.test(await bodyText(SW)), 'W: an older register on a freshly opened page is held back');
+  // 4. a complete, newer register on a freshly opened page: accepted, kept
+  const good = JSON.parse(REG); good.created = nowIso(); if (good.errors) good.errors = []; await reloadWith(JSON.stringify(good)); s = await info();
+  check(!s.held && !s.error && s.created === good.created && s.source === 'Google Drive', 'W: a complete newer register on a freshly opened page is accepted');
+  check(await SW.page.evaluate((a) => JSON.parse(JSON.parse(localStorage.getItem('mt4dash-paper-last-good')).raw).created === a, good.created), 'W: and it becomes the one this browser keeps');
+  // 5. nothing kept (a new browser): there is nothing to compare with, the register is accepted
+  await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const inc2 = JSON.parse(REG); inc2.created = nowIso(); if (inc2.coverage && inc2.coverage.length) inc2.coverage.pop(); await reloadWith(JSON.stringify(inc2)); s = await info();
+  check(!s.held && s.created === inc2.created, 'W: with nothing kept by the browser a first register is accepted (nothing to compare with)');
+  // 6. nothing kept, and a register that takes the control away from an experiment: the file contradicts itself (a variant without a control, partner lists that disagree), so it is held back even on a first load
+  const ar = (o) => (AV && o.main.find((r) => r.id === AV && r.comparison === AC)) || o.main.find((r) => r.comparison), oc2 = (o, v) => (AV && v.id === AV && o.main.find((r) => r.id === AU)) || o.main.find((r) => r.role === 'Control' && r.id !== v.comparison && r.id !== v.id && r.group !== v.group);
+  await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const nc = JSON.parse(REG); nc.created = nowIso(); if (nc.errors) nc.errors = []; ar(nc).comparison = '';
+  await reloadWith(JSON.stringify(nc)); s = await info(); tx = await bodyText(SW);
+  check(s.held && !s.created && /has no control/.test(tx) && /partner lists/.test(tx) && /Nothing is shown from it unless you accept it/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: a first register that took the control away from an experiment is held back on its own evidence (variant without a control, partner lists that disagree)');
+  // 7. nothing kept, an experiment re-pointed to an unrelated one (another group)
+  await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const nd = JSON.parse(REG); nd.created = nowIso(); if (nd.errors) nd.errors = []; { const v = ar(nd); v.comparison = oc2(nd, v).id; }
+  await reloadWith(JSON.stringify(nd)); s = await info(); tx = await bodyText(SW);
+  check(s.held && !s.created && /another group or chart/.test(tx) && /partner lists/.test(tx), 'W: a first register that re-points an experiment to an unrelated one is held back on its own evidence (another group, partner lists that disagree)');
+  check(SW.errs.length === 0, 'W: no page error (' + SW.errs.length + ')'); await SW.close();
 }
 console.log(bad ? 'FAILED: ' + bad : 'All checks passed.'); process.exit(bad ? 1 : 0);
