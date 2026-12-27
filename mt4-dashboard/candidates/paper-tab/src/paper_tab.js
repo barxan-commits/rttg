@@ -4,6 +4,9 @@
    The register is written every morning at 02:15 HOME time by the existing HOME task, as Paper_Experiments.html (the page carries the register as a data block) or as
    paper_experiments.json. This tab reads whichever of the two is newest in the dashboard's Drive folder (_DASHBOARD), or else the newest one with that name anywhere in the Drive,
    on every Drive refresh (a page left open checks every 15 minutes; the offline copy does the same through its shim). A file can also be picked by hand (Choose files / Choose folder).
+   First of all a register is compared with the reference list built into this dashboard release: the reviewed experiments with their control, role, group, title, chart, account, source, source file and rule text,
+   the feed-check IDs, the reader groups, the portfolio cases and the currency (see requirePaperReference). Anything that differs is refused, on a freshly opened page as well, and no click accepts it:
+   only a new release with a reviewed reference changes the list. The daily report can never approve its own changes.
    A register is checked before it is used. A damaged file (broken JSON, no experiments, a row without ID / title / group / status, a repeated ID, a figure that is not a number,
    a control or feed-check ID that is not in the register, no checks, no snapshot time) is never used. A register that is incomplete or older than the one on screen (missing IDs, lost
    sections, lost feed-check IDs, a changed control / role / account / source / group / chart / title, lost replays, an older snapshot or version, counts that do not match its rows) is held back with the reasons;
@@ -35,7 +38,81 @@ const PAPER = (() => {
       return { case: str(r.case), cost: str(r.cost), id: str(r.id), closed: n('closed'), open: n('open'), net: n('net'), floating: n('floating'), drawdown: n('drawdown'), skip_status: str(r.skip_status), skipped: n('skipped'), skipped_net: n('skipped_net'), excluding_worst: n('excluding_worst'), missing_minutes: n('missing_minutes'), delay_seconds: n('delay_seconds') };
     });
   };
+  // ---- the reference list ----
+  // PAPER_TRUSTED is put into the page by the build (apply.py) from a file the owner reviewed; PAPER_TRUSTED_DIGEST is that file's SHA-256. The list is never read from Google Drive or from this browser's storage and is never
+  // made from the register being checked. Without a usable list nothing is shown ("Expected baseline unavailable").
+  const REF = typeof PAPER_TRUSTED !== 'undefined' ? PAPER_TRUSTED : null, REF_ID = typeof PAPER_TRUSTED_DIGEST !== 'undefined' ? String(PAPER_TRUSTED_DIGEST).slice(0, 8) : '';
+  const REF_FIELDS = [['role', 'role'], ['comparison', 'control / comparison'], ['group', 'group'], ['title', 'title'], ['chart', 'chart'], ['account', 'account'], ['source', 'source'], ['file', 'source file'], ['rule', 'rule text']];
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const refOk = (r) => !!(r && typeof r === 'object' && r.schema === 1 && typeof r.currency === 'string' && r.currency && Array.isArray(r.coverage) && Array.isArray(r.readers) && Array.isArray(r.scenarios) && r.identities && typeof r.identities === 'object' && Object.keys(r.identities).length
+    && Object.values(r.identities).every((a) => a && typeof a === 'object' && REF_FIELDS.every(([k]) => typeof a[k] === 'string') && Array.isArray(a.partners)));
+  // two lists compared as bags of values: what the first lacks and what it adds (order does not matter, a repeat does)
+  const bagDiff = (actual, expected) => {
+    const key = (v) => JSON.stringify(v), left = new Map(), extra = [], missing = [];
+    for (const v of expected) left.set(key(v), (left.get(key(v)) || 0) + 1);
+    for (const v of actual) { const k = key(v), n = left.get(k) || 0; if (n > 0) left.set(k, n - 1); else extra.push(v); }
+    for (const v of expected) { const k = key(v), n = left.get(k) || 0; if (n > 0) { left.set(k, n - 1); missing.push(v); } }
+    return { missing, extra };
+  };
+  // the part of two texts that differs, with a little text around it
+  const around = (a, b) => {
+    let p = 0, q = 0; const m = Math.min(a.length, b.length);
+    while (p < m && a[p] === b[p]) p++;
+    while (q < m - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const cut = (t) => { const mid = t.slice(p, t.length - q); return (p > 24 ? '…' : '') + t.slice(Math.max(0, p - 24), p) + '[' + (mid.length > 60 ? mid.slice(0, 60) + '…' : mid) + ']' + t.slice(t.length - q, t.length - q + 24) + (q > 24 ? '…' : ''); };
+    return [cut(a), cut(b)];
+  };
+  // everything in which a register differs from the reference list (empty: it matches). The register's own words are compared, not what the dashboard makes of them; a missing or null text is the empty text.
+  function referenceFindings(raw, ref) {
+    const out = [], few = (a, f) => a.slice(0, 3).map(f || String).join(', ') + (a.length > 3 ? ', … +' + (a.length - 3) : ''), s = (n) => (n > 1 ? 's' : ''), list = (v) => (v === undefined || v === null ? [] : v);
+    if (!Array.isArray(raw.main)) return ['the file has no list of experiments (main)'];
+    if (raw.currency !== ref.currency) out.push('the currency is ' + (typeof raw.currency === 'string' && raw.currency ? raw.currency : 'not stated') + ', the reference says ' + ref.currency);
+    const rows = new Map(), twice = [], odd = [];
+    raw.main.forEach((r, i) => {
+      const id = r && typeof r === 'object' && !Array.isArray(r) && (typeof r.id === 'string' || typeof r.id === 'number') ? String(r.id).trim() : '';
+      if (!id) { odd.push(i + 1); return; }
+      if (rows.has(id)) twice.push(id); else rows.set(id, r);
+    });
+    if (odd.length) out.push(odd.length + ' row' + s(odd.length) + ' without a paper ID (row ' + few(odd) + ')');
+    if (twice.length) out.push('paper ID' + s(twice.length) + ' ' + few(twice) + ' appear' + (twice.length > 1 ? '' : 's') + ' twice');
+    const refIds = Object.keys(ref.identities), lost = refIds.filter((id) => !rows.has(id)), extra = [...rows.keys()].filter((id) => !hasOwn(ref.identities, id));
+    if (lost.length) out.push(lost.length + ' experiment' + s(lost.length) + ' of the reference ' + (lost.length > 1 ? 'are' : 'is') + ' missing (' + few(lost) + ')');
+    if (extra.length) out.push(extra.length + ' experiment' + s(extra.length) + ' ' + (extra.length > 1 ? 'are' : 'is') + ' not in the reference (' + few(extra) + ')');
+    const chg = [];
+    for (const [id, r] of rows) {
+      if (!hasOwn(ref.identities, id)) continue;
+      const a = ref.identities[id];
+      for (const [k, label] of REF_FIELDS) {
+        const v = r[k], was = a[k], now = typeof v === 'string' ? v : v === undefined || v === null ? '' : null;
+        if (now === was) continue;
+        if (now === null) chg.push(id + ': ' + label + ' is not text');
+        else if (k === 'rule') { const [x, y] = around(was, now); chg.push(id + ': ' + label + ' changed: “' + x + '” → “' + y + '” ([ ] marks the changed part)'); }
+        else chg.push(id + ': ' + label + ' ' + (was || 'none') + ' → ' + (now || 'none'));
+      }
+      const pl = Array.isArray(r.partners) ? r.partners.map((x) => String(x).trim()).sort() : r.partners === undefined || r.partners === null ? [] : null, rp = a.partners.slice().sort();
+      if (!pl || pl.length !== rp.length || pl.some((x, i) => x !== rp[i])) chg.push(id + ': partner list ' + (rp.join(', ') || 'none') + ' → ' + (pl ? pl.join(', ') || 'none' : 'not a list'));
+    }
+    if (chg.length) out.push(chg.length + ' change' + s(chg.length) + ' to the reviewed experiments (' + few(chg) + ')');
+    const bag = (what, actual, expected, show) => {
+      if (!Array.isArray(actual)) { out.push(what + ' is not a list'); return; }
+      const d = bagDiff(actual, expected);
+      if (d.missing.length || d.extra.length) out.push(what + ' differ from the reference (' + [d.missing.length ? d.missing.length + ' missing: ' + few(d.missing, show) : '', d.extra.length ? d.extra.length + ' not in the reference: ' + few(d.extra, show) : ''].filter(Boolean).join('; ') + ')');
+    };
+    bag('the feed-check IDs', list(raw.coverage).map((x) => String(x).trim()), ref.coverage, String);
+    bag('the reader groups', list(raw.checks).map((c) => [c && typeof c === 'object' ? str(c.name) : '', c && typeof c === 'object' ? (c.count === undefined ? null : c.count) : null]), ref.readers, (c) => c[0] + ' (' + c[1] + ')');
+    bag('the portfolio cases', list(raw.scenarios).map((r) => { const o = r && typeof r === 'object' ? r : {}; return [str(o.case), str(o.cost), str(o.id), o.delay_seconds === undefined ? null : o.delay_seconds]; }), ref.scenarios, (c) => c[0] + ' · ' + c[1] + (c[2] ? ' → ' + c[2] : ''));
+    return out;
+  }
+  // The first line of clean(): the register must be the reviewed list. Failing it is final (no click accepts it) and is told apart by e.unverified.
+  function requirePaperReference(raw) {
+    const fail = (m) => { const e = new Error('Unverified paper register. ' + m); e.unverified = true; throw e; };
+    if (!refOk(REF)) fail('Expected baseline unavailable: this dashboard build carries no usable reference list of the paper experiments, so no register can be checked.');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('The file is not a register object.');
+    const f = referenceFindings(raw, REF);
+    if (f.length) fail('It does not match the reference list built into this dashboard (reference ' + REF_ID + ', ' + Object.keys(REF.identities).length + ' experiments): ' + f.slice(0, 5).join('; ') + (f.length > 5 ? '; and ' + (f.length - 5) + ' more differences' : '') + '. Only a new dashboard release with a reviewed list can change it; the daily report cannot approve its own changes.');
+  }
   function clean(raw) {
+    requirePaperReference(raw);   // REFERENCE-CHECK
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('the file is not a register object');
     if (!/^R\d+/.test(str(raw.version))) throw new Error('unknown register version "' + str(raw.version).slice(0, 20) + '"');
     const version = str(raw.version), createdMs = Date.parse(str(raw.created)), few = (a, f) => a.slice(0, 3).map(f).join(', ') + (a.length > 3 ? ', …' : ''), s = (n) => (n > 1 ? 's' : '');
@@ -180,7 +257,10 @@ const PAPER = (() => {
         refresh(); return;
       }
       S.data = next; S.raw = json; S.meta = Object.assign({ readAt: Date.now() }, meta || {}); S.error = ''; S.held = null; keep(next, json, S.meta);
-    } catch (e) { S.held = null; adopt(); S.error = 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : ''); }
+    } catch (e) {
+      S.held = null; adopt();
+      S.error = e && e.unverified ? e.message + (S.data ? ' The last verified copy (built ' + fmtTime(S.data.createdMs) + ' UTC) stays on screen.' : ' Nothing from this file is shown.') : 'The paper file could not be used (' + ((e && e.message) || 'error') + ').' + (S.data ? ' The last good copy stays on screen.' : '');
+    }
     refresh();
   }
   const refresh = () => { try { if (state.tab === 'paper') renderTab(); } catch (e) { /* display only */ } };
@@ -266,6 +346,7 @@ const PAPER = (() => {
   function fileLine() {
     const m = S.meta || {}, d = S.data, p = [];
     if (d) p.push('Register ' + d.version + (d.scope ? ' · ' + d.scope : ''), 'snapshot built ' + (Number.isFinite(d.createdMs) ? fmtTime(d.createdMs) + ' UTC' : 'at an unreadable time'));
+    if (d && REF_ID) p.push('checked against reference ' + REF_ID + ' (' + Object.keys(REF.identities).length + ' IDs)');
     if (m.name) p.push('file ' + m.name + (m.modified ? ' · changed ' + String(m.modified).replace('T', ' ').slice(0, 19) + ' UTC' : '') + ' · from ' + (m.source || '?'));
     if (Number.isFinite(S.checked)) p.push('last Drive check ' + fmtTime(S.checked) + ' UTC');
     return p.join(' · ');
@@ -441,6 +522,7 @@ const PAPER = (() => {
     g.appendChild(card('04 · Amounts', 'Compare like with like', 'Use matching dates and costs. Negative drawdown measures a decline from a peak.' + note('amounts') + ' The basis and the evidence of each row say what its figures cover. Amounts are in ' + D.currency + '.'));
     g.appendChild(card('05 · Friday', 'Decision evidence', 'The Friday review covers all groups and reports which checks need evidence.' + note('friday') + ' The ' + D.archive.length + ' offline IDs and earlier replays remain separate. The Portfolio view shows forward cases as soon as they are available.'));
     g.appendChild(card('06 · Sharing', 'Privacy and export', 'The register includes demo and trial account numbers: keep this dashboard private. Download full JSON for the complete register or export the filtered CSV. Join comparison to id and keep forward and replay separate. Never count paper entries as broker trades.'));
+    if (REF_ID) g.appendChild(card('07 · Reference', 'Checked against a reviewed list', 'Before anything is shown, the register is compared with the reference list built into this dashboard release (' + REF_ID + '): the ' + Object.keys(REF.identities).length + ' paper IDs with their control, role, group, title, chart, account, source, source file, rule text and partner list, the ' + REF.coverage.length + ' feed-check IDs, the ' + REF.readers.length + ' reader groups, the portfolio cases and the currency. A register that differs is not shown and no click accepts it; the last verified copy stays on screen. The daily report cannot approve its own changes: new experiments or a changed rule need a new dashboard release with a reviewed list. The list does not check broker fills, the figures, or an expert advisor whose registered rule text did not change.'));
     body.appendChild(g);
     if (D.sources.length) { const c = el('div', { class: 'card' }); c.appendChild(el('h3', null, 'Source files of the HOME project')); const ul = el('ul'); for (const [a, b] of D.sources) { const li = el('li'); li.appendChild(el('b', null, a + '  ')); li.appendChild(el('code', null, b)); ul.appendChild(li); } c.appendChild(ul); body.appendChild(c); }
   }

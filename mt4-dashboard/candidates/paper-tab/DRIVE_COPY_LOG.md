@@ -16,3 +16,8 @@ Effect: the v162-g tab finds it in the dashboard folder and shows "from Google D
 `Build-DashboardData.ps1` touches only `trades_*`, `equity_*` and `*.tmp` there. From 2026-12-28 01:05 UTC (03:05 HOME time) the tab says the register is older than the next scheduled report until a fresh file arrives.
 
 Undo: trash that one file in Drive (the tab then shows its empty state, or the register the browser kept).
+
+## Later (2026-12-27, observed read-only)
+
+The same file (same Drive id) got a second revision at 2026-12-27 20:40:45 UTC, written from the owner's side, not by this work: 162,225 bytes, R77 built 2026-12-27T22:40:34+02:00, 113 experiments,
+SHA-256 `990747e47690d31b786cb4361aebbf72705c5a4ad133d7739edce094a523e4dc`. The dashboard only reads it; nothing in this repository writes to Drive.

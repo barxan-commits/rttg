@@ -7,6 +7,7 @@
 //    T. a snapshot time ahead of this computer's clock (11 minutes refused, 9 used; a kept register far ahead is dropped on reopen).   Y. the download fails on reopen: the register this browser kept is shown, labelled, with its own dates and the error.
 //    X. the earlier registers (R76, R77) in order: each replaces the one before without a notice, and an older one never replaces a newer.   W. a page opened afresh compares with the register this browser accepted last (reload).   G. files picked by hand (JSON and page).   H. every other tab still draws, no page error anywhere.
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'fs';
+import { createHash } from 'crypto';
 import path from 'path';
 import { openStaged } from '../../../tools/verify/stage_drive.mjs';
 import { writeGen } from '../../autoroster/tests/page/lib/world.mjs';
@@ -43,6 +44,7 @@ const waitData = (S, fn, arg) => S.page.waitForFunction(fn, arg, { timeout: 3000
 const waitCreated = (S, c) => waitData(S, (x) => PAPER.state.data && PAPER.state.data.created === x && !PAPER.state.loading, c);
 const parseCsv = (text) => { const out = []; let row = [], cur = '', q = false; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\r' && text[i + 1] === '\n') { row.push(cur); out.push(row); row = []; cur = ''; i++; } else cur += ch; } if (cur !== '' || row.length) { row.push(cur); out.push(row); } return out; };
 const csvOf = (S, before) => (S.saved.length > before ? S.saved[S.saved.length - 1] : null);
+const REFPATH = process.env.PAPER_REFERENCE, REFMODE = !!REFPATH, NOREFPAGE = process.env.PAPER_NOREF_PAGE;   // REFMODE: the page under test carries the reviewed reference list (production build); the sections that feed it other content are replaced by section R
 const [AV, AC, AU] = (process.env.PAPER_AUDIT || '').split(':');   // optional: variant : its control : an unrelated experiment of a reported case; without it the first variant and a control of another group are used
 let tickMs = Date.now(); const nowIso = (offsetMs = 0) => { if (offsetMs) return new Date(Date.now() + offsetMs).toISOString(); tickMs = Math.max(tickMs + 1000, Date.now()); return new Date(tickMs).toISOString(); };   // each call: a later snapshot time
 const vnum = (v) => { const m = /^R(\d+)/.exec(v || ''); return m ? +m[1] : NaN; };
@@ -214,7 +216,7 @@ const REG2 = JSON.parse(REG); REG2.created = nowIso(); REG2.main[0].forward = { 
   check(SF.errs.length === 0, 'F: no page error'); await SF.close();
 }
 // ---------------- P. a revision that lost the feed checks is held back; accepting it is a deliberate click, and the open view then returns to the register ----------------
-if (D.coverage && D.coverage.length) {
+if (!REFMODE && D.coverage && D.coverage.length) {
   await view(S, 'Feed checks'); const pr = JSON.parse(REG); pr.created = nowIso(); pr.errors = []; pr.coverage = [];
   setPaper(genB, JSON.stringify(pr), '2026-12-28T05:30:00.000Z'); S.switchGen(genB); await refreshDrive(S); await waitData(S, () => !!PAPER.state.held); await sleep(300);
   check(/held back/.test(await bodyText(S)) && /no feed checks/.test(await bodyText(S)) && await S.page.evaluate(() => PAPER.state.data.coverage.length > 0) && await S.page.locator('#tabBody .toolbar button', { hasText: 'Feed checks' }).count() === 1, 'P: a revision without the feed checks is held back, the feed checks of the last good register stay');
@@ -313,7 +315,7 @@ if (HTML) {
   check(SN.errs.length === 0, 'N: no page error'); await SN.close();
 }
 // ---------------- V. a register that is damaged, incomplete or older never replaces the one on screen silently ----------------
-{
+if (!REFMODE) {
   const gV = gen('genV', REG), SV = await open(gV, 'oV'); let modN = 0;
   const feed = async (o) => { setPaper(gV, typeof o === 'string' ? o : JSON.stringify(o), new Date(Date.UTC(2026, 11, 29, 0, 0, modN++)).toISOString()); SV.switchGen(gV); await refreshDrive(SV); await sleep(500); };
   const st = () => SV.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, rows: PAPER.state.data ? PAPER.state.data.main.length : 0, error: PAPER.state.error, held: !!PAPER.state.held, version: PAPER.state.data && PAPER.state.data.version }));
@@ -444,7 +446,7 @@ if (HTML) {
 }
 // ---------------- X. the earlier registers in order: each replaces the one before without a notice, an older one never replaces a newer ----------------
 const CHAIN = (chainArg || '').split(',').filter(Boolean);
-if (CHAIN.length >= 2) {
+if (!REFMODE && CHAIN.length >= 2) {
   const regs = CHAIN.map((f) => readFileSync(f, 'utf8')), objs = regs.map((r) => JSON.parse(r)), gX = gen('genX', regs[0]), SX = await open(gX, 'oX'); let modN = 0;
   const feedX = async (text) => { setPaper(gX, text, new Date(Date.UTC(2026, 11, 29, 1, 0, modN++)).toISOString()); SX.switchGen(gX); await refreshDrive(SX); await sleep(500); };
   await tabBtn(SX).click(); await waitCreated(SX, objs[0].created); await sleep(300);
@@ -476,7 +478,8 @@ if (CHAIN.length >= 2) {
   // 1. tomorrow's incomplete report (a feed ID missing) on a page opened afresh
   const inc = JSON.parse(REG); inc.created = nowIso(); if (inc.errors) inc.errors = []; if (inc.coverage && inc.coverage.length) inc.coverage.pop(); else inc.main.splice(inc.main.findIndex((r) => !inc.main.some((x) => x.comparison === r.id) && !r.replay), 1);
   await reloadWith(JSON.stringify(inc)); let s = await info(), tx = await bodyText(SW);
-  check(s.held && s.created === D.created && s.rows === D.main.length && s.source === "this browser's memory" && /held back/.test(tx) && /is missing/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: an incomplete register on a freshly opened page is held back; the register this browser accepted last is shown instead');
+  if (!REFMODE) check(s.held && s.created === D.created && s.rows === D.main.length && s.source === "this browser's memory" && /held back/.test(tx) && /is missing/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: an incomplete register on a freshly opened page is held back; the register this browser accepted last is shown instead');
+  else check(!s.held && s.created === D.created && s.rows === D.main.length && s.source === "this browser's memory" && /Unverified paper register/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 0, 'W: an incomplete register on a freshly opened page is refused by the reference; the register this browser accepted last is shown instead');
   // 2. a damaged file on a freshly opened page: the kept register is shown, with the reason
   await reloadWith(REG.slice(0, 1500)); s = await info(); tx = await bodyText(SW);
   check(!s.held && s.created === D.created && /could not be used/.test(tx) && /stays on screen/.test(tx), 'W: a damaged file on a freshly opened page: the register this browser accepted last is shown, with the reason');
@@ -489,20 +492,99 @@ if (CHAIN.length >= 2) {
   check(await SW.page.evaluate((a) => JSON.parse(JSON.parse(localStorage.getItem('mt4dash-paper-last-good')).raw).created === a, good.created), 'W: and it becomes the one this browser keeps');
   // 5. nothing kept (a new browser): there is nothing to compare with, the register is accepted
   await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const inc2 = JSON.parse(REG); inc2.created = nowIso(); if (inc2.coverage && inc2.coverage.length) inc2.coverage.pop(); await reloadWith(JSON.stringify(inc2)); s = await info();
-  check(!s.held && s.created === inc2.created, 'W: with nothing kept by the browser a first register is accepted (nothing to compare with)');
+  if (!REFMODE) check(!s.held && s.created === inc2.created, 'W: with nothing kept by the browser a first register is accepted (nothing to compare with)');
+  else check(!s.held && !s.created && /Unverified paper register/.test(await bodyText(SW)), 'W: with nothing kept by the browser an incomplete first register is refused by the reference (the first-use gap is closed)');
   // 6. nothing kept, and a register that takes the control away from an experiment: the file contradicts itself (a variant without a control, partner lists that disagree), so it is held back even on a first load
   const ar = (o) => (AV && o.main.find((r) => r.id === AV && r.comparison === AC)) || o.main.find((r) => r.comparison), oc2 = (o, v) => (AV && v.id === AV && o.main.find((r) => r.id === AU)) || o.main.find((r) => r.role === 'Control' && r.id !== v.comparison && r.id !== v.id && r.group !== v.group);
   await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const nc = JSON.parse(REG); nc.created = nowIso(); if (nc.errors) nc.errors = []; ar(nc).comparison = '';
   await reloadWith(JSON.stringify(nc)); s = await info(); tx = await bodyText(SW);
-  check(s.held && !s.created && /has no control/.test(tx) && /partner lists/.test(tx) && /Nothing is shown from it unless you accept it/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: a first register that took the control away from an experiment is held back on its own evidence (variant without a control, partner lists that disagree)');
+  if (!REFMODE) check(s.held && !s.created && /has no control/.test(tx) && /partner lists/.test(tx) && /Nothing is shown from it unless you accept it/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'W: a first register that took the control away from an experiment is held back on its own evidence (variant without a control, partner lists that disagree)');
+  else check(!s.held && !s.created && /Unverified paper register/.test(tx) && /Nothing from this file is shown/.test(tx) && (await SW.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 0, 'W: a first register that took the control away from an experiment is refused by the reference, nothing is shown');
   // 7. nothing kept, an experiment re-pointed to an unrelated one (another group)
   await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const nd = JSON.parse(REG); nd.created = nowIso(); if (nd.errors) nd.errors = []; { const v = ar(nd); v.comparison = oc2(nd, v).id; }
   await reloadWith(JSON.stringify(nd)); s = await info(); tx = await bodyText(SW);
-  check(s.held && !s.created && /another group or chart/.test(tx) && /partner lists/.test(tx), 'W: a first register that re-points an experiment to an unrelated one is held back on its own evidence (another group, partner lists that disagree)');
+  if (!REFMODE) check(s.held && !s.created && /another group or chart/.test(tx) && /partner lists/.test(tx), 'W: a first register that re-points an experiment to an unrelated one is held back on its own evidence (another group, partner lists that disagree)');
+  else check(!s.held && !s.created && /Unverified paper register/.test(tx) && /control \/ comparison/.test(tx), 'W: a first register that re-points an experiment to an unrelated one is refused by the reference, nothing is shown');
   // 8. nothing kept: a comparison loop whose partner lists agree has no control at its end, so it is refused on a first use too
   await SW.page.evaluate((k) => localStorage.removeItem(k), KEY); const lp = JSON.parse(REG); lp.created = nowIso(); if (lp.errors) lp.errors = []; { const v = ar(lp), c = lp.main.find((r) => r.id === v.comparison); c.comparison = v.id; for (const r of lp.main) r.partners = lp.main.filter((y) => y.comparison === r.id).map((y) => y.id); }
   await reloadWith(JSON.stringify(lp)); s = await info(); tx = await bodyText(SW);
-  check(!s.held && !s.created && /loops back on itself/.test(tx) && /could not be used/.test(tx), 'W: a comparison loop with the partner lists in step is refused on a first use too (no control at its end)');
+  if (!REFMODE) check(!s.held && !s.created && /loops back on itself/.test(tx) && /could not be used/.test(tx), 'W: a comparison loop with the partner lists in step is refused on a first use too (no control at its end)');
+  else check(!s.held && !s.created && /Unverified paper register/.test(tx), 'W: a comparison loop is refused by the reference on a first use too');
   check(SW.errs.length === 0, 'W: no page error (' + SW.errs.length + ')'); await SW.close();
+}
+
+// ---------------- R. the reference list built into the page (the production build) ----------------
+if (REFMODE) {
+  const refBytes = readFileSync(REFPATH), REFJ = JSON.parse(refBytes.toString('utf8')), sha = (b) => createHash('sha256').update(b).digest('hex'), d8 = sha(refBytes).slice(0, 8), nIds = Object.keys(REFJ.identities).length;
+  const hasPartner = (o, r) => o.main.some((x) => x.comparison === r.id);
+  const leafRow = (o) => o.main.find((r) => r.role === 'Variant' && r.comparison && !hasPartner(o, r) && !(o.coverage || []).includes(r.id));
+  const ruleRow = (o) => o.main.find((r) => /\d/.test(r.rule || ''));
+  const varRow = (o) => o.main.find((r) => r.role === 'Variant' && r.comparison && !hasPartner(o, r)) || o.main.find((r) => r.comparison);
+  const otherCtl = (o, v) => o.main.find((r) => r.role === 'Control' && r.id !== v.id && r.id !== v.comparison && r.group !== v.group);
+  const BADS = {
+    'a consistent register that lost one experiment': (v) => { const x = leafRow(v); v.main = v.main.filter((z) => z !== x); for (const r of v.main) if (Array.isArray(r.partners)) r.partners = r.partners.filter((i) => i !== x.id); const c = (v.checks || []).find((z) => z.name === x.group) || (v.checks || []).find((z) => z.count > 0); if (c) { c.count--; if (c.states && c.states[x.status]) c.states[x.status]--; } restate(v); if (typeof v.scope === 'string') v.scope = v.scope.replace(String(D.main.length), String(D.main.length - 1)); },
+    'a rule with another size': (v) => { const r = ruleRow(v); r.rule = r.rule.replace(/\d/, (d) => String((+d + 1) % 10)); },
+    'a lost feed-check ID': (v) => { v.coverage.pop(); },
+    'a comparison pointed at an unrelated control': (v) => { const r = varRow(v); r.comparison = otherCtl(v, r).id; },
+  };
+  const fresh = () => { const o = JSON.parse(REG); o.created = nowIso(); if (o.errors) o.errors = []; return o; };
+  const noBtn = async (S) => (await S.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 0;
+  // R1. the register that matches
+  { const S = await open(gen('genR1', REG), 'oR1'); await tabBtn(S).click(); await waitCreated(S, D.created); await sleep(300);
+    let tx = norm(await bodyText(S));
+    check(await rows(S) === D.main.length && !(await S.page.evaluate(() => PAPER.state.error)) && !(await S.page.evaluate(() => !!PAPER.state.held)), 'R: the register that matches the reference (' + D.main.length + ' IDs) is shown');
+    check(tx.includes('checked against reference ' + d8 + ' (' + nIds + ' IDs)'), 'R: and the line under the title says which reference it was checked against (' + d8 + ')');
+    check(await S.page.evaluate(() => JSON.stringify(PAPER_TRUSTED)) === JSON.stringify(REFJ) && await S.page.evaluate(() => PAPER_TRUSTED_DIGEST) === sha(refBytes), 'R: the reference inside the page is the reviewed file (SHA-256 ' + sha(refBytes).slice(0, 12) + '…)');
+    await view(S, 'How it works'); tx = norm(await bodyText(S));
+    check(new RegExp('07 · Reference Checked against a reviewed list Before anything is shown, the register is compared with the reference list built into this dashboard release \\(' + d8 + '\\): the ' + nIds + ' paper IDs').test(tx) && /cannot approve its own changes/.test(tx) && /does not check broker fills/.test(tx), 'R: "How it works" explains the reference, what it covers and what it does not');
+    check(S.errs.length === 0 && S.calls.errors.length === 0, 'R: no page error (' + S.errs.length + '), no connector error (' + S.calls.errors.length + ')'); await S.close(); }
+  // R2. a freshly opened page (nothing kept): each damaged register shows nothing and keeps nothing
+  { let i = 0; for (const [label, change] of Object.entries(BADS)) {
+      const o = fresh(); change(o); const S = await open(gen('genRc', JSON.stringify(o)), 'oRc' + i++);
+      await tabBtn(S).click(); await waitData(S, () => !!PAPER.state.error && !PAPER.state.loading); await sleep(300);
+      const tx = norm(await bodyText(S)), st = await S.page.evaluate(() => ({ data: !!PAPER.state.data, held: !!PAPER.state.held, kept: localStorage.getItem('mt4dash-paper-last-good') }));
+      check(!st.data && !st.held && st.kept === null && await rows(S) === 0 && /^Paper experiments .*Unverified paper register\./.test(tx) && /Nothing from this file is shown\./.test(tx) && await noBtn(S), 'R: ' + label + ', on a freshly opened page: nothing is shown, nothing is kept, no button accepts it');
+      await S.close(); } }
+  // R3. a page that shows the register: each damaged register is refused (also with the override), the complete register stays, the next correct one is accepted
+  { const g = gen('genRw', REG), S = await open(g, 'oRw'); let modN = 0, lastGood = D.created;
+    const feed = async (text) => { setPaper(g, text, new Date(Date.UTC(2027, 0, 5, 0, 0, modN++)).toISOString()); S.switchGen(g); await refreshDrive(S); await sleep(500); };
+    const info = () => S.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, rows: PAPER.state.data ? PAPER.state.data.main.length : 0, error: PAPER.state.error, held: !!PAPER.state.held, raw: PAPER.state.raw, cached: !!(PAPER.state.meta && PAPER.state.meta.cached) }));
+    await tabBtn(S).click(); await waitCreated(S, D.created); await sleep(300);
+    for (const [label, change] of Object.entries(BADS)) {
+      const before = await info(), o = fresh(); change(o); const text = JSON.stringify(o); await feed(text);
+      await waitData(S, () => /Unverified paper register/.test(PAPER.state.error)).catch(() => {}); const s = await info(), tx = norm(await bodyText(S));
+      check(/Unverified paper register\./.test(s.error) && !s.held && s.created === before.created && s.raw === before.raw && s.rows === D.main.length && await rows(S) === D.main.length && /The last verified copy \(built \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\) stays on screen\./.test(tx) && await noBtn(S), 'R: ' + label + ': refused, the complete register stays on screen, no button');
+      await S.page.evaluate((x) => PAPER.ingest(x, { name: 'paper_experiments.json' }, { force: true }), text); const f = await info();
+      check(/Unverified paper register\./.test(f.error) && !f.held && f.raw === before.raw, 'R: ' + label + ': the one-click override (force) is refused as well');
+      const back = fresh(); await feed(JSON.stringify(back)); await waitCreated(S, back.created); await sleep(200); lastGood = back.created; const a = await info();
+      check(!a.error && a.created === back.created && !a.held && await rows(S) === D.main.length, 'R: ' + label + ': the next correct register is accepted and the notice goes');
+    }
+    // the same on a reopened page: the browser kept the last correct register; the Drive file is damaged again
+    const rb = fresh(); BADS['a rule with another size'](rb); await feed(JSON.stringify(rb));
+    await S.page.reload(); await S.page.waitForFunction(() => typeof DRIVE_BUSY !== 'undefined' && typeof PAPER !== 'undefined' && !DRIVE_BUSY, null, { timeout: 120000 }); await waitData(S, () => !!PAPER.state.data || !!PAPER.state.error); await sleep(500); await tabBtn(S).click(); await sleep(300);
+    { const s = await info(), tx = norm(await bodyText(S)); check(s.created === lastGood && s.cached && /Unverified paper register\./.test(s.error) && !s.held && await noBtn(S) && /this browser's memory/.test(tx) && /The last verified copy/.test(tx), 'R: on a reopened page the register this browser kept is shown, labelled, with the refusal of the damaged Drive file'); }
+    // what changes every day is accepted without a notice: other evidence, verdicts, times, order
+    { const n = fresh(); for (const r of n.main) { r.evidence = 'evidence of the next day'; r.verdict = 'Review paired results'; r.through = '2027-01-06 01:00'; } n.main.reverse(); if (n.coverage) n.coverage.reverse(); if (n.checks) n.checks.reverse(); if (n.scenarios) n.scenarios.reverse(); restate(n);
+      await feed(JSON.stringify(n)); await waitCreated(S, n.created); await sleep(200); const s = await info(); lastGood = n.created;
+      check(!s.error && !s.held && s.created === n.created && await rows(S) === D.main.length && (await S.page.evaluate((k) => JSON.parse(JSON.parse(localStorage.getItem(k)).raw).created, 'mt4dash-paper-last-good')) === n.created, 'R: a newer register of the same experiments with other evidence, verdicts, times and order is accepted without a notice, and kept'); }
+    // the layers below the reference still apply to a register that matches it
+    { const old = fresh(); old.created = new Date(Date.parse(lastGood) - 3600000).toISOString(); await feed(JSON.stringify(old)); await waitData(S, () => !!PAPER.state.held).catch(() => {}); let s = await info();
+      check(s.held && s.created === lastGood && /before the register on screen/.test(norm(await bodyText(S))) && (await S.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).count()) === 1, 'R: an older snapshot with the right experiments is still held back (the layer below the reference)');
+      await S.page.locator('#tabBody button', { hasText: 'Use the new register anyway' }).click(); await waitCreated(S, old.created); await sleep(200); s = await info();
+      check(!s.error && !s.held && s.created === old.created, 'R: and one click accepts it, because it matches the reference');
+      const st = fresh(); st.states = Object.assign({}, st.states, { WAIT: (st.states && st.states.WAIT || 0) + 1 }); await feed(JSON.stringify(st)); await waitData(S, () => !!PAPER.state.held).catch(() => {}); s = await info();
+      check(s.held && /status counts do not match/.test(norm(await bodyText(S))), 'R: status counts that do not match the rows are still held back'); }
+    check(S.errs.length === 0, 'R: no page error (' + S.errs.length + ')'); await S.close(); }
+  // R4. the registers of the earlier days are other cohorts: refused, the register of today stays
+  { const days = CHAIN.slice(0, -1); if (days.length) { const g = gen('genRd', REG), S = await open(g, 'oRd'); let modN = 0; await tabBtn(S).click(); await waitCreated(S, D.created); await sleep(300);
+      for (const f of days) { const text = readFileSync(f, 'utf8'), o = JSON.parse(text); setPaper(g, text, new Date(Date.UTC(2027, 0, 7, 0, 0, modN++)).toISOString()); S.switchGen(g); await refreshDrive(S); await waitData(S, () => /Unverified paper register/.test(PAPER.state.error)).catch(() => {});
+        const s = await S.page.evaluate(() => ({ created: PAPER.state.data && PAPER.state.data.created, error: PAPER.state.error, held: !!PAPER.state.held }));
+        check(s.created === D.created && !s.held && /Unverified paper register\./.test(s.error) && new RegExp(String(nIds - o.main.length) + ' experiments? of the reference (is|are) missing').test(s.error), 'R: the ' + o.version + ' register of ' + o.created.slice(0, 10) + ' (' + o.main.length + ' IDs) is another cohort: refused, today\'s register stays'); }
+      check(S.errs.length === 0, 'R: no page error (' + S.errs.length + ')'); await S.close(); } }
+  // R5. a build without a reference list shows nothing
+  if (NOREFPAGE) { const S = await openStaged({ page: NOREFPAGE, gen: gen('genRn', REG), out: path.join(work, 'oRn'), paging: { recorded: true }, log: () => {}, viewport: { width: 1700, height: 1000 } });
+    await tabBtn(S).click(); await waitData(S, () => !!PAPER.state.error && !PAPER.state.loading); await sleep(300); const tx = norm(await bodyText(S));
+    check(!(await S.page.evaluate(() => !!PAPER.state.data)) && await rows(S) === 0 && /Unverified paper register\. Expected baseline unavailable/.test(tx), 'R: a build without a reference list shows no register and says "Expected baseline unavailable"');
+    check(S.errs.length === 0, 'R: no page error (' + S.errs.length + ')'); await S.close(); }
 }
 console.log(bad ? 'FAILED: ' + bad : 'All checks passed.'); process.exit(bad ? 1 : 0);
